@@ -29,3 +29,15 @@ test('blocked public roads are reportable without exporting unknown diagnostics'
  const data=report();data.issues=[{code:'road-physical-fit',sourceIds:['201009262','80377817'],areaX:-1,areaZ:-1,certificate:{secret:'PRIVATE_SECRET'}}];
  const body=reportBody(JSON.stringify(data));assert.match(body,/road section temporarily closed/);assert.match(body,/201009262, 80377817/);assert.match(body,/real-world condition unknown/);assert.doesNotMatch(body,/PRIVATE_SECRET/);assert.match(new URL(issueUrl(body)).searchParams.get('title'),/road/);
 });
+
+
+test('repeated lift rows cannot hide a road closure behind the eight-item preview limit', () => {
+ const data=report();data.issues=Array.from({length:16},(_,i)=>({...data.issues[0],areaX:i}));
+ data.issues.push({code:'road-physical-fit',sourceIds:['201009262'],areaX:-1,areaZ:-1});
+ const body=reportBody(JSON.stringify(data));assert.match(body,/1\. road-physical-fit/);assert.match(body,/201009262/);
+ assert.equal((body.match(/pedestrian-lift-floor-unresolved/g)||[]).length,1);assert.match(body,/Duplicate or additional/);
+});
+test('private underground access closures can be reported and never imply a real-world closure', () => {
+ const data=report();data.issues=[{code:'private-underground-access-physical-fit',sourceIds:['123456']}];
+ const body=reportBody(JSON.stringify(data));assert.match(body,/private underground access closed in the game/);assert.match(body,/123456/);assert.match(body,/real-world condition unknown/);
+});

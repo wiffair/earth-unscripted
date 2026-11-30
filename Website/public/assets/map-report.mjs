@@ -1,4 +1,4 @@
-const codes = new Set(['pedestrian-lift-floor-unresolved', 'car-park-physical-fit', 'road-physical-fit']);
+const codes = new Set(['pedestrian-lift-floor-unresolved', 'car-park-physical-fit', 'road-physical-fit', 'private-underground-access-physical-fit']);
 const text = (value, length = 128) => typeof value === 'string' ? value.slice(0, length) : '';
 const id = value => typeof value === 'string' && /^\d{1,24}$/.test(value) ? value : '';
 const floor = value => typeof value === 'string' && /^[\p{L}\p{N}+.,; _-]{0,64}$/u.test(value) ? value : '(unrecognised labels; retained in local source)';
@@ -17,13 +17,24 @@ export function reportBody(raw) {
   const lines = ['Map issue report', '', `Game: ${version}`,
     `Worker recipe: ${/^[a-f0-9]{64}$/.test(data.workerRecipe) ? data.workerRecipe : 'unknown'}`,
     `Game-map origin (WGS84): ${latitude.toFixed(7)}, ${longitude.toFixed(7)}`, ''];
+  // Overlapping streamed areas repeat the same source connections. Keep a
+  // bounded preview useful by showing unavailable roads before optional lifts,
+  // and counting a source connection once. The original file retains all rows.
+  const priority = new Map(['road-physical-fit', 'private-underground-access-physical-fit', 'car-park-physical-fit', 'pedestrian-lift-floor-unresolved'].map((code, index) => [code, index]));
+  const seen = new Set();
+  const issues = data.issues.filter(issue => codes.has(issue?.code)).filter(issue => {
+    const ids = [...new Set((Array.isArray(issue.sourceIds) ? issue.sourceIds.slice(0, 256) : []).map(id).filter(Boolean))].sort();
+    if (!id(issue.nodeId) && !id(issue.wayId) && !ids.length) return true;
+    const key = JSON.stringify([issue.code, id(issue.nodeId), id(issue.wayId), ids, floor(issue.approachLevel), floor(issue.servedLevels)]);
+    if (seen.has(key)) return false;
+    seen.add(key); return true;
+  }).sort((a, b) => priority.get(a.code) - priority.get(b.code));
   let count = 0;
-  for (const issue of data.issues) {
-    if (!codes.has(issue?.code)) continue;
+  for (const issue of issues) {
     if (count === 8) break;
     count++;
     const ids = [...new Set([id(issue.wayId), ...(Array.isArray(issue.sourceIds) ? issue.sourceIds.slice(0, 256).map(id) : [])].filter(Boolean))];
-    lines.push(`${count}. ${issue.code}`, `   Result: ${issue.code === 'pedestrian-lift-floor-unresolved' ? 'Lift connection unavailable in the game; real-world condition unknown' : issue.code === 'road-physical-fit' ? 'Affected road section temporarily closed in the game; surviving roads retained; real-world condition unknown' : 'Affected car-park section closed; remaining geometry kept where valid'}`);
+    lines.push(`${count}. ${issue.code}`, `   Result: ${issue.code === 'pedestrian-lift-floor-unresolved' ? 'Lift connection unavailable in the game; real-world condition unknown' : issue.code === 'road-physical-fit' ? 'Affected road section temporarily closed in the game; surviving roads retained; real-world condition unknown' : issue.code === 'private-underground-access-physical-fit' ? 'Affected private underground access closed in the game; surviving roads retained; real-world condition unknown' : 'Affected car-park section closed; remaining geometry kept where valid'}`);
     if (id(issue.nodeId)) lines.push(`   OSM node: ${id(issue.nodeId)}`);
     if (ids.length) lines.push(`   OSM ways: ${ids.slice(0, 10).join(', ')}${ids.length > 10 ? ' (additional IDs in local report)' : ''}`);
     if (Number.isInteger(issue.areaX) && Number.isInteger(issue.areaZ)) lines.push(`   Streamed area: ${issue.areaX}, ${issue.areaZ}`);
@@ -31,8 +42,8 @@ export function reportBody(raw) {
     lines.push('');
   }
   if (!count) throw new Error('No recognised contained map issues are present in this file.');
-  if (data.issues.length > count) lines.push('Some entries are omitted from this preview. Keep the original local file for further investigation.', '');
-  lines.push('What I observed:', '', 'Expected behaviour:', 'The rest of the map should remain usable while affected optional sections are unavailable.');
+  if (data.issues.length > count) lines.push('Duplicate or additional entries are omitted from this preview. Road closures are shown first. Keep the original local file for further investigation.', '');
+  lines.push('What I observed:', '', 'Expected behaviour:', 'The rest of the map should remain usable while affected sections are unavailable.');
   return lines.join('\n');
 }
 
