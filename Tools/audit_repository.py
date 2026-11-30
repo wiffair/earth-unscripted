@@ -1,12 +1,22 @@
 """Bounded, read-only release hygiene check. Does not claim full legal clearance."""
 from pathlib import Path
-import hashlib,json,re,sys
+import hashlib,json,re,sys,subprocess
 
 ROOT=Path(__file__).resolve().parents[1]
 TEXT={'.cs','.py','.json','.md','.txt','.shader','.asmdef','.xml','.m','.c','.h','.swift','.yml','.yaml','.plist','.js','.mjs','.ts','.tsx','.html','.css','.jsonc'}
 PRIVATE={'Library','Temp','Logs','Obj','UserSettings','__pycache__','BetaData','Careers','AutomaticWorldCache','.git','.venv','.worker-build','AutomaticWorldWorker','AutomaticWorldWindowsWorker','node_modules','.wrangler'}
 def audit():
     problems=[];scanned=0;largest=[]
+    # Build directories are excluded below, but their root symlinks must never
+    # become tracked source files. A directory-only ignore misses symlinks.
+    try:
+        index=subprocess.run(['git','-C',str(ROOT),'ls-files','--stage','-z'],capture_output=True,check=False)
+        if index.returncode==0:
+            for entry in index.stdout.decode().split('\0'):
+                if entry.startswith('120000 '):
+                    problems.append(dict(path=entry.split('\t',1)[1],reason='Tracked symlink is not a portable source payload'))
+    except FileNotFoundError:
+        pass  # A source ZIP need not contain Git or have Git installed.
     for path in sorted(ROOT.rglob('*')):
         rel=path.relative_to(ROOT)
         if any(x in PRIVATE for x in rel.parts) or rel.parts[:2] == ('Website','dist') or (rel.parts[0]=='Updater' and any(x in {'bin','obj','native'} for x in rel.parts[1:])):continue

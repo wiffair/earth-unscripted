@@ -1,6 +1,6 @@
 """Stage a portable Standard/HD game download, including the world-data worker."""
 from pathlib import Path
-import argparse, ctypes, errno, hashlib, json, os, plistlib, shutil, subprocess, zipfile, re
+import argparse, ctypes, errno, hashlib, json, os, plistlib, shutil, subprocess, zipfile, re, sys
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = re.search(r'Version = "([^"]+)"', (ROOT/'Unity/Assets/EarthUnscripted/Runtime/ProductIdentity.cs').read_text())[1]
@@ -9,6 +9,22 @@ IDENTIFIERS = ['com.earthunscripted.beta.singleplayer', 'com.earthunscripted.bet
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+def copy_for_staging(source, destination):
+    # APFS clones keep simultaneous Standard/HD release staging within the local
+    # disk budget. This changes storage sharing only; package hashes still verify
+    # the actual bytes. Other filesystems/platforms retain ordinary copy semantics.
+    if sys.platform == 'darwin' and not Path(destination).exists():
+        clone = ctypes.CDLL('/usr/lib/libSystem.B.dylib', use_errno=True).clonefile
+        clone.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int]
+        clone.restype = ctypes.c_int
+        if clone(os.fsencode(source), os.fsencode(destination), 0) == 0:
+            shutil.copystat(source, destination)
+            return destination
+        error = ctypes.get_errno()
+        if error not in {errno.EXDEV, errno.ENOTSUP, errno.EINVAL, errno.ENOSYS}:
+            raise OSError(error, os.strerror(error), str(destination))
+    return shutil.copy2(source, destination)
 
 def clear_finder_metadata(root):
     # Only fresh staging copies are changed. Finder custom-icon/resource metadata
@@ -76,7 +92,7 @@ def main():
     for index, (mode, name) in enumerate(zip(['Standard', 'HD'], NAMES)):
         src = args.build/(name if windows else name+'.app')
         target = players/(mode if windows else mode+'.app')
-        shutil.copytree(src, target, symlinks=True, ignore=shutil.ignore_patterns(
+        shutil.copytree(src, target, symlinks=True, copy_function=copy_for_staging, ignore=shutil.ignore_patterns(
             '*_BackUpThisFolder_ButDontShipItWithYourGame', '*BurstDebugInformation_DoNotShip*',
             '*.pdb', '*.dSYM', '.DS_Store'))
         data = target/(name+'_Data' if windows else 'Contents/Resources/Data')

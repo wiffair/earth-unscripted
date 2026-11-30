@@ -171,3 +171,8 @@ credentials.local.json
 # Disposable release cache copy
 /Unity/ReleaseCacheCopyIncomplete.noindex/
 /Website/dist-map-reports/
+# Also ignore temporary directory symlinks (trailing slash only matches directories).
+/Unity/Library
+/Unity/AutomaticWorldWorker
+/Unity/AutomaticWorldWindowsWorker
+/Website/node_modules
