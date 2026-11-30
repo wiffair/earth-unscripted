@@ -38,6 +38,7 @@ namespace EarthUnscripted
         // original guided route. Reuse the streamed region's spatial road index.
         internal bool TryRecycleTraffic(TrafficCar traffic)
         {
+            using var diagnosticDetail=WorkTelemetry.Measure("traffic.recycle",null,4);
             if (!World.AutomaticWorld || !Car || !traffic) return false;
             var region=World.Route.Region;
             for(int attempt=0;attempt<24;attempt++)

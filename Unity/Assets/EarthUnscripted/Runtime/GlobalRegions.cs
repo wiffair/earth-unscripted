@@ -176,7 +176,7 @@ namespace EarthUnscripted
                 }
                 Flush();
             }
-            if(roads.Count==0)throw new IOException("No roads in preview");
+            if(roads.Count==0&&!ValidMapSource(source))throw new IOException("Incomplete roadless map response");
             return new GeoRegion{id=RegionCache.Id(place),name=place.name,latitude=place.latitude,longitude=place.longitude,countryCode=place.country_code,drivingSide=place.drivingSide==0?CountryRules.Side(place.country_code):place.drivingSide,minX=-size/2,minZ=-size/2,width=size,depth=size,roads=roads.ToArray(),waters=water.ToArray()};
         }
         internal static string[] MapProviders(WorldPlace place,string preferred)
@@ -199,7 +199,7 @@ namespace EarthUnscripted
             string box=F(south)+","+F(west)+","+F(north)+","+F(east);
             string query="[out:json][timeout:40][maxsize:16000000];(way[highway~\"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$\"][access!~\"^(no|private)$\"][motor_vehicle!=no]("+box+");way[waterway~\"^(river|stream|canal)$\"]("+box+");way[building]("+box+");way[landuse]("+box+");way[natural=wood]("+box+");"+RailwayQuery(box)+");out body geom("+box+");";
             string path=RegionCache.SourcePath(RegionCache.Id(place)),raw=null,error=null;
-            bool Valid(string text){try{var data=JObject.Parse(text);return (data["elements"] as JArray)?.Count>0&&string.IsNullOrEmpty((string)data["remark"]);}catch{return false;}}
+            bool Valid(string text)=>ValidMapSource(text);
             try{if(File.Exists(path)&&new FileInfo(path).Length<16000000)raw=File.ReadAllText(path);}catch{}
             if(Valid(raw)){done(raw,null);yield break;}
             // Try both existing public mirrors automatically. A failed selection
@@ -223,7 +223,7 @@ namespace EarthUnscripted
             // anonymous global rows and pins public DNS; discovered URLs never
             // enter the legacy redirect-following Get/SystemGet path.
             Status="Checking the public map-server directory…";
-            var recovery=PublicOverpassRecovery.Fetch(query,triedProviders.ToArray(),new[]{south,west,north,east},RegionCache.Folder,publicRecoveryCancellation.Token,place.name,Path.Combine(SinglePlayerBeta.ProductRoot,"AutomaticWorldCache"));
+            var recovery=PublicOverpassRecovery.Fetch(query,triedProviders.ToArray(),new[]{south,west,north,east},RegionCache.Folder,publicRecoveryCancellation.Token,place.name,SinglePlayerBeta.WorldCacheRoot);
             double recoveryBegan=Time.realtimeSinceStartupAsDouble;
             while(!recovery.IsCompleted){Status="Trying backup map sources · "+(Time.realtimeSinceStartupAsDouble-recoveryBegan).ToString("F0")+" s\nA first area download can take a few minutes.";yield return null;}
             if(recovery.Status==System.Threading.Tasks.TaskStatus.RanToCompletion&&Valid(recovery.Result))
@@ -297,8 +297,22 @@ namespace EarthUnscripted
         {
             readonly MemoryStream stream=new MemoryStream();readonly int maximum;public LimitedDownload(int max):base(new byte[32768]){maximum=max;}protected override bool ReceiveData(byte[] data,int length){if(stream.Length+length>maximum)return false;stream.Write(data,0,length);return true;}public string Text=>Encoding.UTF8.GetString(stream.ToArray());protected override byte[] GetData()=>stream.ToArray();
         }
+        internal static bool ValidMapSource(string source)
+        {
+            try
+            {
+                using var reader=new JsonTextReader(new StringReader(source)){DateParseHandling=DateParseHandling.None};
+                var data=JObject.Load(reader);var elements=data["elements"] as JArray;
+                if(elements==null||!string.IsNullOrEmpty((string)data["remark"]))return false;
+                if(elements.Count>0)return true;
+                return (double?)data["version"]==.6&&!string.IsNullOrWhiteSpace((string)data["generator"])
+                    &&DateTime.TryParseExact((string)data["osm3s"]?["timestamp_osm_base"],"yyyy-MM-dd'T'HH:mm:ss'Z'",CultureInfo.InvariantCulture,DateTimeStyles.AssumeUniversal|DateTimeStyles.AdjustToUniversal,out _);
+            }
+            catch{return false;}
+        }
         public static GeoRegion Convert(WorldPlace place,string source,float[] heights,int n,float size)
         {
+            if(n<2||n>257||heights==null||heights.Length!=n*n||heights.Any(h=>float.IsNaN(h)||float.IsInfinity(h)))throw new InvalidDataException("Incomplete terrain samples; no world prepared.");
             using var reader=new JsonTextReader(new StringReader(source)){MaxDepth=40};var json=JObject.Load(reader);var elements=(JArray)json["elements"];if(elements==null||elements.Count>30000)throw new Exception("Area is too dense; choose a smaller town.");
             float datum=Mathf.Floor(heights.Min())-10;var region=new GeoRegion{id=RegionCache.Id(place),name=place.name+" · real roads",latitude=place.latitude,longitude=place.longitude,countryCode=place.country_code??"",drivingSide=place.drivingSide!=0?place.drivingSide:CountryRules.Side(place.country_code),timeZone=string.IsNullOrEmpty(place.timezone)?"UTC":place.timezone,datum=datum,minX=-size*.5f,minZ=-size*.5f,width=size,depth=size,nx=n,nz=n,heights=heights.Select(h=>h-datum).ToArray(),landNx=65,landNz=65,landCover=new int[65*65],attribution="© OpenStreetMap contributors · Copernicus DEM GLO-90 / Open-Meteo · GeoNames"};
             double cos=Math.Cos(place.latitude*Math.PI/180);var roads=new List<GeoRoad>();var railways=new List<GeoRailway>();int railwayPoints=0;var waters=new List<GeoWater>();var buildings=new List<GeoBuilding>();var areas=new List<GeoArea>();var nodePoints=new Dictionary<string,Vector3>();
@@ -331,14 +345,18 @@ namespace EarthUnscripted
                 else if((tags["landuse"]!=null||tags["natural"]!=null)&&points.Count>=4&&points.Count<=4096&&areas.Count<400&&!points.Any(p=>float.IsNaN(p.x)))
                 {var boundary=ClipArea(points,size*.5f-5);if(boundary.Length>=4)areas.Add(new GeoArea{kind=(string)tags["landuse"]??(string)tags["natural"]??"grass",points=boundary});}
             }
-            if(roads.Count<8)throw new Exception("Not enough drivable roads here; try a nearby settlement.");
+            if(roads.Count==0&&!ValidMapSource(source))throw new Exception("Incomplete roadless map response; terrain start refused.");
             // Share node heights and cap un-surveyed gradients without breaking junctions.
             for(int pass=0;pass<30;pass++){bool changed=false;foreach(var r in roads){var a=nodePoints[r.start];var b=nodePoints[r.end];float max=Mathf.Max(.1f,new Vector2(a.x-b.x,a.z-b.z).magnitude*.16f);if(a.y>b.y+max){a.y=b.y+max;nodePoints[r.start]=a;changed=true;}if(b.y>a.y+max){b.y=a.y+max;nodePoints[r.end]=b;changed=true;}}if(!changed)break;}
             foreach(var r in roads){r.points[0]=nodePoints[r.start];r.points[1]=nodePoints[r.end];}
             region.railwaySourceIdentity=(string)json["earthUnscriptedRailwaySource"]?["identity"];region.railwaySourceComplete=(bool?)json["earthUnscriptedRailwaySource"]?["complete"]==true;
             region.roads=roads.ToArray();region.railways=railways.ToArray();region.railwayProfilesPrepared=false;region.waters=waters.ToArray();region.buildings=buildings.ToArray();region.areas=areas.ToArray();
             foreach(var area in areas)for(int z=0;z<65;z++)for(int x=0;x<65;x++){var point=new Vector2(-size*.5f+x*size/64,-size*.5f+z*size/64);if(GeoRegion.Contains(area.points,point))region.landCover[z*65+x]=area.kind=="forest"||area.kind=="wood"?2:area.kind=="residential"||area.kind=="industrial"||area.kind=="commercial"?3:1;}
-            region.Prepare();region.route=PreviewLoop(region,nodePoints);return region;
+            region.terrainOnly=roads.Count==0;
+            if(region.terrainOnly)region.name=place.name+" · terrain (no mapped roads)";
+            region.Prepare();region.route=region.terrainOnly
+                ?new[]{new Vector3(0,region.RawHeight(0,0),0),new Vector3(0,region.RawHeight(0,32),32)}
+                :PreviewLoop(region,nodePoints);return region;
         }
         static Vector3[] ClipArea(List<Vector3> polygon,float half)
         {

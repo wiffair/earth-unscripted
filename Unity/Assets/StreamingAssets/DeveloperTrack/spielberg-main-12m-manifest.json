@@ -1,0 +1,121 @@
+{
+  "format": "RoadRushCircuitGeoCandidate2",
+  "venueId": "spielberg",
+  "runtimeAdmission": false,
+  "payload": "spielberg-gp-main-12m.json",
+  "sha256": "a5b73626d7708c98a8dad6f83a7d5225e2c612675578bf8f45ab42d6a55bff71",
+  "sourceFiles": [
+    {
+      "file": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/SourceNext/Data/CircuitProgramme/raw/spielberg-relation.xml",
+      "sha256": "b49cbab179faa48e77e3d502f87a4085514f8c26d14ad3d9defc8118cd71b3db"
+    },
+    {
+      "file": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/SourceNext/Data/CircuitProgramme/raw/spielberg-osm.xml",
+      "sha256": "b5856926118f89bc94546388c8b5de79b4d7bc5d0d734995557dae40803abfe3"
+    }
+  ],
+  "layoutSource": "spielberg-main-layout-candidate.json",
+  "layoutSha256": "57bcd54d9a23651a7b0117de4ca0241fb7ac19c8a93ebebd98e862e98c265a8a",
+  "elevation": {
+    "sourceKind": "ALS-DGM",
+    "horizontalCrs": "EPSG:4326",
+    "sourceRasterHorizontalCrs": "EPSG:32633",
+    "verticalCrs": "EPSG:5778",
+    "verticalReference": "GHA height metres",
+    "units": "metres",
+    "sceneY": "height(EPSG:5778)-datum",
+    "datumMetres": 658,
+    "sourceResolution": "0.5m native;1m delivered bounded preparation",
+    "sourceType": "ALS digital terrain model; classified ground, not a road engineering survey",
+    "file": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/SourceNext/Data/CircuitProgramme/ElevationCandidates/AdmissionEvidence/raw/spielberg-als-2022-2023-dgm-1m.tif",
+    "sha256": "679faa19e2c68f8db9497809fb35a81925ef6350b59a421a7fb3f7734f9dee52",
+    "notice": "\u00a9 GIS-Steiermark2026, Land Steiermark, CC BY4.0; modified by provider1m bilinear preparation and local datum subtraction; https://www.gis.steiermark.at",
+    "licence": "CC BY4.0",
+    "product": "LandSteiermark ALS2022\u20132023 DGM,4locked source raster items",
+    "sourceEpoch": "2022\u20132023 sourcecampaignnames; exact flight day unresolved",
+    "resampling": "Retained main-way node chain; rotate exact OSM source start; ceil(horizontalLength/4) samples; rounded XZ3dp; same raw1m ALS pixel-centre bilinear; no smoothing/scaling/grade clamp.",
+    "sourceEvidenceManifest": "source-evidence.json",
+    "sourceEvidenceSha256": "25017bf542383cede468ed826695257ba837e5541fae8421b508b73e3271990c"
+  },
+  "terrainVerticalReference": {
+    "verticalCrs": "EPSG:5778",
+    "verticalReference": "GHA height metres",
+    "units": "metres",
+    "sceneY": "height(EPSG:5778)-datum",
+    "datumMetres": 658
+  },
+  "routeVerticalReference": {
+    "verticalCrs": "EPSG:5778",
+    "verticalReference": "GHA height metres",
+    "units": "metres",
+    "sceneY": "height(EPSG:5778)-datum",
+    "datumMetres": 658
+  },
+  "sourceRevision": {
+    "parentGeoManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/SourceNext/Data/CircuitProgramme/ElevationCandidates/AdmissionEvidence/SpielbergALS2023/spielberg-manifest.json",
+    "parentGeoSha256": "46dd9a8c7c54671a40b3accc146ae2c742b49164a5dc66d6e6b9fbf8398a5a59",
+    "authorityEvidenceManifest": "source-evidence.json",
+    "authorityEvidenceSha256": "25017bf542383cede468ed826695257ba837e5541fae8421b508b73e3271990c",
+    "sourceEpoch": "2022\u20132023",
+    "conditioning": "none; raw locked-source sampling",
+    "changes": "Explicit GP main-only branch node replacement; all-route XZ resampling at same method; measured ALS Y resampling. Terrain/grid/datum/width/source epoch unchanged.",
+    "preservedCoordinateFrame": {
+      "latitude": 47.22,
+      "longitude": 14.764,
+      "axes": "X east/Y up/Z north",
+      "horizontalCrs": "local equirectangular WGS84 metres"
+    },
+    "baselinePreserved": true,
+    "parentMainGpManifestSha256": "6f9b6d69f49e7f267d128bea683ef2fb8d5c07c7c440c07288d31da7f9a56d23",
+    "parentMainGpPayloadSha256": "34400988fcd175ed6dbf3ed21b20a3c6a5a2f09b6bfce3a6a9a56d23c7c00ed2",
+    "widthPreparation": "Explicit preparedWidths=true preserves declared12m source corridor through production decoder instead of inherited1.35 multiplier; no source width, coordinates, heights, terrain or road levels changed. Region id is separately identified EI1."
+  },
+  "widthAuthority": {
+    "candidateWidthMetres": 12,
+    "authorityType": "unverified constant candidate proxy",
+    "isSourceMeasured": false,
+    "supportingPublishedOperatorRangeMetres": [
+      12,
+      13
+    ],
+    "supportingEvidence": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/SourceNext/Data/CircuitProgramme/ElevationCandidates/AdmissionEvidence/official-evidence.json#spielberg-operator-pre-chicane",
+    "publishedRangeScope": "2020pre-chicane common layout, not a2026station width survey",
+    "stillRequired": "current section-specific mainlane/pitlane dimensions; no adjustment claims"
+  },
+  "artisticDefaults": {
+    "trackWidthMetres": 12,
+    "widthAuthority": "Unverified constant12m proxy; decoded corridor12m; not surveyed local station widths, curbs or bank.",
+    "landCover": "retained frozen source candidate mask, not improved by ALS",
+    "startLine": "exact main-route OSM start-role node; official venue timing validation pending",
+    "oneWay": "candidate traversal direction, official validation pending"
+  },
+  "metrics": {
+    "routePoints": 1078,
+    "candidate3DLengthMetres": 4309.1047773436685,
+    "horizontalLengthMetres": 4305.130138842991,
+    "resampledHorizontalLengthMetres": 4304.354260900427,
+    "rawGroundHeightRangeMetres": 63.328857421875,
+    "maximumGradeRatio": 0.12274309946539481,
+    "maximumUphillRatio": 0.12274309946539481,
+    "maximumDownhillRatio": 0.09332017691331133,
+    "terrainSamples": 16641,
+    "groundHeightModificationMetres": 0
+  },
+  "blockingGates": [
+    "EA main-only source candidate: independent node/paved alignment/corner-order/direction/width review and NEW native route identity/geometry/limits/95-baselines required; no old hybrid result transfer",
+    "independent vertical datum/campaign/file mapping review",
+    "exact source centerline vs paved-road alignment and curbs/runoff",
+    "current local widths/bank/camber and resurfacing after source flight",
+    "pedestrian/service overhead structures and collider clearance",
+    "source pit geometry vertical/entry/exit/service positions",
+    "native geometry QA, reset/limits and multiple valid free laps",
+    "licence packaging review before distribution"
+  ],
+  "physicalWarnings": [
+    "Raw ALS ground data is not a surveyed racing surface; sourceXZmightfalloffpavedcarriageway.",
+    "12mroadwidth remains a proxy; operator published12\u201313mrange does not locate width transitions.",
+    "Raw maximum ascent12.279%/descent9.352% approximately supports olderoperator12%/9.3%facts; no normalization tothosefigures.",
+    "Corrected source GP-main raw3D length is below official4326m; do not rescale to force brochure fit; exact centreline/pavement alignment still unverified."
+  ],
+  "notIntegrated": "EI separate prepared-width derivative only; source/canonical/install/oldEA originals untouched. New actualUnity/native identity/support/limits/laps required. RuntimeAdmission remainsfalse."
+}

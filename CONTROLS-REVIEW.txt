@@ -1,0 +1,11 @@
+CONTROLLER STEERING AND FORWARD HOLD — 29 NOVEMBER 2026
+
+Mac HD controller/coverage revision: 2330 response/input checks and71physical coverage checks passed. Exact reported bridge native controller replay moved93.0m, maximum51.7mph, no collision damage. High-speed steering curve/input routing verified; full high-speed skid tuning and Windows/Linux native not qualified.
+
+Reported game received full right trigger(throttle1/brake0) while a0mph road-readiness cap kept RPM856 and automatic parking applied. A mapped bridge section ends at the next physically connected source, but the coverage forecast rejected entering that next section backwards along its one-way tags. It reported missing source despite resident source/asphalt. Coverage now ignores one-way legality when proving physical support; planners/traffic rules retain their own legal-direction rules. Real asphalt ray/height/level checks remain. Native replay deliberately uses the reported opposite-way pose; no coordinates or road IDs in the production fix. HUD now distinguishes an actual road-preparation hold from parking.
+
+Human gamepad commands now keep direct response below5m/s, then progressively blend to a1.65power centre curve and.55maximum normalized gain at35m/s. Speed-dependent first-order smoothing rises to.16s. At70mph,20percent normalized post-deadzone command becomes.0431(~78percent reduction before the existing road-wheel limit), and10percent becomes.0146. These are input gains, not physical skid/grip guarantees. Wheel, keyboard, AI and network command paths keep their prior response. No tyre grip, yaw force, driver learning or mechanical steering range changes.
+
+Editor checks include actual InputSystem right-trigger/steering ownership, low-speed identity, monotonicity and sign symmetry, timestep independence, keyboard/AI bypass, all retained terminal/reverse/wrong-level coverage tests, actual opposite-oneway bridge driving and removal of asphalt. Native replay uses a disposable profile/cache, ordinary enabled DriverInput and queued controller state. Normal game session is resumed separately and recorded in CURRENT_MANUAL_DRIVE.json. Source maps/worker/generator and all lamp files match parent; existing caches remain compatible.
+
+Evidence: /local-archive/Documents/Codex/Car Game/EarthUnscripted/QAReports/Engine33fControllerSteering-20261129

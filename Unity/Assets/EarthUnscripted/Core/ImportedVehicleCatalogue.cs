@@ -19,6 +19,8 @@ namespace EarthUnscripted.Core
         // Derived from painted materials actually used by admitted geometry.
         public bool SupportsPaint=true;
         public string EngineLayout="standard",TyreSoundProfile="auto";
+        public string MechanicalProfile="legacy";
+        public VehicleSetupHardware SetupHardware;
     }
 
     public sealed class ImportedVehicleEntry
@@ -63,6 +65,13 @@ namespace EarthUnscripted.Core
             return entry;
         }
 
+        /// <summary>Saved stable ID keeps race tyres valid while a pack is missing.
+        /// Registered imports opt in only through the admitted mechanical profile.</summary>
+        public static bool IsRacing(int model, string importedId=null)
+        {
+            if (!string.IsNullOrEmpty(importedId)) return importedId == Formula3Reference.PackId;
+            return model == 3 || Formula3Reference.IsModel(model);
+        }
         public static ImportedVehicleEntry Get(int model)
         {
             int index = model - BuiltInCount;

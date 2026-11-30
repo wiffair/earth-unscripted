@@ -82,9 +82,8 @@ namespace EarthUnscripted
             var oldOwned = previous.Active;
             var supportHint = new Vector3(oldPosition.x, VehicleRoadSupportHeight(), oldPosition.z);
             Car.Visual.Rebuild(owned); Car.ApplyTuning(owned);
-            bool fits = Car.TryInitializeSupportedRest(supportHint, oldRotation, out _, out _)
-                && ClearStartBox(Car, supportHint, Car.Body.rotation);
-            if (!fits && World.AutomaticWorld) fits = PlaceClearAutomaticStart(Car);
+            bool fits = Car.TryInitializeSupportedRest(supportHint, oldRotation, out _, out _);
+            if (!fits) fits = PlaceClearRoadSite(Car,supportHint,oldRotation,false);
             if (!fits)
             {
                 RestoreCarBeforeSwap(oldOwned, oldPosition, oldRotation, oldVelocity, oldAngularVelocity);

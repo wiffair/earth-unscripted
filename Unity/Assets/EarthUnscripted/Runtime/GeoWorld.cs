@@ -40,6 +40,9 @@ namespace EarthUnscripted
             // Bridge structures deliberately remain on the old, unchanged path.
             var data=part.Surface;int serial=0;foreach(var batch in RoadSurfaceChunkClip.Batches(data.Vertices,data.Triangles,key,Size))
             {if(batch!=null)Geometry.Mesh("Finalized mapped asphalt "+serial++,root,batch.Vertices,batch.Triangles,batch.UV,Asphalt,true);yield return 0;}
+            // Profiled circuit kerbs and runoff own this exterior. A legacy bank
+            // underneath would fill the shallow negative ribs with another collider.
+            if(CircuitKerbGeometry.For(Region)!=null)yield break;
             var bankV=new List<Vector3>();var bankT=new List<int>();var bankU=new List<Vector2>();
             void FlushBanks(){if(bankT.Count>0)Geometry.Mesh("Finalized road embankments",root,bankV.ToArray(),bankT.ToArray(),bankU.ToArray(),Geometry.Surface("Verge gravel",new Color(.27f,.29f,.2f),.3f,2),true);bankV.Clear();bankT.Clear();bankU.Clear();}
             for(int row=1;row<data.Distances.Length;row++)
@@ -676,7 +679,7 @@ using(BootTelemetry.Measure("main.geo.indexfeatures")){
                         if(i==0&&j==0)Add(structureV,structureT,structureU,rightP,leftP,rightP-down,leftP-down,0);
                         if(i==source.Length-2&&j==steps-1)Add(structureV,structureT,structureU,leftQ,rightQ,leftQ-down,rightQ-down,0);
                     }
-                    if(name!="Bridge deck")foreach(int side in new[]{-1,1})
+                    if(name!="Bridge deck"&&CircuitKerbGeometry.For(Region)==null)foreach(int side in new[]{-1,1})
                     {
                         var innerP=Surface(p+rp*side*(width*.5f-.03f))-Vector3.up*.035f;var innerQ=Surface(q+rq*side*(width*.5f-.03f))-Vector3.up*.035f;
                         var outerP=p+rp*side*(width*.5f+(bankReach>0?bankReach:collision?3:6));var outerQ=q+rq*side*(width*.5f+(bankReach>0?bankReach:collision?3:6));outerP.y=MeshSurfaceHeight(outerP.x,outerP.z)+.012f;outerQ.y=MeshSurfaceHeight(outerQ.x,outerQ.z)+.012f;
@@ -838,6 +841,7 @@ using(BootTelemetry.Measure("main.geo.indexfeatures")){
         IEnumerable<int> CircuitSteps(Transform root,Vector2Int key)
         {
             if(Region.CircuitScenery!=null)yield break;
+            var profiledKerbs=CircuitKerbGeometry.For(Region);
             var redV=new List<Vector3>();var redT=new List<int>();var redU=new List<Vector2>();var whiteV=new List<Vector3>();var whiteT=new List<int>();var whiteU=new List<Vector2>();
             var edgeV=new List<Vector3>();var edgeT=new List<int>();var edgeU=new List<Vector2>();var runoffV=new List<Vector3>();var runoffT=new List<int>();var runoffU=new List<Vector2>();var railV=new List<Vector3>();var railT=new List<int>();var railU=new List<Vector2>();
             var points=Region.route;float half=Region.roads[0].width*.5f;
@@ -851,19 +855,25 @@ using(BootTelemetry.Measure("main.geo.indexfeatures")){
                 a/=Mathf.Max(.65f,Vector3.Dot(a,Vector3.Cross(Vector3.up,direction).normalized));b/=Mathf.Max(.65f,Vector3.Dot(b,Vector3.Cross(Vector3.up,direction).normalized));
                 foreach(int side in new[]{-1,1})
                 {
-                    var rp=a*side;var rq=b*side;var lift=Vector3.up*.035f;
+                    var rp=a*side;var rq=b*side;var lift=Vector3.up*(profiledKerbs==null?.035f:.003f);
                     SideQuad(edgeV,edgeT,edgeU,p+rp*(half-.22f)+lift,p+rp*(half-.08f)+lift,q+rq*(half-.22f)+lift,q+rq*(half-.08f)+lift,0,side);
-                    bool red=i%2==0;SideQuad(red?redV:whiteV,red?redT:whiteT,red?redU:whiteU,p+rp*half+lift,p+rp*(half+.75f)+lift,q+rq*half+lift,q+rq*(half+.75f)+lift,0,side);
-                    SideQuad(runoffV,runoffT,runoffU,p+rp*(half+.75f)-Vector3.up*.035f,p+rp*(half+10)-Vector3.up*.035f,q+rq*(half+.75f)-Vector3.up*.035f,q+rq*(half+10)-Vector3.up*.035f,i*4,side);
+                    if(profiledKerbs==null)
+                    {
+                        bool red=i%2==0;SideQuad(red?redV:whiteV,red?redT:whiteT,red?redU:whiteU,p+rp*half+lift,p+rp*(half+.75f)+lift,q+rq*half+lift,q+rq*(half+.75f)+lift,0,side);
+                        SideQuad(runoffV,runoffT,runoffU,p+rp*(half+.75f)-Vector3.up*.035f,p+rp*(half+10)-Vector3.up*.035f,q+rq*(half+.75f)-Vector3.up*.035f,q+rq*(half+10)-Vector3.up*.035f,i*4,side);
+                    }
                     if(i%2!=0)continue;float barrierOffset=half+13;float turn=Vector3.SignedAngle(before,after,Vector3.up);float angle=Mathf.Abs(turn)*Mathf.Deg2Rad;float radius=angle>.001f?Vector3.Distance(p,q)*2/angle:1000;
                     if(Mathf.Sign(turn)==side)barrierOffset=Mathf.Min(barrierOffset,radius*.65f);if(barrierOffset<half+2.5f)continue;
                     var end=points[Mathf.Min(i+2,points.Length-1)];var centre=(p+end)*.5f+rp*barrierOffset+Vector3.up*.65f;
                     // Leave a service access opening opposite the forecourt.
                     if(Region.HasServicePad&&Vector2.Distance(new Vector2(centre.x,centre.z),new Vector2(Region.ServicePad.x,Region.ServicePad.z))<32)continue;
-                    AddBox(railV,railT,railU,centre,new Vector3(.25f,1.05f,Vector3.Distance(p,end)+.4f),Quaternion.LookRotation(end-p,Vector3.up));
+                    var barrierSize=new Vector3(.25f,1.05f,Vector3.Distance(p,end)+.4f);var barrierRotation=Quaternion.LookRotation(end-p,Vector3.up);
+                    if(profiledKerbs!=null&&!profiledKerbs.InferredBarrierClear(centre,barrierSize,barrierRotation))continue;
+                    AddBox(railV,railT,railU,centre,barrierSize,barrierRotation);
                 }
             }
             void Emit(string name,List<Vector3> v,List<int> t,List<Vector2> uv,Material material,bool collision){if(v.Count>0)Geometry.Mesh(name,root,v.ToArray(),t.ToArray(),uv.ToArray(),material,collision);}
+            if(profiledKerbs!=null){profiledKerbs.EmitChunk(root,key,kerbRed,kerbWhite,runoff);yield return 0;}
             Emit("Red kerbs",redV,redT,redU,kerbRed,true);yield return 0;Emit("White kerbs",whiteV,whiteT,whiteU,kerbWhite,true);yield return 0;Emit("Track edge paint",edgeV,edgeT,edgeU,paint,false);yield return 0;Emit("Runoff",runoffV,runoffT,runoffU,runoff,true);yield return 0;Emit("Safety barriers",railV,railT,railU,rail,true);yield return 0;
         }
         static void SideQuad(List<Vector3> v,List<int> t,List<Vector2> uv,Vector3 a,Vector3 b,Vector3 c,Vector3 d,float distance,int side)

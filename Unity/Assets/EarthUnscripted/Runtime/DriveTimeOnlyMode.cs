@@ -1,0 +1,1 @@
+using System; namespace EarthUnscripted { public static class DriveTimeOnlyMode { public static readonly bool Enabled=Array.IndexOf(Environment.GetCommandLineArgs(),"-earthUnscriptedDriveTimeOnly")>=0; } }

@@ -47,9 +47,18 @@ namespace EarthUnscripted
         }
         void Update()
         {
+            UpdateDrivingCursor();
+            UpdateEngineeringControls();
+            if(DeveloperRoadSession.IsActiveOwner(Session)){var road=Session.GetComponent<DeveloperRoadRun>();if(road)navigation.UpdateAiRoadStation(road.Station);return;}
+            if(DeveloperTrackSession.IsActiveOwner(Session))return;
             displayResolution.Update();if(tab!=32)displayResolution.Revert();
             using var timing=WorkTelemetry.Measure("frame.ui-update",null,8);
             if(!Session||!Session.BootReady)return;
+            if(Session.PreparingDrivePresentation)
+            {
+                if(Keyboard.current?.escapeKey.wasPressedThisFrame==true||Gamepad.current?.buttonEast.wasPressedThisFrame==true)Session.CancelDrivePresentationResume();
+                return;
+            }
             if(Session.Menu&&Session.AppUpdates&&Session.AppUpdates.PromptPending){Session.AppUpdates.DismissPrompt();tab=31;}
             navigation.Update(Session);
             if(Session.World.AutomaticWorld)Session.World.AutomaticWorld.Renderer.SetPlannedRoute(navigation.Current?.points,BenchmarkEndurance.Active);
@@ -63,12 +72,12 @@ namespace EarthUnscripted
             }
             if(garageMenu!=null&&Session&&(!Session.Menu||tab!=5)){garageMenu.Close();if(!Session.Menu&&tab==5)tab=0;}
             controllerMenus.SetFeedback(Session.Feedback.MenuFeedback);
-            controllerMenus.Update((Session.Menu || navigation.IsOpen) && !Session.PreparingStart && !Session.Input.Calibrating,
-                () => { if(tab==32){displayResolution.Revert();tab=22;}else if (tab == 0) Session.ResumeDrive(); else if(tab==29||tab==30){Radio?.StopPreview();Radio?.Save();tab=28;}else if(tab==28){Radio?.Save();tab=21;}else tab = 0; });
+            controllerMenus.Update((Session.Menu || navigation.IsOpen || engineeringOpen) && !Session.PreparingStart && !Session.Input.Calibrating,
+                () => { if(engineeringOpen)engineeringOpen=false;else if(tab==32){displayResolution.Revert();tab=22;}else if (tab == 0) Session.ResumeDrive(); else if(tab==29||tab==30){Radio?.StopPreview();Radio?.Save();tab=28;}else if(tab==28){Radio?.Save();tab=21;}else tab = 0; });
         }
         void Activate(int item)
         {
-            if(Session.PreparingStart)return;
+            if(Session.PreparingStart||Session.PreparingDrivePresentation)return;
             switch(item)
             {
                 case 0:Session.ResumeDrive();break;
@@ -98,7 +107,17 @@ namespace EarthUnscripted
         void OnGUI()
         {
             using var frameWork=WorkTelemetry.Measure("frame.hud",null,8);
+            if((DeveloperTrackSession.IsActiveOwner(Session)||DeveloperRoadSession.IsActiveOwner(Session))&&Session.Menu)return;
             if(!Session||!Session.BootReady||!Session.Car)return;
+            if(Session.PreparingDrivePresentation)
+            {
+                // Prepare resources while the opaque preparation screen still
+                // covers the world, rather than delaying their first creation
+                // until the first exposed menu/HUD frame.
+                using(WorkTelemetry.Measure("hud.prepare-hidden-view",null,4)){InterfaceTheme.Apply();Styles();if(Radio)EnsureRadioHudResources();}
+                BrandScreen.DrawLoading("Preparing driving view…",Session.World.Route.Region?.name,"Preparing the current view before driving",false);
+                return;
+            }
             using(WorkTelemetry.Measure("hud.styles",null,4)){InterfaceTheme.Apply();Styles();}
             if(Radio)EnsureRadioHudResources();
             float scale=Mathf.Min(Screen.width/1440f,Screen.height/900f);GUI.matrix=Matrix4x4.TRS(new Vector3((Screen.width-1440*scale)*.5f,(Screen.height-900*scale)*.5f),Quaternion.identity,Vector3.one*scale);
@@ -112,10 +131,15 @@ namespace EarthUnscripted
                     if (controllerMenus.Editing) controllerMenus.DrawKeyboard();
                     else if (navigation.IsOpen) navigation.DrawMap(Session);
                     else DrawMenu();
+                    if(Session.DrivePresentationFailed)
+                    {
+                        GUI.Label(new Rect(460,650,850,60),Session.DrivePresentationIssue,small);
+                        if(Button(550,750,700,"RETRY DRIVING VIEW"))Session.RetryDrivePresentation();
+                    }
                 }
                 GUI.Label(new Rect(65, 880, 1310, 20), "D-pad / left stick: focus · A / Cross: select · B / Circle: back · Left/right: adjust · Right stick: scroll · Map sticks: pan, triggers: zoom", small);
             }
-            else DrawHUD();
+            else {DrawHUD();DrawEngineeringControls();}
             GUI.enabled = previousEnabled;
             if(Session.PreparingStart)
             {
@@ -127,8 +151,8 @@ namespace EarthUnscripted
         {
             if(tab==0){DrawHome();if(Session.Racing&&Session.Racing.Finished)DrawRaceResults();return;}
             DrawMenuHeader();
-            if(tab==17)DrawCarsHub();else if(tab==18)DrawLocationsHub();else if(tab==19)DrawDataHub();else if(tab==20)DrawRacingHub();else if(tab==21)DrawSettingsHub();else if(tab==22)DrawSettings();else if(tab==23)DrawWheelSettings();else if(tab==24)DrawHelpHub();else if(tab==25)DrawPaintJobs();else if(tab==26)DrawTrainsAndTracks();
-            else if(tab==33)DrawBenchmarks();else if(tab==32)displayResolution.Draw(Session.Profile,()=>tab=22);else if(tab==31)DrawAppUpdates();else if(tab==28)DrawRadio();else if(tab==29)DrawRadioPacks();else if(tab==30)DrawRadioReview();else if(tab==27)DrawDataSources();else if(tab==16)vehiclePacks.Draw(Session,()=>tab=17);else if(tab==15)DrawSavedLocations();else if(tab==14)DrawWorldStorage();else if(tab==1)DrawSettings();else if(tab==3)DrawWorld();else if(tab==4)DrawLan();else if(tab==5)garageMenu.Draw(()=>tab=17);else if(tab==6)DrawCircuits();else if(tab==7)DrawCareers();else if(tab==8)worldMap.Draw(Session,()=>tab=18);else if(tab==9)sceneryPacks.Draw(Session,()=>tab=19);else if(tab==10)importedPacks.Draw(()=>tab=importedReturnTab);else if(tab==11)circuitPacks.Draw(()=>ShowImportedPacks());else if(tab==12)circuitHire.Draw(Session,()=>tab=20);else if(tab==13)dataCredits.Draw(Session,()=>tab=24);else DrawControls();
+            if(tab==36)DrawDrivingAssists();else if(tab==35)DrawWorldDetail();else if(tab==17)DrawCarsHub();else if(tab==18)DrawLocationsHub();else if(tab==19)DrawDataHub();else if(tab==20)DrawRacingHub();else if(tab==21)DrawSettingsHub();else if(tab==22)DrawSettings();else if(tab==23)DrawWheelSettings();else if(tab==24)DrawHelpHub();else if(tab==25)DrawPaintJobs();else if(tab==26)DrawTrainsAndTracks();
+            else if(tab==34)DrawTransmissionSettings();else if(tab==33)DrawBenchmarks();else if(tab==32)displayResolution.Draw(Session.Profile,()=>tab=22);else if(tab==31)DrawAppUpdates();else if(tab==28)DrawRadio();else if(tab==29)DrawRadioPacks();else if(tab==30)DrawRadioReview();else if(tab==27)DrawDataSources();else if(tab==16)vehiclePacks.Draw(Session,()=>tab=17);else if(tab==15)DrawSavedLocations();else if(tab==14)DrawWorldStorage();else if(tab==1)DrawSettings();else if(tab==3)DrawWorld();else if(tab==4)DrawLan();else if(tab==5)garageMenu.Draw(()=>tab=17);else if(tab==6)DrawCircuits();else if(tab==7)DrawCareers();else if(tab==8)worldMap.Draw(Session,()=>tab=18);else if(tab==9)sceneryPacks.Draw(Session,()=>tab=19);else if(tab==10)importedPacks.Draw(()=>tab=importedReturnTab);else if(tab==11)circuitPacks.Draw(()=>ShowImportedPacks());else if(tab==12)circuitHire.Draw(Session,()=>tab=20);else if(tab==13)dataCredits.Draw(Session,()=>tab=24);else DrawControls();
             if(tab==0&&Session.Racing&&Session.Racing.Finished)DrawRaceResults();
 
         }
@@ -152,7 +176,7 @@ namespace EarthUnscripted
         readonly WorldCacheUsage cacheUsage=new WorldCacheUsage();
         bool storageLoaded;
         string storageNotice="";
-        string StoragePath=>System.IO.Path.Combine(EarthUnscripted.SinglePlayerBeta.ProductRoot,"AutomaticWorldCache","storage-settings.json");
+        string StoragePath=>System.IO.Path.Combine(EarthUnscripted.SinglePlayerBeta.WorldCacheRoot,"storage-settings.json");
         [System.Serializable] sealed class StorageSettings { public float preparedGigabytes=5, finishedGigabytes=5, sourceGigabytes=5, osmGigabytes=5; }
         void DrawWorldStorage()
         {
@@ -235,6 +259,7 @@ namespace EarthUnscripted
             Text(65,682,580,30,"Optional capture adds overhead; export via Help & About.",small);
             if(Button(65,720,580,"DISPLAY RESOLUTION…",40)){displayResolution.Open(Session.Profile);tab=32;}
             if(Button(735,720,580,"RADIO & MUSIC",40))tab=28;
+            if(Button(65,760,580,"TRANSMISSION & CLUTCH…",34))tab=34;
             if(Button(65,800,175,"BACK",37)){p.Save();tab=21;}
         }
         void DrawWheelSettings()
@@ -243,7 +268,7 @@ namespace EarthUnscripted
             Text(65,270,500,40,"STEERING WHEEL",heading);
             Text(65,340,490,200,"1. Enable wheel input.\n2. Bind each axis.\n3. Hold the requested position and click its calibration button.\n4. Enable force feedback only after calibration.",body);
             if(Button(65,800,175,"BACK",37)){Session.Input.CancelBinding();p.Save();tab=21;}
-            Text(610,265,690,35,"LOGITECH G29 / WHEEL SETUP",heading);
+            Text(610,265,690,35,"WHEEL & PEDAL SETUP",heading);
             p.wheelEnabled=StateToggle(new Rect(615,315,340,30),p.wheelEnabled," Use calibrated wheel inputs",toggle);
             Text(615,350,720,30,Session.Input.Calibrating?"Move the requested axis • Escape cancels":bindingMessage,small);
             AxisRow(615,390,"STEERING",p.steerPath,"steer");
@@ -256,12 +281,16 @@ namespace EarthUnscripted
             AxisRow(615,520,"BRAKE",p.brakePath,"brake");
             if(Button(1000,520,160,"RELEASED",32))p.brakeRest=Session.Input.ReadAxis(p.brakePath);
             if(Button(1175,520,160,"PRESSED",32))p.brakeFull=Session.Input.ReadAxis(p.brakePath);
-            Text(615,576,700,40,$"Live axes: steer {Session.Input.ReadAxis(p.steerPath):F2}  gas {Session.Input.ReadAxis(p.gasPath):F2}  brake {Session.Input.ReadAxis(p.brakePath):F2}",small);
-            p.wheelForceEnabled=StateToggle(new Rect(615,615,370,30),p.wheelForceEnabled," Enable wheel force feedback",toggle);
-            p.invertForce=StateToggle(new Rect(1000,615,330,30),p.invertForce," Invert force direction",toggle);
-            p.wheelStrength=Slider(615,665,"Force strength",p.wheelStrength,0,.65f,710);
-            Text(615,735,710,45,Session.Feedback.WheelStatus,small);
-            Text(615,785,710,50,"Bind each axis first. Then hold each steering/pedal position while clicking its calibration button. Save with Back.",small);
+            Text(615,635,700,35,$"Live axes: steer {Session.Input.ReadAxis(p.steerPath):F2}  gas {Session.Input.ReadAxis(p.gasPath):F2}  brake {Session.Input.ReadAxis(p.brakePath):F2}",small);
+            AxisRow(615,585,"CLUTCH",p.clutchPath,"clutch");
+            if(Button(1000,585,160,"RELEASED",32))p.clutchRest=Session.Input.ReadAxis(p.clutchPath);
+            if(Button(1175,585,160,"PRESSED",32))p.clutchFull=Session.Input.ReadAxis(p.clutchPath);
+            if(Button(65,600,490,"TRANSMISSION & CLUTCH…",40))tab=34;
+            p.wheelForceEnabled=StateToggle(new Rect(615,680,370,30),p.wheelForceEnabled," Enable wheel force feedback",toggle);
+            p.invertForce=StateToggle(new Rect(1000,680,330,30),p.invertForce," Invert force direction",toggle);
+            p.wheelStrength=Slider(615,725,"Force strength",p.wheelStrength,0,.65f,710);
+            Text(615,790,710,40,Session.Feedback.WheelStatus,small);
+
         }
         float Slider(float x,float y,string label,float value,float min,float max,float width=480)
         {Text(x,y,width,27,label+"   "+Mathf.RoundToInt(value*100)+"%",body);return ControllerMenuGUI.HorizontalSlider(new Rect(x,y+35,width,22),value,min,max,label);}
@@ -300,6 +329,12 @@ namespace EarthUnscripted
         void DrawCircuitHUD()
         {
             var race=Session.Racing;if(!race||!race.Running)return;var lap=race.Lap;
+            if(race.Countdown<=0&&TrackTimingHud.Draw(Session,new Rect(420,24,680,214)))
+            {
+                Text(435,241,660,24,race.ModeName+(race.Mode==2?" · POS "+race.Position+"/"+race.Entrants:"")+(Session.IsRenting?" · HIRED · "+Core.GarageRules.Catalogue[Session.DrivenCar.model].Name+(Session.RentalAttemptPaid?" · fee paid":" · next fee due"):""),small);
+                if(Session.Profile.detailedHud)Text(435,265,660,24,"SESSION "+CircuitSession.Format(race.Clock),small);
+                return;
+            }
             Panel(new Rect(505,24,440,62),new Color(.035f,.055f,.07f,.62f));
             string timing=race.Countdown>0?"START IN "+Mathf.CeilToInt(race.Countdown):lap.Armed?"LAP "+CircuitSession.Format(lap.Elapsed):"CROSS THE START LINE";
             Text(520,31,410,27,race.ModeName+"  ·  "+timing,body);
@@ -372,7 +407,7 @@ namespace EarthUnscripted
             Panel(new Rect(35,245,1370,600),ink);Text(65,280,600,40,"KEYBOARD",heading);Text(735,280,600,40,"XBOX / PLAYSTATION",heading);
             Text(65,340,580,350,"W / Up     Accelerate / return to forward\nS / Down     Brake, then reverse\nA D / Left Right     Steer\nSpace     Handbrake\nP     Toggle parking brake\nC     Cycle seven camera views\nB     Hold to look back\nH     Horn\nT     Start / restart road or track session\nG     Free roadside repair / pit guidance\nR     Recover to road\nEscape     Pause / settings",body);
             Text(735,340,580,350,"RT / R2     Accelerate / return to forward\nLT / L2     Brake, then reverse\nLeft stick     Steer\nRight stick     Look / set chase height · click to reset\nA / Cross     Handbrake\nD-pad down     Toggle parking brake\nRB / R1     Cycle camera\nY / Triangle     Hold to look back\nB / Circle     Horn\nX / Square     Start road / track session\nD-pad up     Free repair / pit guidance\nView / Create     Recover\nMenu / Options     Pause",body);
-            Text(65,710,1230,45,"Hold brake after stopping to reverse. G / D-pad up repairs free in road free drive; circuits have a free pit service bay.",small);
+            Text(65,710,1230,45,"Automatic: hold brake after stopping to reverse. Semi/manual use selected gears. [ / ] shift · N neutral · Left Shift clutch · I starter. Transmission settings are in Settings.",small);
             if(Button(65,800,175,"BACK",37))tab=21;
         }
         readonly FrameTiming[] statsTimings=new FrameTiming[1];double statsGpu;
@@ -410,7 +445,7 @@ namespace EarthUnscripted
         void DrawHUD()
         {
             var s=Session;var car=s.Car;
-            if(s.Profile.performanceStats){using var stats=WorkTelemetry.Measure("hud.stats",null,4);DrawPerformanceStats();}
+            if(s.Profile.performanceStats&&!DriveTimeOnlyMode.Enabled){using var stats=WorkTelemetry.Measure("hud.stats",null,4);DrawPerformanceStats();}
             using(WorkTelemetry.Measure("hud.radio",null,4))DrawRadioHUD();
             using(WorkTelemetry.Measure("hud.journey",null,4))DrawJourneyStrip();
             using(WorkTelemetry.Measure("hud.speed",null,4))DrawSpeedInstrument();
@@ -420,7 +455,9 @@ namespace EarthUnscripted
                 Text(46,150,344,25,$"{s.Economy.Credits:N0} CR  ·  SKILL {s.Economy.Skill+s.Drifts.Total:N0}",small);
                 Text(46,180,344,38,s.Conditions.WeatherStatus+" · clean streak "+s.Economy.Streak,small);
             }
-            if(car.ParkingBrakeApplied)Text(1080,600,330,26,"PARK · accelerate to release",small);
+            if (s.World.AutomaticWorld && s.World.AutomaticWorld.PreparationSpeedLimitMph < .5f)
+                Text(1000,600,410,26,"Waiting for road ahead to prepare",small);
+            else if(car.ParkingBrakeApplied)Text(1080,600,330,26,"PARK · accelerate to release",small);
             if(s.World.IsCircuit)DrawCircuitHUD();
             float noticeOffset=s.Profile.performanceStats?216:0;
             if(s.Drifts.Combo>0)Text(505,132+noticeOffset,650,32,s.Drifts.Feedback+"  "+s.Drifts.Combo.ToString("F0"),body);
@@ -435,7 +472,7 @@ namespace EarthUnscripted
             DrawMap();Text(28,866,450,24,"Esc / Options  Pause     ·     Select map to navigate",small);
 
         }
-        void OnDestroy(){displayResolution.Revert();if(radioKnob)Destroy(radioKnob);vehiclePacks.Dispose();navigation.Dispose();movingMap.Dispose();worldMap?.Dispose();circuitPacks?.Dispose();importedPacks?.Dispose();sceneryPacks?.Dispose();garageMenu?.Close();if(circuitMap)Destroy(circuitMap);if(geoMiniMap)Destroy(geoMiniMap);}
+        void OnDestroy(){Cursor.visible=true;displayResolution.Revert();if(radioKnob)Destroy(radioKnob);vehiclePacks.Dispose();navigation.Dispose();movingMap.Dispose();worldMap?.Dispose();circuitPacks?.Dispose();importedPacks?.Dispose();sceneryPacks?.Dispose();garageMenu?.Close();if(circuitMap)Destroy(circuitMap);if(geoMiniMap)Destroy(geoMiniMap);}
         void DrawMap()
         {
             Rect r=new Rect(28,660,190,190);InterfaceTheme.Card(new Rect(20,652,206,206),.94f);Panel(r,ink);

@@ -1,0 +1,7 @@
+{
+  "url": "https://cdn.proj.org/uk_os_OSTN15_NTv2_OSGBtoETRS.tif",
+  "sha256": "5d6ed64d2119952c4c559fa1fccbc594b6520fc3ec3ef2fc10be13202c4384fa",
+  "bytes": 3035814,
+  "scope": "Official PROJ distributed OS OSTN15 horizontal grid; adapter-only explicit pipeline, no global projection data changes",
+  "retrievedUTC": "2026-11-22T18:58:03Z"
+}

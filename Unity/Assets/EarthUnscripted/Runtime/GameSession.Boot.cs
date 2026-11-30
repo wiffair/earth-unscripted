@@ -9,10 +9,52 @@ namespace EarthUnscripted
     public sealed partial class GameSession
     {
         public bool BootReady {get;private set;}
+        string bootLoadingDestination="Opening selected area…";
+        GeoRegion bootLocationSource;Vector3? bootLocationPosition;
+        NewbridgePrototype.NewbridgeWorld.Map bootNamedLocationMap;
+        public string BootLoadingDestination {get{UpdateLoadingDestinationName();return bootLoadingDestination;}private set=>bootLoadingDestination=value;}
+        void UpdateLoadingDestinationName()
+        {
+            if(BootReady||bootLocationSource==null||!bootLocationPosition.HasValue||!bootAutomaticHost||!bootAutomaticHost.Renderer)return;
+            var point=bootLocationPosition.Value;
+            foreach(var map in bootAutomaticHost.Renderer.ResidentAreas)
+            {
+                if(point.x<map.coreMinX||point.x>map.coreMaxX||point.z<map.coreMinZ||point.z>map.coreMaxZ)continue;
+                if(ReferenceEquals(map,bootNamedLocationMap))return;
+                bootNamedLocationMap=map; // immutable numeric map: resolve its name once, before geometry finishes
+                string name=LoadingMapName(map,point);
+                if(!string.IsNullOrEmpty(name))BootLoadingDestination=DescribeLoadingDestination(bootLocationSource,point,name);
+                break;
+            }
+        }
+        internal static string LoadingMapName(NewbridgePrototype.NewbridgeWorld.Map map,Vector3 point)
+        {
+            string name=null;float best=25*25;
+            foreach(var road in map.features??Array.Empty<NewbridgePrototype.NewbridgeWorld.Feature>())
+            {
+                if(road.category!="road"||string.IsNullOrWhiteSpace(road.name)||road.points==null)continue;
+                for(int i=1;i<road.points.Length;i++)
+                {
+                    var a=new Vector2(road.points[i-1].x,road.points[i-1].z);var delta=new Vector2(road.points[i].x,road.points[i].z)-a;
+                    float fraction=Mathf.Clamp01(Vector2.Dot(new Vector2(point.x,point.z)-a,delta)/Mathf.Max(.000001f,delta.sqrMagnitude));
+                    float squared=(new Vector2(point.x,point.z)-a-delta*fraction).sqrMagnitude;
+                    if(squared<best){best=squared;name=road.name;}
+                }
+            }
+            if(name!=null)return name;
+            best=5000*5000;
+            foreach(var place in map.places??Array.Empty<NewbridgePrototype.NewbridgeWorld.Place>())
+            {
+                float squared=new Vector2(place.x-point.x,place.z-point.z).sqrMagnitude;
+                if(squared<best&&!string.IsNullOrWhiteSpace(place.name)){best=squared;name=place.name;}
+            }
+            return name;
+        }
         public bool BootFailed {get;private set;}
         string bootStatus="Preparing your world…";
         AutomaticWorldHost bootAutomaticHost;
         public float BootLoadingProgress=>bootAutomaticHost&&bootAutomaticHost.Renderer?bootAutomaticHost.Renderer.LoadingProgress:-1;
+        public string BootMapAvailability=>bootAutomaticHost&&bootAutomaticHost.Renderer?bootAutomaticHost.Renderer.MapAvailabilityNotice:"";
         public string BootStatus {get=>!BootFailed&&bootAutomaticHost&&!bootAutomaticHost.Ready?bootAutomaticHost.Status:bootStatus;private set=>bootStatus=value;}
         public string BootSourceSha {get;private set;}="";
         BootTelemetry.Trace bootTiming;
@@ -45,6 +87,8 @@ namespace EarthUnscripted
         {
             if(Profile!=null&&Profile.LoadBlocked){FailBoot(new InvalidOperationException(Profile.LoadIssue));return;}
             RevokeActualVehicleRoster();ImportedCircuit=null;hasAutomaticSafeRoad=false;
+            bootLocationSource=null;bootLocationPosition=null;bootNamedLocationMap=null;
+            BootLoadingDestination=RegionCache.Safe(regionId)?RegionCache.Label(regionId):"Opening selected area…";
             BootReady=false;BootFailed=false;LoadingRenderBudget(false);Time.timeScale=0;bootBegan=Time.realtimeSinceStartupAsDouble;
             int request=++bootGeneration;
             BeginBootClearingCamera(request);
@@ -93,6 +137,9 @@ namespace EarthUnscripted
             if(work.Error!=null)throw work.Error;
             if(!work.TryTake(out var data))throw new OperationCanceledException("World preparation cancelled");
             if(!source.Unchanged())throw new IOException("Saved area changed before activation");
+            Vector3? savedStart=Profile.customStart&&Profile.startRegion==regionId?new Vector3(Profile.startX,0,Profile.startZ):(Vector3?)null;
+            bootLocationSource=data.Region;bootLocationPosition=savedStart;
+            BootLoadingDestination=DescribeLoadingDestination(data.Region,savedStart);
             // Complete source-policy/input-pin and immutable bundle receipt guard
             // belongs here when the regional transaction is connected. No Ready,
             // profile save or scene request is published by this worker.
@@ -101,6 +148,7 @@ namespace EarthUnscripted
             if(AutomaticWorldHost.Eligible(data.Region))
             {
                 var sourceRegion=data.Region;
+                DenseRouteDiagnosticAdmission.VerifyBootPosition(Profile,regionId,"before-world-position",BootSourceSha);
                 var points=sourceRegion.route;
                 if(points==null||points.Length<2)throw new InvalidDataException("Live area has no starting road");
                 Vector3 initial=points[0],forward=points[1]-points[0];
@@ -122,18 +170,21 @@ namespace EarthUnscripted
                         }
                 }
                 var hostRoot=new GameObject("Owned automatic world");hostRoot.transform.SetParent(World.transform,false);
-                var host=hostRoot.AddComponent<AutomaticWorldHost>();bootAutomaticHost=host;
-                yield return host.Prepare(sourceRegion,initial,forward,()=>request!=bootGeneration);
+                var host=hostRoot.AddComponent<AutomaticWorldHost>();bootAutomaticHost=host;bootLocationPosition=initial;
+                yield return host.Prepare(sourceRegion,initial,forward,()=>request!=bootGeneration,Profile);
                 if(request!=bootGeneration)yield break;
+                BootLoadingDestination=DescribeLoadingDestination(host.Region,initial);
                 World.BuildAutomaticWorld(host);
-                data=new PreparedWorldData(host.Region,World.Route,35,World.Garage.position);
+                data=new PreparedWorldData(host.Region,World.Route,host.Region.StartingStation,World.Garage.position);
             }
             else using(BootTelemetry.Enter(bootTiming,"main.buildprepared.total"))World.BuildPrepared(data,true);
-            Vector3 start=data.Route.At(35,data.Route.LaneOffset(35));
+            float startingStation=data.Region?.StartingStation??35;
+            Vector3 start=data.Route.At(startingStation,data.Route.LaneOffset(startingStation));
+            DenseRouteDiagnosticAdmission.VerifyBootPosition(Profile,regionId,"before-coverage-position",BootSourceSha);
             if(Profile.customStart&&Profile.startRegion==regionId&&data.Region!=null&&!data.Region.circuit)
             {var road=data.Region.Nearest(new Vector3(Profile.startX,0,Profile.startZ),out var point,out _);if(road!=null)start=data.Region.DrivingLanePoint(road,point,Vector3.forward,out _);}
             if(World.GeographicWorld)yield return World.GeographicWorld.PrepareInitialCoverage(start,()=>request!=bootGeneration,
-                (done,total)=>BootStatus="Building starting roads "+done+" / "+total);
+                (done,total)=>BootStatus=World.AutomaticWorld?"Preparing your starting road…\n"+World.AutomaticWorld.Status:"Building starting roads "+done+" / "+total);
             if(World.CircuitArt)yield return World.CircuitArt.PrepareInitialDetail(start,()=>request!=bootGeneration,
                 message=>BootStatus=message);
             if(request!=bootGeneration)yield break;
@@ -141,6 +192,26 @@ namespace EarthUnscripted
             BootStatus="Preparing your car…";yield return null;
             yield return PrepareActorStages(regionId,args,request);
             if(request==bootGeneration&&!BootFailed&&!BootReady)throw new InvalidOperationException("Actor stages ended without a ready commit");
+        }
+        internal static string DescribeLoadingDestination(GeoRegion region,Vector3? savedStart,string actualName=null)
+        {
+            if(region==null)return "Opening selected area…";
+            string name=string.IsNullOrWhiteSpace(region.name)?"Selected area":region.name;
+            if(region.circuit)return name;
+            var position=savedStart??(region.route!=null&&region.route.Length>0?region.route[0]:Vector3.zero);
+            double latitude=region.latitude+position.z/111319.4908;
+            double longitude=region.longitude+position.x/(111319.4908*Math.Cos(region.latitude*Math.PI/180));
+            if(double.IsNaN(latitude)||double.IsInfinity(latitude)||double.IsNaN(longitude)||double.IsInfinity(longitude)||Math.Abs(latitude)>90||Math.Abs(longitude)>180)return name;
+            // A resumed streamed position can be far outside its original seed.
+            // Do not present the seed's town as the current destination there.
+            bool inside=position.x>=region.minX&&position.x<=region.minX+region.width&&position.z>=region.minZ&&position.z<=region.minZ+region.depth;
+            if(!inside)name="Saved road";
+            var road=region.Nearest(position,out _,out var separation);
+            string roadName=road!=null&&separation<=25&&!string.IsNullOrWhiteSpace(road.name)?road.name:actualName;
+            if(!string.IsNullOrWhiteSpace(actualName))roadName=actualName;
+            if(!string.IsNullOrWhiteSpace(roadName))name=inside&&!string.IsNullOrWhiteSpace(region.name)&&region.name!=roadName?region.name+" · "+roadName:roadName;
+            if(name.Length>58){int end=char.IsHighSurrogate(name[56])?56:57;name=name.Substring(0,end)+"…";}
+            return name+" · "+latitude.ToString("F5",System.Globalization.CultureInfo.InvariantCulture)+", "+longitude.ToString("F5",System.Globalization.CultureInfo.InvariantCulture);
         }
         IEnumerator GuardBoot(IEnumerator job)
         {
@@ -175,7 +246,7 @@ namespace EarthUnscripted
             if(ChoosingFailedLocation){DrawFailedLocationChooser();return;}
             if(LocationLoading.Busy)return;
             GUI.depth=-900;GUI.color=Color.white;
-            BrandScreen.DrawLoading(BootFailed?"World not started":"Preparing your journey",World?World.Route?.Region?.name??"Your saved location":"Your saved location",BootStatus,BootFailed,false,BootLoadingProgress);
+            BrandScreen.DrawLoading(BootFailed?"World not started":"Preparing your journey",BootLoadingDestination,BootStatus,BootFailed,false,BootLoadingProgress,BootMapAvailability);
             using var navigationScope = ControllerMenuGUI.Begin(bootMenus, BootFailed ? "boot-error" : "boot-loading");
             var button=new Rect(98,690,300,42);
             if(!BootFailed){if(ControllerMenuGUI.Button(button,"Cancel preparation"))CancelBoot();}

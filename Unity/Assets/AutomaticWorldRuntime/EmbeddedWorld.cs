@@ -26,6 +26,9 @@ namespace EarthUnscripted.NewbridgePrototype
         public int WarmGeometryChunks => warmChunks.Count;
         public long WarmGeometryEstimatedBytes => warmBytes;
         public string LoadingStatus => fetching?dataStatus:building?$"Building nearby roads · {buildPassCompleted}/{buildPassTotal}\n{CurrentBuildStage} · {CurrentChunkSeconds:F1} s for current chunk":dataStatus;
+        // Deliberately excludes elapsed/idle display clocks: a changing timer
+        // alone must never disguise stalled geometry as productive work.
+        public string LoadingActivity => $"{areas.Count}:{buildPassCompleted}:{buildPassTotal}:{CurrentBuildStage}";
         public Material RoadMaterial => asphalt;
         public IEnumerable<Map> ResidentAreas => areas.Values;
         public DriveRoute InitialRoute => map?.routes != null && map.routes.Length > 0 ? map.routes[0] : null;
@@ -50,7 +53,7 @@ namespace EarthUnscripted.NewbridgePrototype
                 address.Query.Length != 0 || address.Fragment.Length != 0 || address.AbsolutePath != "/")
                 throw new ArgumentException("Owned loopback worker endpoint required");
             embedded = true;
-            finishedStore = new FinishedGeometryStore(EarthUnscripted.BenchmarkDrives.Active?EarthUnscripted.BenchmarkDrives.CacheDirectory:System.IO.Path.Combine(EarthUnscripted.SinglePlayerBeta.ProductRoot, "AutomaticWorldCache"));
+            finishedStore = new FinishedGeometryStore(EarthUnscripted.SinglePlayerBeta.WorldCacheRoot);
             endpoint = loopbackEndpoint.TrimEnd('/');
             embeddedHeading = Vector3.ProjectOnPlane(forward, Vector3.up).normalized;
             if (embeddedHeading.sqrMagnitude < .5f) embeddedHeading = Vector3.forward;
@@ -61,6 +64,7 @@ namespace EarthUnscripted.NewbridgePrototype
             yield return AcquireInitialMap(bootstrap);
             if (cancelled?.Invoke() == true) throw new OperationCanceledException();
             MakeMaterials();
+            yield return FetchLandCover(6,cancelled);
             // A cached coastline normally returns immediately. A missing/offline
             // optional source adds at most four seconds, then the usual later
             // coastal recovery remains available while driving.
@@ -87,8 +91,11 @@ namespace EarthUnscripted.NewbridgePrototype
             report.initialReadySeconds = life.Elapsed.TotalSeconds;
             pumpRunning = true;
             StartCoroutine(DataPump());
+            StartCoroutine(LandCoverLoop());
+            StartCoroutine(DryGroundDetailLoop());
             StartCoroutine(DistantBuildingLoop());
             StartCoroutine(MappedWaterLoop());
+            StartCoroutine(MappedStreetLightLoop());
             StartCoroutine(RoadWaterClearanceLoop());
         }
 

@@ -3,18 +3,21 @@ using System.Threading.Tasks;
 using UnityEngine;
 namespace EarthUnscripted
 {
-    sealed class DrivingNavigation : IDisposable
+    sealed partial class DrivingNavigation : IDisposable
     {
         public bool IsOpen{get;private set;}
         public NavigationRoute Current{get;private set;}
         internal NavigationRoute Preview=>preview;
         internal Vector2 ViewCentre=>centre;internal float ViewSpan=>span;
         NavigationRoute preview;Vector3? chosen,destination;Vector2 centre,lastMouse,dragStart;
+        internal const float MinimumSpan=500,MaximumSpan=8000000,OverviewSpan=24000;
+        internal static float ZoomSpan(float current,float factor)=>Mathf.Clamp(current*factor,MinimumSpan,MaximumSpan);
         float span=4000;bool dragging,moved;string status="Click a road to choose a destination.";int revision;
         GUIStyle label,small,button;Texture2D texture;Vector2 imageCentre;float imageSpan;
         GeoRoad[] imageRoads;Task<Raster> painting;Color32[] pixels;
         sealed class Raster{public Color32[] pixels;public Vector2 centre;public float span;public GeoRoad[] roads;}
         sealed class Planned{public int revision;public NavigationRoute route;public string error;public bool driving;}
+        readonly System.Collections.Generic.List<Vector3> waypoints=new System.Collections.Generic.List<Vector3>();Vector3[] requestedWaypoints,activeWaypoints=new Vector3[0];int reachedWaypoint;Vector2 waypointScroll;string routeName="My drive";bool routesPanel;SavedDriveRoute[] savedRoutes;
         Task<Planned> planning;bool requestPending,forDriving;Vector3 requestStart,requestEnd;GeoRoad[] requestRoads;
         RoadNavigationGraph graph;GeoRoad[] graphRoads;double retryAt;
         NavigationAtlas atlas;GeoRegion requestRegion;
@@ -23,12 +26,12 @@ namespace EarthUnscripted
             if(session==null||!session.BootReady||!session.Car||session.World?.Route?.Region==null){session?.Notify("Choose a real-world location to plan a map route.");return;}
             if(atlas==null)atlas=new NavigationAtlas();
             IsOpen=true;session.SetMenu(true);var p=session.Car.Body.position;centre=new Vector2(p.x,p.z);span=4000;
-            chosen=destination;preview=Current;status=Current==null?"Click a road to choose a destination.":"Current route · choose another destination or resume.";revision++;requestPending=false;
+            chosen=destination??directDestination;preview=Current;directSelection=session.World.Route.Region.terrainOnly||directDestination.HasValue;status=directSelection?"Click the map to set a direct destination. This provides a bearing, not a road route.":Current==null?"Click a road to choose a destination.":"Current route · choose another destination or resume.";revision++;requestPending=false;
         }
         void CloseMap(GameSession session){IsOpen=false;revision++;requestPending=false;preview=null;chosen=null;session.SetMenu(false);}
-        public void CancelRoute(){Current=null;destination=null;preview=null;chosen=null;revision++;requestPending=false;status="Route cancelled. Click a road to choose another destination.";}
+        public void CancelRoute(){aiRoadPlan=null;Current=null;destination=null;directDestination=null;preview=null;chosen=null;activeWaypoints=new Vector3[0];waypoints.Clear();revision++;requestPending=false;status="Route cancelled. Click a road to choose another destination.";}
         void Request(GameSession session,Vector3 target,bool driving)
-        {revision++;requestPending=true;requestStart=session.Car.Body.position;requestEnd=target;requestRegion=session.World.Route.Region;requestRoads=requestRegion.roads;forDriving=driving;if(!driving){preview=null;status="Finding a route…";}}
+        {revision++;if(!driving&&directSelection){requestPending=false;preview=null;status="Direct destination selected · bearing guidance only; terrain and access may prevent travel.";return;}requestPending=true;requestStart=session.Car.Body.position;requestEnd=target;requestRegion=session.World.Route.Region;requestRoads=requestRegion.roads;requestedWaypoints=(driving?System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Skip(activeWaypoints,reachedWaypoint)):waypoints.ToArray());forDriving=driving;if(!driving){preview=null;status="Finding a route…";}}
         public void Update(GameSession session)
         {
             if(IsOpen&&(session?.World?.Route?.Region==null||!session.Car)){IsOpen=false;revision++;requestPending=false;preview=null;chosen=null;return;}
@@ -46,21 +49,37 @@ namespace EarthUnscripted
             if(requestPending&&planning==null)
             {
                 requestPending=false;int token=revision;var start=requestStart;var target=requestEnd;var roads=requestRoads;bool driving=forDriving;
-                var region=requestRegion;
-                planning=Task.Run(async()=>{try{NavigationRoute route;try{if(graph==null||graphRoads!=roads){graph=new RoadNavigationGraph(roads);graphRoads=roads;}route=graph.Plan(start,target);}catch(InvalidOperationException){route=await atlas.Plan(region,start,target);}return new Planned{revision=token,route=route,driving=driving};}catch(Exception){return new Planned{revision=token,error="Route unavailable. Check your connection or try a nearby road.",driving=driving};}});
+                var region=requestRegion;var vias=(Vector3[])requestedWaypoints.Clone();
+                planning=Task.Run(async()=>{try{if(graph==null||graphRoads!=roads){graph=new RoadNavigationGraph(roads);graphRoads=roads;}var stops=new System.Collections.Generic.List<Vector3>(vias);stops.Add(target);var legs=new System.Collections.Generic.List<NavigationRoute>();var from=start;foreach(var stop in stops){NavigationRoute leg;try{leg=graph.Plan(from,stop);}catch(InvalidOperationException){leg=await atlas.Plan(region,from,stop);}legs.Add(leg);from=leg.points[leg.points.Length-1];}return new Planned{revision=token,route=SavedDriveRoutes.Join(legs),driving=driving};}catch(Exception error){return new Planned{revision=token,error="Route unavailable: "+error.Message,driving=driving};}});
+
             }
+            if(Current!=null&&!IsOpen&&!session.Menu){float nowStation=Current.Closest(session.Car.Body.position,out _);while(reachedWaypoint<activeWaypoints.Length){float viaStation=Current.Closest(activeWaypoints[reachedWaypoint],out _);if(nowStation<viaStation-15)break;reachedWaypoint++;}}
+            if(Current!=null&&!IsOpen&&!session.Menu&&destination.HasValue&&HasArrived(Current,session.Car.Body.position,session.Car.RoadSupportHeight))
+            {CancelRoute();session.Notify("Destination reached.");}
             if(Current!=null&&!IsOpen&&!session.Menu&&destination.HasValue&&Time.realtimeSinceStartupAsDouble>retryAt)
             {
                 Current.Closest(session.Car.Body.position,out float gap);
                 if(gap>35&&planning==null){retryAt=Time.realtimeSinceStartupAsDouble+5;Request(session,destination.Value,true);}
             }
         }
+        internal static bool HasArrived(NavigationRoute route,Vector3 position,float? roadHeight=null)
+        {
+            if(route?.points==null||route.points.Length<2)return false;
+            var end=route.points[route.points.Length-1];var offset=position-end;
+            if(offset.x*offset.x+offset.z*offset.z>20*20)return false;
+            // Local graph routes have surveyed/fitted heights; online overview
+            // routes only supply horizontal geography. Do not invent a height
+            // test from the online route's placeholder initial elevation.
+            if(route.HeightKnown&&Mathf.Abs((roadHeight??position.y)-end.y)>3)return false;
+            float progress=route.Closest(position,out float separation);
+            return route.Length-progress<=25&&separation<=20;
+        }
         static string Distance(float metres)=>metres>=1000?(metres/1000).ToString("0.0")+" km":Mathf.RoundToInt(metres)+" m";
         void FitRoute(NavigationRoute route)
         {
             float west=float.MaxValue,east=float.MinValue,south=float.MaxValue,north=float.MinValue;
             foreach(var p in route.points){west=Mathf.Min(west,p.x);east=Mathf.Max(east,p.x);south=Mathf.Min(south,p.z);north=Mathf.Max(north,p.z);}
-            centre=new Vector2((west+east)*.5f,(south+north)*.5f);span=Mathf.Clamp(Mathf.Max(east-west,(north-south)*1330/620)*1.25f,500,24000);
+            centre=new Vector2((west+east)*.5f,(south+north)*.5f);span=Mathf.Clamp(Mathf.Max(east-west,(north-south)*1330/620)*1.25f,MinimumSpan,MaximumSpan);
         }
         static void Line(Vector2 a,Vector2 b,Color colour,float width=3)
         {
@@ -106,35 +125,46 @@ namespace EarthUnscripted
             var incoming=GUI.color;GUI.color=Color.white;
             GUI.Box(new Rect(25,35,1390,830),GUIContent.none);GUI.Label(new Rect(55,48,800,38),"PLAN YOUR DRIVE",label);
             GUI.Label(new Rect(55,88,1300,28),"Mouse: drag / scroll / click · Controller: focus map, sticks pan, triggers zoom, A selects centre",small);
+            if(ControllerMenuGUI.Button(new Rect(735,48,245,38),directSelection?"Mode: DIRECT BEARING":"Mode: ROAD ROUTE",button))
+            {directSelection=!directSelection;revision++;requestPending=false;preview=null;if(chosen.HasValue)Request(session,chosen.Value,false);else status=directSelection?"Click the map for a direct destination.":"Click a road to plan a route.";}
             var rect=new Rect(55,125,1330,620);var e=Event.current;
             bool selectFromPad = ControllerMenuGUI.Map(rect, "Choose destination on map", out var pan, out float zoom);
             centre += pan * (span * .55f);
-            span = Mathf.Clamp(span * Mathf.Exp(zoom * 1.6f), 500, 24000);
+            span = ZoomSpan(span,Mathf.Exp(zoom*1.6f));
             if (selectFromPad) { chosen = World(rect.center, rect); Request(session, chosen.Value, false); }
 
-            if(rect.Contains(e.mousePosition))
+            if(rect.Contains(e.mousePosition)&&e.mousePosition.x<rect.xMax-310)
             {
-                if(e.type==EventType.ScrollWheel){var anchor=World(e.mousePosition,rect);span=Mathf.Clamp(span*Mathf.Pow(1.15f,e.delta.y),500,24000);var next=World(e.mousePosition,rect);centre+=new Vector2(anchor.x-next.x,anchor.z-next.z);e.Use();}
+                if(e.type==EventType.ScrollWheel){var anchor=World(e.mousePosition,rect);span=ZoomSpan(span,Mathf.Pow(1.15f,e.delta.y));var next=World(e.mousePosition,rect);centre+=new Vector2(anchor.x-next.x,anchor.z-next.z);e.Use();}
                 if(e.type==EventType.MouseDown&&e.button==0){dragging=true;moved=false;dragStart=lastMouse=e.mousePosition;e.Use();}
             }
             if(dragging&&e.type==EventType.MouseDrag){var delta=e.mousePosition-lastMouse;centre+=new Vector2(-delta.x,delta.y)*span/rect.width;lastMouse=e.mousePosition;moved|=(e.mousePosition-dragStart).sqrMagnitude>25;e.Use();}
-            if(dragging&&e.type==EventType.MouseUp&&e.button==0){dragging=false;if(!moved&&rect.Contains(e.mousePosition)){chosen=World(e.mousePosition,rect);Request(session,chosen.Value,false);}e.Use();}
+            if(dragging&&e.type==EventType.MouseUp&&e.button==0){dragging=false;if(!moved&&rect.Contains(e.mousePosition)&&e.mousePosition.x<rect.xMax-310){chosen=World(e.mousePosition,rect);Request(session,chosen.Value,false);}e.Use();}
+            bool zoomEnabled=GUI.enabled;
+            GUI.enabled=zoomEnabled&&span<MaximumSpan;
+            if(ControllerMenuGUI.Button(new Rect(1000,48,180,38),"−  ZOOM OUT",button))span=ZoomSpan(span,2);
+            GUI.enabled=zoomEnabled&&span>MinimumSpan;
+            if(ControllerMenuGUI.Button(new Rect(1195,48,180,38),"+  ZOOM IN",button))span=ZoomSpan(span,.5f);
+            GUI.enabled=zoomEnabled;
+            bool overview=span>OverviewSpan;
             var region=session.World.Route.Region;
             if(painting!=null&&painting.IsCompleted)
             {
                 if(!painting.IsFaulted){var result=painting.Result;if(!texture)texture=new Texture2D(768,768,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp,name="Pannable navigation map"};texture.SetPixels32(result.pixels);texture.Apply(false);imageCentre=result.centre;imageSpan=result.span;imageRoads=result.roads;}
                 painting=null;
             }
-            if(painting==null&&(!texture||imageRoads!=region.roads||Mathf.Abs(imageSpan-span)>.1f||Vector2.Distance(imageCentre,centre)>span/768))
+            if(!overview&&painting==null&&(!texture||imageRoads!=region.roads||Mathf.Abs(imageSpan-span)>.1f||Vector2.Distance(imageCentre,centre)>span/768))
             {
                 var roads=region.roads;var water=region.waters;var at=centre;float width=span;var buffer=pixels??(pixels=new Color32[768*768]);
                 painting=Task.Run(()=>new Raster{pixels=Paint(roads,water,at,width,buffer),centre=at,span=width,roads=roads});
             }
             GUI.BeginGroup(rect);var local=new Rect(0,0,rect.width,rect.height);
             var old=GUI.color;GUI.color=new Color(.08f,.13f,.11f);GUI.DrawTexture(local,Texture2D.whiteTexture);GUI.color=old;
-            if(texture){float w=span/imageSpan,h=w*rect.height/rect.width;var uv=.5f*Vector2.one+(centre-imageCentre)/imageSpan;var wanted=new Rect(uv.x-w*.5f,uv.y-h*.5f,w,h);float x0=Mathf.Max(0,wanted.xMin),x1=Mathf.Min(1,wanted.xMax),y0=Mathf.Max(0,wanted.yMin),y1=Mathf.Min(1,wanted.yMax);
+            if(!overview&&texture){float w=span/imageSpan,h=w*rect.height/rect.width;var uv=.5f*Vector2.one+(centre-imageCentre)/imageSpan;var wanted=new Rect(uv.x-w*.5f,uv.y-h*.5f,w,h);float x0=Mathf.Max(0,wanted.xMin),x1=Mathf.Min(1,wanted.xMax),y0=Mathf.Max(0,wanted.yMin),y1=Mathf.Min(1,wanted.yMax);
                 if(x1>x0&&y1>y0)GUI.DrawTextureWithTexCoords(new Rect((x0-wanted.xMin)/w*local.width,(wanted.yMax-y1)/h*local.height,(x1-x0)/w*local.width,(y1-y0)/h*local.height),texture,new Rect(x0,y0,x1-x0,y1-y0));}
             atlas.Window(region,centre,span,local);atlas.Draw();
+            if(overview&&atlas.VisibleReadyCount==0)Badge(new Rect(12,12,460,32),atlas.VisibleLoadingCount>0?"Loading overview map…":"Overview map unavailable · check connection",small);
+            else if(overview)Badge(new Rect(12,12,330,32),"OVERVIEW · choose a destination",small);
             // Textures use a group; rotated vector strokes must not. Unity's
             // group clip offset rotates with a modified GUI matrix on scaled
             // displays. Draw in the parent space with explicit segment clips.
@@ -146,7 +176,8 @@ namespace EarthUnscripted
                 var actual=Project(session.Car.Body.position);var car=new Vector2(Mathf.Clamp(actual.x,rect.x+22,rect.xMax-22),Mathf.Clamp(actual.y,rect.y+22,rect.yMax-22));
                 Marker(car,Color.black,36);Marker(car,Color.white,30);Marker(car,new Color(.05f,.4f,1),24);Arrow(car,session.Car.transform.eulerAngles.y,Color.white);
                 Badge(new Rect(Mathf.Clamp(car.x+20,rect.x+2,rect.xMax-152),Mathf.Clamp(car.y-15,rect.y+2,rect.yMax-34),150,32),rect.Contains(actual)?"YOU":"YOU · OFF MAP",small);
-                Vector3? endpoint=chosen.HasValue?(preview!=null?preview.points[preview.points.Length-1]:chosen.Value):destination;
+                Vector3? endpoint=chosen.HasValue?(preview!=null?preview.points[preview.points.Length-1]:chosen.Value):(destination??directDestination);
+                for(int i=0;i<waypoints.Count;i++){var via=Project(waypoints[i]);if(rect.Contains(via)){Marker(via,Color.cyan,14);Badge(new Rect(via.x+8,via.y-10,40,24),(i+1).ToString(),small);}}
                 if(endpoint.HasValue){var end=Project(endpoint.Value);if(rect.Contains(end))Marker(new Vector2(Mathf.Clamp(end.x,rect.x+6,rect.xMax-6),Mathf.Clamp(end.y,rect.y+6,rect.yMax-6)),Color.yellow,11);}
             }
             if (ControllerMenuGUI.Active?.Focused?.Kind == ControllerMenuNavigation.ControlKind.Map)
@@ -158,12 +189,14 @@ namespace EarthUnscripted
                 Line(cursor-Vector2.up*11,cursor+Vector2.up*11,Color.white,2);
             }
             Badge(new Rect(rect.x+10,rect.yMax-28,610,26),"© OpenStreetMap contributors · openstreetmap.org/copyright",small);
+            DrawRouteEditor(session,new Rect(rect.xMax-305,rect.y+8,295,rect.height-16));
             GUI.Label(new Rect(55,751,1280,32),status,small);
-            bool enabled=GUI.enabled;GUI.enabled=enabled&&preview!=null&&!requestPending&&planning==null;
-            if(ControllerMenuGUI.Button(new Rect(55,800,270,42),"START ROUTE AND DRIVE",button)){Current=preview;destination=preview.points[preview.points.Length-1];retryAt=Time.realtimeSinceStartupAsDouble+5;CloseMap(session);}
+            bool enabled=GUI.enabled;GUI.enabled=enabled&&(directSelection?chosen.HasValue:preview!=null)&&!requestPending&&planning==null;
+            if(ControllerMenuGUI.Button(new Rect(55,800,270,42),directSelection?"SET DESTINATION":"START ROUTE AND DRIVE",button))
+            {if(directSelection){SetDirectDestination(chosen.Value);}else{directDestination=null;Current=preview;activeWaypoints=waypoints.ToArray();reachedWaypoint=0;destination=preview.points[preview.points.Length-1];retryAt=Time.realtimeSinceStartupAsDouble+5;}CloseMap(session);}
             GUI.enabled=enabled;
             if(ControllerMenuGUI.Button(new Rect(345,800,240,42),"CANCEL / RETURN",button))CloseMap(session);
-            if(Current!=null&&ControllerMenuGUI.Button(new Rect(605,800,240,42),"CANCEL ROUTE",button))CancelRoute();
+            if((Current!=null||directDestination.HasValue)&&ControllerMenuGUI.Button(new Rect(605,800,240,42),"CANCEL NAVIGATION",button))CancelRoute();
             if(ControllerMenuGUI.Button(new Rect(865,800,180,42),"CENTRE ON CAR",button)){var car=session.Car.Body.position;centre=new Vector2(car.x,car.z);}
             if((preview!=null||Current!=null)&&ControllerMenuGUI.Button(new Rect(1060,800,155,42),"SHOW ROUTE",button))FitRoute(preview??Current);
             GUI.Label(new Rect(1225,803,155,42),Distance(span)+" · N ↑",small);GUI.color=incoming;
@@ -171,15 +204,17 @@ namespace EarthUnscripted
         public void DrawMini(Rect rect,GameSession session)
         {
             if(small==null){small=new GUIStyle(GUI.skin.label){font=InterfaceTheme.Font,fontSize=14,wordWrap=true};small.normal.textColor=InterfaceTheme.Paper;}
+            if(!session.OnRoad){if(Event.current.type==EventType.Repaint)MiniCar(rect);DrawOffRoadGuidance(rect,session);return;}
             if(Current==null){if(Event.current.type==EventType.Repaint)MiniCar(rect);return;}var p=session.Car.Body.position;float a=session.Car.transform.eulerAngles.y*Mathf.Deg2Rad;float sin=Mathf.Sin(a),cos=Mathf.Cos(a);
             Vector2 Project(Vector3 v){float dx=v.x-p.x,dz=v.z-p.z;return new Vector2(rect.center.x+(dx*cos-dz*sin)*rect.width/600,rect.center.y-(dx*sin+dz*cos)*rect.width/600);}
             if(Event.current.type==EventType.Repaint){RouteLines(Current,Project,InterfaceTheme.Gold,rect);var end=Project(Current.points[Current.points.Length-1]);if(rect.Contains(end))Marker(new Vector2(Mathf.Clamp(end.x,rect.x+6,rect.xMax-6),Mathf.Clamp(end.y,rect.y+6,rect.yMax-6)),Color.yellow);MiniCar(rect);}
-            float progress=Current.Closest(p,out float separation);float remaining=Mathf.Max(0,Current.Length-progress);string text="Continue · "+Distance(remaining)+" remaining";float direction=0;
+            float progress=Current.Closest(p,out float separation);if(aiRoadPlan!=null){progress=aiRoadStation;var difference=p-Current.At(progress);difference.y=0;separation=difference.magnitude;}float remaining=Mathf.Max(0,Current.Length-progress);string text="Continue · "+Distance(remaining)+" remaining";float direction=0;
             var aim=Current.At(progress+25)-p;direction=Mathf.DeltaAngle(session.Car.transform.eulerAngles.y,Mathf.Atan2(aim.x,aim.z)*Mathf.Rad2Deg);float routeBearing=direction;
             foreach(var turn in Current.turns)if(turn.station>progress+5){text=(turn.angle>0?"Turn right":"Turn left")+" · "+Distance(turn.station-progress);direction=turn.angle>0?90:-90;break;}
             if(Mathf.Abs(routeBearing)>120){text="Turn around when safe";direction=180;}
             if(remaining<20&&separation<20){text="Destination reached";direction=0;}
             else if(separation>35)text="Rejoining route…";
+            if(aiRoadPlan!=null&&reachedWaypoint<aiRoadPlan.Names.Length)text+=" · via "+aiRoadPlan.Names[reachedWaypoint];
             if(Event.current.type==EventType.Repaint){var old=GUI.color;GUI.color=new Color(.02f,.04f,.06f,.95f);InterfaceTheme.Card(new Rect(rect.xMax+18,rect.y+4,240,114),.94f);GUI.color=old;Arrow(new Vector2(rect.xMax+48,rect.y+36),direction,InterfaceTheme.Gold);}
             GUI.Label(new Rect(rect.xMax+35,rect.y+62,205,50),text,small??GUI.skin.label);
         }

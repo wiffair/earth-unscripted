@@ -21,7 +21,7 @@ namespace EarthUnscripted
         }
         public int DrivingSide=>Region?.drivingSide??-1;
         public float LaneOffset(float d,int direction=1)
-        {var centre=SourcePosition(d);var road=Region?.AutomaticWorld==true?Region.ProjectRoadForVehicle(centre,centre.y).Road:null;return Mathf.Min(2.7f,(road?.NativeTravelWidth>0?road.NativeTravelWidth:Width(d))*.24f)*direction*DrivingSide;}
+        {if(Region?.terrainOnly==true)return 0;var centre=SourcePosition(d);var road=Region?.AutomaticWorld==true?Region.ProjectRoadForVehicle(centre,centre.y).Road:null;if(LaneProfile.Has(road)){float at=Region.RoadProgress(road,centre);Region.RoadPoint(road,at,out var forward);int sourceDirection=Vector3.Dot(forward,PlanarForward(d))>=0?direction:-direction;float offset=LaneProfile.LaneCentre(road,at,sourceDirection,DrivingSide);if(!float.IsNaN(offset))return offset*(sourceDirection>0?1:-1)*direction;}return Mathf.Min(2.7f,(road?.NativeTravelWidth>0?road.NativeTravelWidth:Width(d))*.24f)*direction*DrivingSide;}
         public float Length => distances[distances.Length - 1];
         public RoutePath(int count = 640)
         {
@@ -63,6 +63,9 @@ namespace EarthUnscripted
         Vector3 SourcePosition(float distance)
         {distance=IsClosed?DrivingMath.Wrap(distance,Length):Mathf.Clamp(distance,0,Length);int i=Segment(distance);return Vector3.Lerp(Points[i],Points[i+1],(distance-distances[i])/(distances[i+1]-distances[i]));}
         // Horizontal source geometry for bounded AI look-ahead; no terrain queries or height authority.
+        // Road ownership uses the actual route leg: blending across a reversal can
+        // point sideways to both legal adjoining roads and reject them both.
+        public Vector3 SourcePlanarForward(float distance){distance=IsClosed?DrivingMath.Wrap(distance,Length):Mathf.Clamp(distance,0,Length);int at=Segment(distance);for(int i=at;i<Points.Length-1;i++){var v=Points[i+1]-Points[i];v.y=0;if(v.sqrMagnitude>.000001f)return v.normalized;}for(int i=at-1;i>=0;i--){var v=Points[i+1]-Points[i];v.y=0;if(v.sqrMagnitude>.000001f)return v.normalized;}return Vector3.zero;}
         public Vector3 PlanarForward(float distance){var v=SourcePosition(distance+2)-SourcePosition(distance-2);v.y=0;return v.normalized;}
         public Vector3 Forward(float distance) => (At(distance + 2) - At(distance - 2)).normalized;
         public Quaternion Rotation(float distance) => Quaternion.LookRotation(Forward(distance), Vector3.up);

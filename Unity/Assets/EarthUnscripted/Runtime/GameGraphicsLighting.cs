@@ -8,6 +8,7 @@ namespace EarthUnscripted
     [DefaultExecutionOrder(19000)]
     public sealed class GameGraphicsLighting:MonoBehaviour
     {
+        CoveredTunnelGraphics coveredTunnel;
         Volume volume;GlobalIllumination bounce;Exposure exposure;ScreenSpaceAmbientOcclusion ambient;HDShadowSettings shadowSettings;int lastQuality=-1,lastClarity=-1;double nextLights;GameSession session;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Install()
@@ -17,6 +18,7 @@ namespace EarthUnscripted
         }
         void Awake()
         {
+            coveredTunnel=gameObject.AddComponent<CoveredTunnelGraphics>();
             volume=gameObject.AddComponent<Volume>();volume.isGlobal=true;volume.priority=50;
             volume.profile=Instantiate(Resources.Load<VolumeProfile>("Graphics/HDSkyProfile"));
             volume.profile.Add<VisualEnvironment>(true).skyType.Override(SkySettings.GetUniqueID<EarthUnscriptedSky>());
@@ -66,7 +68,7 @@ namespace EarthUnscripted
                     ConfigureLoadingCamera(camera,data);continue;
                 }
                 data.allowDynamicResolution=camera.cameraType==CameraType.Game;camera.allowDynamicResolution=data.allowDynamicResolution;
-                data.volumeLayerMask=~0;if(camera==Camera.main)data.clearColorMode=HDAdditionalCameraData.ClearColorMode.Sky;data.antialiasing=HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing;
+                data.volumeLayerMask=~CoveredTunnelGraphics.VolumeMask;if(camera==Camera.main)data.clearColorMode=HDAdditionalCameraData.ClearColorMode.Sky;data.antialiasing=HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing;
                 data.customRenderingSettings=true;data.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.SSGI,true);
                 data.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)FrameSettingsField.SSGI]=true;
                 data.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.ExposureControl,true);
@@ -86,14 +88,16 @@ namespace EarthUnscripted
         }
         void LateUpdate()
         {
-            if(!session||session.World==null)return;
+            if(!session||session.World==null){coveredTunnel.UpdateFor(null,exposure.fixedExposure.value);return;}
             var sun=session.World.Sun;var moon=session.World.Moon;
             bool moonDominant=moon&&(!sun||moon.intensity>sun.intensity);
             bool shadows=session.Profile==null||session.Profile.quality>0;
             if(sun)sun.shadows=shadows&&!moonDominant?LightShadows.Soft:LightShadows.None;
             if(moon)moon.shadows=shadows&&moonDominant?LightShadows.Soft:LightShadows.None;
             float daylight=session.Conditions?session.Conditions.Daylight:1;
-            exposure.fixedExposure.Override(Mathf.Lerp(2,14,Mathf.Pow(daylight,.7f)));
+            float targetExposure=Mathf.Lerp(2,14,Mathf.Pow(daylight,.7f));
+            exposure.fixedExposure.Override(Mathf.MoveTowards(exposure.fixedExposure.value,targetExposure,Time.unscaledDeltaTime*5));
+            coveredTunnel.UpdateFor(session,exposure.fixedExposure.value);
         }
         void OnDestroy(){if(volume&&volume.profile)Destroy(volume.profile);}
     }

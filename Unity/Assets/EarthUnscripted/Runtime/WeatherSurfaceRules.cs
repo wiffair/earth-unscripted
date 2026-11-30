@@ -16,8 +16,8 @@ namespace EarthUnscripted
             return new WeatherSurfaceState(outside.Wet*exposure.Wet,outside.Ice*exposure.Wet,outside.Frost*Mathf.Max(exposure.Snow,extreme*.12f),outside.Snow*exposure.Snow,outside.Snowfall*exposure.Snow);
         }
         public static float RoadBaseSmoothness(bool spatialWeather,float wet)=>spatialWeather?.22f:Mathf.Lerp(.22f,.79f,wet);
-        public static float Grip(WeatherSurfaceState state,bool raceTyre=false)
-        {float wet=raceTyre?1:Mathf.Lerp(1,.62f,state.Wet);return wet*Mathf.Lerp(1,.28f,state.Ice)*Mathf.Lerp(1,.72f,state.Frost)*Mathf.Lerp(1,.65f,state.Snow);}
+        public static float Grip(WeatherSurfaceState state,bool raceTyre=false,bool paved=true)
+        {float wet=raceTyre?1:paved?RoadTyreSurface.WetMultiplier(state.Wet):Mathf.Lerp(1,.62f,state.Wet);return wet*Mathf.Lerp(1,.28f,state.Ice)*Mathf.Lerp(1,.72f,state.Frost)*Mathf.Lerp(1,.65f,state.Snow);}
         public static bool SnowCode(int code)=>code==71||code==73||code==75||code==77||code==85||code==86;
         public static WeatherSurfaceState Live(float temperature,float humidity,float dewpoint,float precipitation,float snowfall,float depth,int code,float previousWet)
         {

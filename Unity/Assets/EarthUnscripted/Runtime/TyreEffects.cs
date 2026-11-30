@@ -10,9 +10,14 @@ namespace EarthUnscripted
         float dirt;GameSession session;SurfaceTrackSystem tracks;Material skidMaterial;
         public int EmittedParticles {get;private set;}
         readonly float[] emissionCarry=new float[4];
+        NewbridgePrototype.NewbridgeWorld mappedWorld;
+        internal static int MappedContactClass(string surface,int code)=>surface=="Terrain"&&(code==15||NewbridgePrototype.NewbridgeWorld.IsDryMaterial(code))?code:0;
+        internal static Color SprayColour(bool splash,bool snow,bool paved,bool gravel,bool wet,int mappedClass)
+            =>splash?new Color(.64f,.81f,.87f,.65f):snow||mappedClass==15?new Color(.88f,.92f,.98f,.6f):paved?new Color(.7f,.72f,.75f,.34f):gravel||mappedClass==19||mappedClass==20?new Color(.47f,.43f,.36f,.95f):wet?new Color(.23f,.13f,.065f,.9f):NewbridgePrototype.NewbridgeWorld.IsDryMaterial(mappedClass)?new Color(.65f,.55f,.37f,.75f):new Color(.22f,.33f,.09f,.85f);
         void Start()
         {
             session=FindFirstObjectByType<GameSession>();if(session)tracks=SurfaceTrackSystem.Ensure(session);
+            mappedWorld=FindFirstObjectByType<NewbridgePrototype.NewbridgeWorld>();
             var mat=ParticleAppearance.Create("Soft tyre spray and smoke",new Color(.72f,.73f,.72f,.8f));effectMaterial=mat;
             for(int i=0;i<4;i++)
             {
@@ -37,6 +42,8 @@ namespace EarthUnscripted
                 bool splash=Car.WaterDepth>.02f;
                 bool wet=Car.SurfaceWetness>.2f;
                 bool snow=Car.SurfaceSnow>.08f;
+                int mappedClass=MappedContactClass(surface,mappedWorld?mappedWorld.GroundAppearanceClassAt(Car.ContactPoints[i]):0);
+                bool snowSpray=snow||mappedClass==15;
                 if(tracks)tracks.Wheel((GetEntityId(),i),Car.ContactPoints[i],Car.ContactNormals[i],Car.transform.right,Mathf.Clamp(Car.Metrics.Radius*.6f,.17f,.7f),contact&&Car.AbsoluteSpeed>.35f&&Car.WaterDepth<.06f,snow?1:wet?0:-1,paved?new Color(.12f,.13f,.14f,.82f):new Color(.15f,.12f,.075f,.8f),snow?Car.SurfaceSnow:Car.SurfaceWetness);
                 float amount=!contact&&!splash?0:splash?Mathf.Clamp01(Car.AbsoluteSpeed/6):snow?Mathf.Clamp01(Car.AbsoluteSpeed/14):wet&&paved?Mathf.Clamp01(Car.AbsoluteSpeed/18)*Car.SurfaceWetness:paved?Mathf.Clamp01((slip-1.3f)/5):Mathf.Clamp01((Car.AbsoluteSpeed+slip*2-3)/12);
                 var ps=systems[i];
@@ -44,9 +51,9 @@ namespace EarthUnscripted
                 if(splash){var point=Car.transform.TransformPoint(new Vector3(i<2?-Car.Metrics.Track*.5f:Car.Metrics.Track*.5f,0,i%2==0?-Car.Metrics.Wheelbase*.5f:Car.Metrics.Wheelbase*.5f));point.y=Car.Body.position.y-Car.Metrics.RestRootHeight(Car.Body.mass,Car.SpringFactor)+Car.WaterDepth;ps.transform.position=point;}
                 ps.transform.rotation=Quaternion.LookRotation(-Car.transform.forward+Vector3.up*.55f);
                 var main=ps.main;
-                main.startColor=splash?new Color(.64f,.81f,.87f,.65f):snow?new Color(.88f,.92f,.98f,.6f):paved?new Color(.7f,.72f,.75f,.34f):gravel?new Color(.47f,.43f,.36f,.95f):wet?new Color(.23f,.13f,.065f,.9f):new Color(.22f,.33f,.09f,.85f);
-                main.startSize=splash?.10f:snow?.12f:paved?.42f:gravel?.055f:wet?.09f:.07f;
-                main.startLifetime=splash?.8f:snow?.7f:paved?1.5f:.65f;main.gravityModifier=splash?.8f:snow?.7f:paved?-.10f:1.4f;
+                main.startColor=SprayColour(splash,snow,paved,gravel,wet,mappedClass);
+                main.startSize=splash?.10f:snowSpray?.12f:paved?.42f:gravel?.055f:wet?.09f:.07f;
+                main.startLifetime=splash?.8f:snowSpray?.7f:paved?1.5f:.65f;main.gravityModifier=splash?.8f:snowSpray?.7f:paved?-.10f:1.4f;
                 var emission=ps.emission;emission.rateOverTime=0;
                 if(!ps.isPlaying)ps.Play();
                 emissionCarry[i]+=amount*(splash?115:paved?65:85)*Time.deltaTime;

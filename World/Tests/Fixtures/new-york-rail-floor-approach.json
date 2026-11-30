@@ -1,0 +1,184 @@
+{
+  "attribution": "OpenStreetMap contributors, ODbL1.0; retained raw incident ways, not measured elevation",
+  "node": 1695334100,
+  "ways": [
+    {
+      "type": "way",
+      "id": 797157458,
+      "nodes": [
+        591988756,
+        591988692,
+        591988791,
+        7523609875,
+        591988864,
+        591988857,
+        591988855,
+        591988954,
+        591988962,
+        1695334051,
+        1695334100
+      ],
+      "tags": {
+        "electrified": "rail",
+        "frequency": "0",
+        "gauge": "1435",
+        "layer": "-2",
+        "level": "-2",
+        "maxspeed": "25 mph",
+        "name": "IRT Lexington Avenue Line",
+        "operator": "New York City Transit Authority",
+        "operator:wikidata": "Q1325591",
+        "railway": "subway",
+        "railway:preferred_direction": "forward",
+        "railway:track_ref": "3",
+        "railway:track_ref:signals": "M3",
+        "tunnel": "yes",
+        "voltage": "625"
+      },
+      "geometry": [
+        {
+          "lon": -74.0124797,
+          "lat": 40.701123
+        },
+        {
+          "lon": -74.0134835,
+          "lat": 40.7016772
+        },
+        {
+          "lon": -74.0139226,
+          "lat": 40.701963
+        },
+        {
+          "lon": -74.0141862,
+          "lat": 40.7021851
+        },
+        {
+          "lon": -74.0143596,
+          "lat": 40.7023921
+        },
+        {
+          "lon": -74.014454,
+          "lat": 40.702593
+        },
+        {
+          "lon": -74.014554,
+          "lat": 40.702967
+        },
+        {
+          "lon": -74.014581,
+          "lat": 40.70326
+        },
+        {
+          "lon": -74.014554,
+          "lat": 40.703586
+        },
+        {
+          "lon": -74.0145082,
+          "lat": 40.7037949
+        },
+        {
+          "lon": -74.0144339,
+          "lat": 40.703974
+        }
+      ]
+    },
+    {
+      "type": "way",
+      "id": 803456089,
+      "nodes": [
+        5105725358,
+        5105725357,
+        5105725356,
+        5105725355,
+        1695334100
+      ],
+      "tags": {
+        "electrified": "rail",
+        "frequency": "0",
+        "gauge": "1435",
+        "layer": "-2",
+        "name": "IRT Lexington Avenue Line (South Ferry Loop)",
+        "note": "(5) trains that terminate at Bowling Green use this loop through Old South Ferry. (5) trains use this on weekday evenings (8:48PM-11PM) and sometimes at rush hour. http://web.mta.info/nyct/service/pdf/t5cur.pdf",
+        "operator": "New York City Transit Authority",
+        "operator:wikidata": "Q1325591",
+        "railway": "subway",
+        "railway:preferred_direction": "forward",
+        "railway:track_ref": "B",
+        "tunnel": "yes",
+        "voltage": "625"
+      },
+      "geometry": [
+        {
+          "lon": -74.0144339,
+          "lat": 40.7029399
+        },
+        {
+          "lon": -74.0144876,
+          "lat": 40.7031168
+        },
+        {
+          "lon": -74.0145117,
+          "lat": 40.7032952
+        },
+        {
+          "lon": -74.0144768,
+          "lat": 40.7036434
+        },
+        {
+          "lon": -74.0144339,
+          "lat": 40.703974
+        }
+      ]
+    },
+    {
+      "type": "way",
+      "id": 821671641,
+      "nodes": [
+        1695334100,
+        1695334031,
+        5105725359,
+        8427268201,
+        1695334034
+      ],
+      "tags": {
+        "electrified": "rail",
+        "frequency": "0",
+        "gauge": "1435",
+        "layer": "-1",
+        "level": "-1",
+        "maxspeed": "25 mph",
+        "name": "IRT Lexington Avenue Line",
+        "operator": "New York City Transit Authority",
+        "operator:wikidata": "Q1325591",
+        "railway": "subway",
+        "railway:preferred_direction": "forward",
+        "railway:track_ref": "3",
+        "railway:track_ref:signals": "M3",
+        "tunnel": "yes",
+        "voltage": "625"
+      },
+      "geometry": [
+        {
+          "lon": -74.0144339,
+          "lat": 40.703974
+        },
+        {
+          "lon": -74.0143912,
+          "lat": 40.7041095
+        },
+        {
+          "lon": -74.0142603,
+          "lat": 40.704356
+        },
+        {
+          "lon": -74.0135325,
+          "lat": 40.7053484
+        },
+        {
+          "lon": -74.0133652,
+          "lat": 40.7055764
+        }
+      ]
+    }
+  ]
+}

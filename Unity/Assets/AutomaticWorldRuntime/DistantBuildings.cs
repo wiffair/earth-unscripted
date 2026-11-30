@@ -62,10 +62,9 @@ namespace EarthUnscripted.NewbridgePrototype
                         yield return PrepareBuildingRange(houses,sides,tops,entry.Value,()=>spatialByMap.ContainsKey(entry.Value));
                         if(!spatialByMap.ContainsKey(entry.Value)){ownedRoots.Remove(root);DestroyChunk(root);continue;}
                         var timing=new ChunkTiming();var publishing=System.Diagnostics.Stopwatch.StartNew();
-                        using(EarthUnscripted.WorkTelemetry.Measure("distant-building.walls",EarthUnscripted.WorkTelemetry.Enabled?"vertices="+sides.VertexCount+"; indices="+sides.Indices.Count:null,4))sides.Publish(root.transform,timing);
-                        RecordGenerationSlice("Distant building walls",publishing.Elapsed.TotalMilliseconds);yield return null;publishing.Restart();
-                        using(EarthUnscripted.WorkTelemetry.Measure("distant-building.roofs",EarthUnscripted.WorkTelemetry.Enabled?"vertices="+tops.VertexCount+"; indices="+tops.Indices.Count:null,4))tops.Publish(root.transform,timing);
-                        RecordGenerationSlice("Distant building roofs",publishing.Elapsed.TotalMilliseconds);
+                        yield return sides.PublishSliced(root.transform,timing,false,(stage,ms)=>RecordGenerationSlice("Distant building walls "+stage,ms));
+                        yield return tops.PublishSliced(root.transform,timing,false,(stage,ms)=>RecordGenerationSlice("Distant building roofs "+stage,ms));
+                        if(!spatialByMap.ContainsKey(entry.Value)){ownedRoots.Remove(root);DestroyChunk(root);continue;}
                         distantBuildings[entry.Key]=root;distantBuildingSources[entry.Key]=entry.Value;
                     }
                     bool full=chunks.TryGetValue(entry.Key,out var active)&&active&&active.activeInHierarchy;

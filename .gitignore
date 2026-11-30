@@ -167,3 +167,7 @@ credentials.local.json
 
 # Authored standalone updater projects
 !Updater/**/*.csproj
+
+# Disposable release cache copy
+/Unity/ReleaseCacheCopyIncomplete.noindex/
+/Website/dist-map-reports/

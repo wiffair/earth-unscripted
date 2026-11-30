@@ -31,6 +31,7 @@ namespace EarthUnscripted
         }
         void FixedUpdate()
         {
+            using var patrolTiming=WorkTelemetry.Measure("frame.police-patrol",null,8);
             if(!Session||!Session.BootReady||!Car||streamingFrozen||Time.timeScale<=0||Session.Network.Active)return;
             if(State==Duty.Parked&&(Marker.Route.Region==null||Session.World.ScopedSession800!=null))return; // Preserve the frozen reviewed source scene.
             if(State==Duty.Parked&&Time.time>=parkedUntil&&Session.CanMergePatrol(this)){State=Duty.Cruising;Marker.ResetPhysicalPatrolPlan();}

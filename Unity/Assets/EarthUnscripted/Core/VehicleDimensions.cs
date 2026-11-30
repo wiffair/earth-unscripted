@@ -20,14 +20,14 @@ namespace EarthUnscripted.Core
         public float SuspensionTravel=>imported?.Travel??(Model==3?.16f:MaximumCompression);
         public float SpringRate=>imported?.SpringRate??(Model==3?65000:Spring);
         public float DamperRate=>imported?.DamperRate??(Model==3?5200:Damper);
-        public float TyreWidthAt(int index)=>imported!=null?TyreWidth:Model==3?(index%2==0?.38f:.305f):TyreWidth;
+        public float TyreWidthAt(int index)=>imported?.MechanicalProfile==Formula3Reference.Profile?(index%2==0?Formula3Reference.RearTyreWidth:TyreWidth):imported!=null?TyreWidth:Model==3?(index%2==0?.38f:.305f):TyreWidth;
         public float LegacyBodyXScale=>BodyWidth/LegacyShellWidth;
         public float RestRootHeight(float mass,float springFactor=1)
         {if(float.IsNaN(mass)||float.IsInfinity(mass)||mass<500||mass>4000||float.IsNaN(springFactor)||float.IsInfinity(springFactor)||springFactor<.5f||springFactor>2)throw new ArgumentOutOfRangeException();return SuspensionRayLength-SuspensionAnchorY-mass*9.81f/(4*SpringRate*springFactor);}
         public float RestWheelLocalY(float mass,float springFactor=1)=>Radius-RestRootHeight(mass,springFactor);
         public float FullyExtendedWheelLocalY=>SuspensionAnchorY-SuspensionRayLength+Radius;
         public (float x,float y,float z) Anchor(int index)
-        {if(index<0||index>3)throw new ArgumentOutOfRangeException(nameof(index));return(index<2?-Track*.5f:Track*.5f,SuspensionAnchorY,index%2==0?-Wheelbase*.5f:Wheelbase*.5f);}
+        {if(index<0||index>3)throw new ArgumentOutOfRangeException(nameof(index));float track=imported?.MechanicalProfile==Formula3Reference.Profile&&index%2==0?Formula3Reference.RearTrack:Track;return(index<2?-track*.5f:track*.5f,SuspensionAnchorY,index%2==0?-Wheelbase*.5f:Wheelbase*.5f);}
     }
     public static class VehicleDimensions
     {

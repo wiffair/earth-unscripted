@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "1.1.0",
+  "version": "1.3.0",
   "coordinatePolicy": "WGS84-longitude-latitude; SI; explicit-native-height-datum-v1",
   "adapters": [
     {
@@ -37,6 +37,10 @@
     },
     {
       "id": "irishrail-xml",
+      "version": "1.0.0"
+    },
+    {
+      "id": "pdok-bag-geojson",
       "version": "1.0.0"
     }
   ],
@@ -402,6 +406,67 @@
       "quality": "observed",
       "attribution": "Massachusetts Bay Transportation Authority / MassDOT",
       "licence": "MassDOT developers licence; retain attribution"
+    },
+    {
+      "id": "buildings.nl.bag",
+      "label": "Kadaster / PDOK BAG current building footprints",
+      "capabilities": [
+        "buildings"
+      ],
+      "bounds": [
+        2.5,
+        50,
+        7.5,
+        54
+      ],
+      "countries": [
+        "NL"
+      ],
+      "adapter": "pdok-bag-geojson",
+      "adapterVersion": "1.0.0",
+      "priority": 80,
+      "status": "active",
+      "endpoints": [
+        "https://api.pdok.nl/kadaster/bag/ogc/v2"
+      ],
+      "attribution": "Kadaster / PDOK Basisregistratie Adressen en Gebouwen",
+      "licence": "Public Domain Mark 1.0",
+      "cachePolicy": "versioned-source",
+      "scope": "Positive per-feature 2D footprint preference only; unmatched/ambiguous/private OSM retained; no road, measured-height or national empty-coverage claim"
+    },
+    {
+      "id": "terrain.au.nsw.stereo5m",
+      "label": "NSW5m photogrammetric ground elevation",
+      "capabilities": [
+        "terrain"
+      ],
+      "bounds": [
+        141,
+        -37.6,
+        154,
+        -28
+      ],
+      "countries": [
+        "AU"
+      ],
+      "adapter": "native-raster",
+      "adapterVersion": "1.0.0",
+      "priority": 85,
+      "status": "active",
+      "binding": "au-nsw-stereo5m-v1",
+      "nativeEPSG": 3857,
+      "quality": "published photogrammetric terrain; NOT LiDAR; interpolated source gaps possible",
+      "verticalDatum": "Orthometric metres per service; specific height datum unverified; no conversion",
+      "attribution": "\u00a9 Spatial Services; extraction date retained per numeric crop receipt",
+      "licence": "CC-BY-3.0-AU; retain extraction date and original metadata",
+      "cachePolicy": "versioned-source",
+      "endpoints": [
+        "https://maps.six.nsw.gov.au/arcgis/rest/services/public/NSW_5M_Elevation/ImageServer"
+      ],
+      "coverageNote": "Service geographic envelope is a candidate selector only. Actual numeric nodata mask controls coverage; bounded approximate background remains separately identified.",
+      "documentation": [
+        "https://data.nsw.gov.au/data/en/dataset/8f73f5ca-4f7f-4707-bfe2-0efbb9027107/resource/c4d76ca7-70c7-42e0-b821-74627ea1d878/download/datasetproducttitle_digital-elevation-model.pdf"
+      ]
     }
   ],
   "rules": {

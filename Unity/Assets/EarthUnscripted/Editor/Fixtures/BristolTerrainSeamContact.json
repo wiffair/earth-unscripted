@@ -1,0 +1,283 @@
+{
+  "schema": "bristol-terrain-seam-contact-v1",
+  "coordinateEncoding": "Signed IEEE754 binary32 component bits are authoritative; exactBinary32 decimal arrays are redundant human-readable checks. No rebasing or height changes.",
+  "provenance": {
+    "rawEvidenceSHA256": "ba195ecefef9e5a7273c39f056d218db47a1a337b45f41ff2ca4db2a03d8e762",
+    "sourceSHA256": "8ea0b5a766dca88e916f746b395f03e80072df77d81411cf5f9b5e83f1767ee2",
+    "assemblySHA256": "677586ede75cbc3052d9c88367c91ca57142e80dfa0cbb5c5a9760c0e01264f1",
+    "geometryIdentity": "earth-geometry3-7c7f6516afb43a2e83e73631b3b28aeb5644cd1059ee2d6cf8568ba641d0120c",
+    "workerSHA256": "dad0e2dbe7be1ced7e42834aee37712676a2e8d5871297217ed1180f98960ba5",
+    "routeSHA256": "d46ba97164afb1e0f191c8b463e3d293a08431272530ca91a79ebd7e7bdcd033",
+    "reportID": "f1cfc9b8fb7e4b68b80cfe095c7e5c74",
+    "frame": 10768,
+    "fixedTime": 146.059891,
+    "nativeExitCode": 3,
+    "contactTriangleIndex": "unavailable: Unity ContactPoint supplies no triangle index; no diagnostic raycasts performed",
+    "publicationGeneration": "unavailable: no owned publication metadata",
+    "finishedCacheKey": "unavailable: no exact runtime key captured",
+    "sourceIdentity": "No exact merged-triangle source identity recovered. Nearby source IDs, if consulted separately, are hints only.",
+    "groundOwnership": "Unrecovered. Both lower-triangle ground assumptions are tested; no upper-ground flags are invented.",
+    "scope": "Terrain captured at collision callback; asphalt observed at failed Finish and may differ from impact residency. Raw candidate faces are not proven cooked PhysX primitives.",
+    "capReached": {
+      "colliders": false,
+      "hierarchyNodes": false,
+      "vertices": false,
+      "indices": false,
+      "triangles": false
+    },
+    "counts": {
+      "colliders": 8,
+      "hierarchyNodesVisited": 32,
+      "verticesRead": 77632,
+      "indicesRead": 93066,
+      "trianglesRetained": 873
+    }
+  },
+  "meshes": [
+    {
+      "meshIndex": 0,
+      "chunkX": 245,
+      "chunkZ": -229,
+      "name": "Terrain",
+      "colliderInstanceId": "36293:256",
+      "meshInstanceId": "36296:256",
+      "meshVertexCount": 8224,
+      "observationTime": "collision callback",
+      "actualInvolved": true
+    },
+    {
+      "meshIndex": 1,
+      "chunkX": 245,
+      "chunkZ": -229,
+      "name": "Road asphalt",
+      "colliderInstanceId": "36286:256",
+      "meshInstanceId": "36289:256",
+      "meshVertexCount": 8612,
+      "observationTime": "failed Finish; may differ from impact residency",
+      "actualInvolved": false
+    },
+    {
+      "meshIndex": 4,
+      "chunkX": 245,
+      "chunkZ": -230,
+      "name": "Road asphalt",
+      "colliderInstanceId": "37519:256",
+      "meshInstanceId": "37522:256",
+      "meshVertexCount": 30348,
+      "observationTime": "failed Finish; may differ from impact residency",
+      "actualInvolved": false
+    }
+  ],
+  "fans": [
+    {
+      "meshIndex": 0,
+      "exportArrayIndex": 10,
+      "submesh": 0,
+      "triangleInSubmesh": 28,
+      "rawFlattenedTriangleOrdinal": 28,
+      "rawVertexIndicesWithBaseVertex": [
+        4096,
+        4097,
+        4098
+      ],
+      "vertices": [
+        {
+          "xBits": 1182102035,
+          "yBits": 1092610984,
+          "zBits": -966459923,
+          "exactBinary32": [
+            15708.5185546875,
+            9.995033264160156,
+            -14655.4814453125
+          ]
+        },
+        {
+          "xBits": 1182101504,
+          "yBits": 1090987361,
+          "zBits": -966459392,
+          "exactBinary32": [
+            15708.0,
+            8.446625709533691,
+            -14656.0
+          ]
+        },
+        {
+          "xBits": 1182101504,
+          "yBits": 1090994027,
+          "zBits": -966459707,
+          "exactBinary32": [
+            15708.0,
+            8.452982902526855,
+            -14655.6923828125
+          ]
+        }
+      ]
+    },
+    {
+      "meshIndex": 0,
+      "exportArrayIndex": 23,
+      "submesh": 0,
+      "triangleInSubmesh": 41,
+      "rawFlattenedTriangleOrdinal": 41,
+      "rawVertexIndicesWithBaseVertex": [
+        4135,
+        4136,
+        4137
+      ],
+      "vertices": [
+        {
+          "xBits": 1182101504,
+          "yBits": 1090987361,
+          "zBits": -966459392,
+          "exactBinary32": [
+            15708.0,
+            8.446625709533691,
+            -14656.0
+          ]
+        },
+        {
+          "xBits": 1182102035,
+          "yBits": 1092610984,
+          "zBits": -966459923,
+          "exactBinary32": [
+            15708.5185546875,
+            9.995033264160156,
+            -14655.4814453125
+          ]
+        },
+        {
+          "xBits": 1182103552,
+          "yBits": 1097254284,
+          "zBits": -966460538,
+          "exactBinary32": [
+            15710.0,
+            14.423229217529297,
+            -14654.880859375
+          ]
+        }
+      ]
+    }
+  ],
+  "roads": [
+    {
+      "meshIndex": 1,
+      "exportArrayIndex": 35,
+      "submesh": 0,
+      "triangleInSubmesh": 2018,
+      "rawFlattenedTriangleOrdinal": 2018,
+      "rawVertexIndicesWithBaseVertex": [
+        5610,
+        5611,
+        5612
+      ],
+      "vertices": [
+        {
+          "xBits": 1182103501,
+          "yBits": 1091231150,
+          "zBits": -966461814,
+          "exactBinary32": [
+            15709.9501953125,
+            8.679121017456055,
+            -14653.634765625
+          ]
+        },
+        {
+          "xBits": 1182103953,
+          "yBits": 1091203733,
+          "zBits": -966460701,
+          "exactBinary32": [
+            15710.3916015625,
+            8.652974128723145,
+            -14654.7216796875
+          ]
+        },
+        {
+          "xBits": 1182097501,
+          "yBits": 1091203752,
+          "zBits": -966458083,
+          "exactBinary32": [
+            15704.0908203125,
+            8.652992248535156,
+            -14657.2783203125
+          ]
+        }
+      ]
+    },
+    {
+      "meshIndex": 4,
+      "exportArrayIndex": 67,
+      "submesh": 0,
+      "triangleInSubmesh": 6859,
+      "rawFlattenedTriangleOrdinal": 6859,
+      "rawVertexIndicesWithBaseVertex": [
+        19381,
+        19382,
+        19383
+      ],
+      "vertices": [
+        {
+          "xBits": 1182103953,
+          "yBits": 1091203733,
+          "zBits": -966460701,
+          "exactBinary32": [
+            15710.3916015625,
+            8.652974128723145,
+            -14654.7216796875
+          ]
+        },
+        {
+          "xBits": 1182097819,
+          "yBits": 1091184452,
+          "zBits": -966457299,
+          "exactBinary32": [
+            15704.4013671875,
+            8.634586334228516,
+            -14658.0439453125
+          ]
+        },
+        {
+          "xBits": 1182097501,
+          "yBits": 1091203752,
+          "zBits": -966458083,
+          "exactBinary32": [
+            15704.0908203125,
+            8.652992248535156,
+            -14657.2783203125
+          ]
+        }
+      ]
+    }
+  ],
+  "highVertex": {
+    "xBits": 1182102035,
+    "yBits": 1092610984,
+    "zBits": -966459923,
+    "exactBinary32": [
+      15708.5185546875,
+      9.995033264160156,
+      -14655.4814453125
+    ]
+  },
+  "contacts": [
+    {
+      "xBits": 1182102043,
+      "yBits": 1092610752,
+      "zBits": -966459917,
+      "exactBinary32": [
+        15708.5263671875,
+        9.99481201171875,
+        -14655.4873046875
+      ]
+    },
+    {
+      "xBits": 1182102056,
+      "yBits": 1092656640,
+      "zBits": -966459924,
+      "exactBinary32": [
+        15708.5390625,
+        10.03857421875,
+        -14655.48046875
+      ]
+    }
+  ]
+}

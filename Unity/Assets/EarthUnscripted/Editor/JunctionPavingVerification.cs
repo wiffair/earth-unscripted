@@ -17,18 +17,19 @@ namespace EarthUnscripted.Editor
   {try{Run();UnityEngine.Debug.Log("JUNCTION PAVING VERIFICATION PASS 15 cases");UnityEditor.EditorApplication.Exit(0);}catch(Exception error){UnityEngine.Debug.LogException(error);UnityEditor.EditorApplication.Exit(1);}}
   public static void Run()
   {
+   if(CoordinatorRetainedJunctionPass.Requested){CoordinatorRetainedJunctionPass.Verify();return;}
    var zero=Vector3.zero;var east=new Vector3(15,0,0);var north=new Vector3(0,0,15);
    var a=Road("a",zero,east,"join","east");var b=Road("b",zero,north,"join","north");
-   var map=new NewbridgeWorld.Map{features=new[]{a,b}};var patches=NewbridgeWorld.PlanJunctionPaving(map);Check(Covers(patches,-1,-1,false),"shared-node corner filled");
+   var map=new NewbridgeWorld.Map{smoothJunctionFlaresEnabled=true,features=new[]{a,b}};var patches=NewbridgeWorld.PlanJunctionPaving(map);Check(Covers(patches,-1,-1,false),"shared-node corner filled");
    b.sourceNodeIds[0]="osm:independent";Check(NewbridgeWorld.PlanJunctionPaving(map).Count==0,"nearby disconnected roads stay separate");b.sourceNodeIds[0]="osm:join";b.bridge=true;Check(NewbridgeWorld.PlanJunctionPaving(map).Count==0,"bridge levels stay separate");
-   NewbridgeWorld.Map Ring(float size,bool round)=>new NewbridgeWorld.Map{features=new[]{Road("n",zero,new Vector3(size,0,0),"a","b",round),Road("e",new Vector3(size,0,0),new Vector3(size,0,size),"b","c",round),Road("s",new Vector3(size,0,size),new Vector3(0,0,size),"c","d",round),Road("w",new Vector3(0,0,size),zero,"d","a",round)}};
+   NewbridgeWorld.Map Ring(float size,bool round)=>new NewbridgeWorld.Map{smoothJunctionFlaresEnabled=true,features=new[]{Road("n",zero,new Vector3(size,0,0),"a","b",round),Road("e",new Vector3(size,0,0),new Vector3(size,0,size),"b","c",round),Road("s",new Vector3(size,0,size),new Vector3(0,0,size),"c","d",round),Road("w",new Vector3(0,0,size),zero,"d","a",round)}};
    patches=NewbridgeWorld.PlanJunctionPaving(Ring(10,false));Check(Covers(patches,5,5,true)&&!Covers(patches,5,5,false),"small one-way island footprint preserved and paved");
    patches=NewbridgeWorld.PlanJunctionPaving(Ring(10,true));Check(!Covers(patches,5,5,true)&&!Covers(patches,5,5,false),"roundabout centre preserved");
    patches=NewbridgeWorld.PlanJunctionPaving(Ring(40,false));Check(!Covers(patches,20,20,true)&&!Covers(patches,20,20,false),"large landscaped island preserved");
-   a=Road("offset",zero,east,"join","east");a.roadCentreOffset=2;b=Road("arm",zero,north,"join","north");map=new NewbridgeWorld.Map{features=new[]{a,b}};
+   a=Road("offset",zero,east,"join","east");a.roadCentreOffset=2;b=Road("arm",zero,north,"join","north");map=new NewbridgeWorld.Map{smoothJunctionFlaresEnabled=true,features=new[]{a,b}};
    double beforeArea=NewbridgeWorld.PlanJunctionPaving(map).Sum(p=>Math.Abs(Clipper.Area(p.outline)));Array.Reverse(a.points);Array.Reverse(a.sourceNodeIds);a.roadCentreOffset=-2;
    double afterArea=NewbridgeWorld.PlanJunctionPaving(map).Sum(p=>Math.Abs(Clipper.Area(p.outline)));Check(Math.Abs(beforeArea-afterArea)<.01,"asymmetric shoulders preserved when source direction reverses");
-   NewbridgeWorld.Map Corner()=>new NewbridgeWorld.Map{features=new[]{Road("east",zero,east,"corner","east-end"),Road("north",zero,north,"corner","north-end")}};
+   NewbridgeWorld.Map Corner()=>new NewbridgeWorld.Map{smoothJunctionFlaresEnabled=true,features=new[]{Road("east",zero,east,"corner","east-end"),Road("north",zero,north,"corner","north-end")}};
    NewbridgeWorld.Building Box(float west,float south,float eastX,float northZ)=>new NewbridgeWorld.Building{points=new[]{new Vector3(west,0,south),new Vector3(eastX,0,south),new Vector3(eastX,0,northZ),new Vector3(west,0,northZ)}};
    var bare=Corner();var barePaving=NewbridgeWorld.PlanJunctionPaving(bare);
    var blocked=Corner();blocked.buildings=new[]{Box(-1.5f,-1.5f,-.5f,-.5f)};
@@ -46,7 +47,7 @@ namespace EarthUnscripted.Editor
    translated.buildings=new[]{Box(-10004,-20001,-10003.1f,-19999)};
    Check(!Covers(NewbridgeWorld.PlanJunctionPaving(translated),-10002.9,-20000.05,false),"negative world coordinates preserve building offset clipping");
    var root=Path.GetFullPath("Temp/EarthUnscriptedChecks");var actualPath="Assets/EarthUnscripted/Editor/Fixtures/JunctionRoads.json";
-   var actual=JsonUtility.FromJson<NewbridgeWorld.Map>(File.ReadAllText(actualPath));var watch=System.Diagnostics.Stopwatch.StartNew();patches=NewbridgeWorld.PlanJunctionPaving(actual);Check(Covers(patches,-255.39694,111.71028,true),"actual Castle Street12m2 refuge paved");Check(Covers(patches,-237.17961,112.45531,true),"actual Castle Street7.6m2 refuge paved");
+   var actual=JsonUtility.FromJson<NewbridgeWorld.Map>(File.ReadAllText(actualPath));actual.smoothJunctionFlaresEnabled=true;var watch=System.Diagnostics.Stopwatch.StartNew();Debug.Log("LEGACY CASTLE JUNCTION SOURCE START features="+actual.features.Length);patches=JunctionPavingSourceCostVerification.Measure(()=>NewbridgeWorld.PlanJunctionPaving(actual));Debug.Log("LEGACY CASTLE JUNCTION SOURCE END ms="+watch.ElapsedMilliseconds);Check(Covers(patches,-255.39694,111.71028,true),"actual Castle Street12m2 refuge paved");Check(Covers(patches,-237.17961,112.45531,true),"actual Castle Street7.6m2 refuge paved");
    Directory.CreateDirectory(Path.Combine(root,"Feedback28"));File.WriteAllText(Path.Combine(root,"Feedback28/paving-checks.json"),new JObject{["passed"]=true,["cases"]=15,["actualMapPlanningSeconds"]=watch.Elapsed.TotalSeconds,["actualAsphaltTriangles"]=patches.Count(p=>!p.island),["actualIslandTriangles"]=patches.Count(p=>p.island)}.ToString());
   }
  }

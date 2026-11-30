@@ -1,0 +1,5 @@
+{
+  "extends":"./tsconfig.json",
+  "include":["src/map-reports.ts","src/map-report-routes.mjs","map-report-configuration.d.ts"],
+  "exclude":[]
+}

@@ -22,6 +22,7 @@ namespace EarthUnscripted.NewbridgePrototype
                 material.SetFloat("_NormalStrength",surface.normal?1:0);
             }
             Apply(grass,resources.grass,.06f);
+            ApplyMappedGroundStyle(resources.surfaceShader);
             grass.SetColor("_BaseColor",new Color(.52f,.83f,.43f));
             Apply(asphalt,resources.asphalt,.22f);
             Apply(gravel,resources.gravel,.1f);

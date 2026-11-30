@@ -24,10 +24,12 @@ COARSE_STEP_METRES=32.
 
 def acquire(bounds,frame,raw,event):
     source_bounds=frame.source_bounds(bounds)
-    west=math.floor(source_bounds[0]/COARSE_STEP_METRES)*COARSE_STEP_METRES
-    south=math.floor(source_bounds[1]/COARSE_STEP_METRES)*COARSE_STEP_METRES
-    east=math.ceil(source_bounds[2]/COARSE_STEP_METRES)*COARSE_STEP_METRES
-    north=math.ceil(source_bounds[3]/COARSE_STEP_METRES)*COARSE_STEP_METRES
+    # Keep a complete interpolation pixel on every side after projection and
+    # rounding. Pixel bounds alone do not enclose the bilinear kernel centres.
+    west=(math.floor(source_bounds[0]/COARSE_STEP_METRES)-1)*COARSE_STEP_METRES
+    south=(math.floor(source_bounds[1]/COARSE_STEP_METRES)-1)*COARSE_STEP_METRES
+    east=(math.ceil(source_bounds[2]/COARSE_STEP_METRES)+1)*COARSE_STEP_METRES
+    north=(math.ceil(source_bounds[3]/COARSE_STEP_METRES)+1)*COARSE_STEP_METRES
     nx=int(round((east-west)/COARSE_STEP_METRES))
     nz=int(round((north-south)/COARSE_STEP_METRES))
     if min(nx,nz)<1 or nx*nz>1_000_000:

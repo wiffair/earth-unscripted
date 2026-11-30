@@ -1,0 +1,656 @@
+{
+  "scope": "Retained OSM public source topology for reported NewYork0_-1 unanchored Williamsburg Bridge component. No generated deck-height measurements.",
+  "context": [
+    -768,
+    -2304,
+    2304,
+    768
+  ],
+  "initial": [
+    {
+      "type": "way",
+      "id": 40337615,
+      "nodes": [
+        486849239,
+        3630219664,
+        592627494,
+        14397876751,
+        14397876750,
+        14397876749,
+        14397876748,
+        14397876747,
+        486859044,
+        486859046,
+        5079840928
+      ],
+      "tags": {
+        "bicycle": "no",
+        "bridge": "yes",
+        "expressway": "yes",
+        "foot": "no",
+        "hgv": "designated",
+        "highway": "primary",
+        "lanes": "2",
+        "layer": "2",
+        "maxheight": "13'4\"",
+        "maxspeed": "35 mph",
+        "moped": "no",
+        "name": "Williamsburg Bridge",
+        "name:etymology:wikidata": "Q771572",
+        "name:ko": "\uc70c\ub9ac\uc5c4\uc2a4\ubc84\uadf8 \ube0c\ub9ac\uc9c0",
+        "note:toll": "Drivers entering Manhattan subject to congestion pricing toll; no additional toll for the bridge itself.",
+        "oneway": "yes",
+        "toll": "yes",
+        "wikidata": "Q125068",
+        "wikipedia": "en:Williamsburg Bridge"
+      },
+      "geometry": [
+        {
+          "lon": -73.9650987,
+          "lat": 40.7115542
+        },
+        {
+          "lon": -73.9658906,
+          "lat": 40.7118354
+        },
+        {
+          "lon": -73.9669112,
+          "lat": 40.7121293
+        },
+        {
+          "lon": -73.9683321,
+          "lat": 40.7125601
+        },
+        {
+          "lon": -73.9709755,
+          "lat": 40.7133614
+        },
+        {
+          "lon": -73.9720769,
+          "lat": 40.7136953
+        },
+        {
+          "lon": -73.9731783,
+          "lat": 40.7140292
+        },
+        {
+          "lon": -73.9758217,
+          "lat": 40.7148306
+        },
+        {
+          "lon": -73.9771211,
+          "lat": 40.7152245
+        },
+        {
+          "lon": -73.978269,
+          "lat": 40.7155858
+        },
+        {
+          "lon": -73.9785882,
+          "lat": 40.7156448
+        }
+      ]
+    },
+    {
+      "type": "way",
+      "id": 46359922,
+      "nodes": [
+        486849239,
+        486849241,
+        592627489,
+        14397876740,
+        14397876739,
+        14397876738,
+        14397876737,
+        14397876736,
+        14397876735,
+        486849155,
+        5079840928
+      ],
+      "tags": {
+        "bicycle": "no",
+        "bridge": "yes",
+        "expressway": "yes",
+        "foot": "no",
+        "hgv": "no",
+        "highway": "primary",
+        "lanes": "2",
+        "layer": "2",
+        "maxspeed": "35 mph",
+        "moped": "no",
+        "name": "Williamsburg Bridge",
+        "name:etymology:wikidata": "Q771572",
+        "name:ko": "\uc70c\ub9ac\uc5c4\uc2a4\ubc84\uadf8 \ube0c\ub9ac\uc9c0",
+        "note:toll": "Drivers entering Manhattan subject to congestion pricing toll; no additional toll for the bridge itself.",
+        "oneway": "yes",
+        "toll": "yes",
+        "wikidata": "Q125068",
+        "wikipedia": "en:Williamsburg Bridge"
+      },
+      "geometry": [
+        {
+          "lon": -73.9650987,
+          "lat": 40.7115542
+        },
+        {
+          "lon": -73.9659416,
+          "lat": 40.711773
+        },
+        {
+          "lon": -73.9670088,
+          "lat": 40.7120841
+        },
+        {
+          "lon": -73.9683648,
+          "lat": 40.7124977
+        },
+        {
+          "lon": -73.9710059,
+          "lat": 40.7133033
+        },
+        {
+          "lon": -73.9721064,
+          "lat": 40.713639
+        },
+        {
+          "lon": -73.9732069,
+          "lat": 40.7139746
+        },
+        {
+          "lon": -73.9758481,
+          "lat": 40.7147802
+        },
+        {
+          "lon": -73.9771687,
+          "lat": 40.715183
+        },
+        {
+          "lon": -73.9783026,
+          "lat": 40.7155289
+        },
+        {
+          "lon": -73.9785882,
+          "lat": 40.7156448
+        }
+      ]
+    },
+    {
+      "type": "way",
+      "id": 521358279,
+      "nodes": [
+        5079840928,
+        13519263275,
+        486859051
+      ],
+      "tags": {
+        "bicycle": "no",
+        "bridge": "yes",
+        "expressway": "yes",
+        "foot": "no",
+        "hgv": "designated",
+        "highway": "primary",
+        "lanes": "4",
+        "layer": "2",
+        "maxspeed": "35 mph",
+        "moped": "no",
+        "name": "Williamsburg Bridge",
+        "name:etymology:wikidata": "Q771572",
+        "name:ko": "\uc70c\ub9ac\uc5c4\uc2a4\ubc84\uadf8 \ube0c\ub9ac\uc9c0",
+        "note:toll": "Drivers entering Manhattan subject to congestion pricing toll; no additional toll for the bridge itself.",
+        "oneway": "yes",
+        "surface": "concrete",
+        "toll": "yes",
+        "wikidata": "Q125068",
+        "wikipedia": "en:Williamsburg Bridge"
+      },
+      "geometry": [
+        {
+          "lon": -73.9785882,
+          "lat": 40.7156448
+        },
+        {
+          "lon": -73.9836202,
+          "lat": 40.717178
+        },
+        {
+          "lon": -73.9841569,
+          "lat": 40.7173458
+        }
+      ]
+    },
+    {
+      "type": "way",
+      "id": 40337691,
+      "nodes": [
+        486859051,
+        5079840929
+      ],
+      "tags": {
+        "bicycle": "no",
+        "expressway": "yes",
+        "foot": "no",
+        "hgv": "designated",
+        "highway": "primary",
+        "lanes": "4",
+        "maxspeed": "35 mph",
+        "moped": "no",
+        "name": "Williamsburg Bridge",
+        "name:etymology:wikidata": "Q771572",
+        "name:ko": "\uc70c\ub9ac\uc5c4\uc2a4\ubc84\uadf8 \ube0c\ub9ac\uc9c0",
+        "note:toll": "Drivers entering Manhattan subject to congestion pricing toll; no additional toll for the bridge itself.",
+        "oneway": "yes",
+        "surface": "concrete",
+        "toll": "yes",
+        "turn:lanes": "through|through|through|right",
+        "wikidata": "Q125068",
+        "wikipedia": "en:Williamsburg Bridge"
+      },
+      "geometry": [
+        {
+          "lon": -73.9841569,
+          "lat": 40.7173458
+        },
+        {
+          "lon": -73.9854974,
+          "lat": 40.7177588
+        }
+      ]
+    }
+  ],
+  "replies": {
+    "486849239": [
+      {
+        "type": "way",
+        "id": 40337615,
+        "nodes": [
+          486849239,
+          3630219664,
+          592627494,
+          14397876751,
+          14397876750,
+          14397876749,
+          14397876748,
+          14397876747,
+          486859044,
+          486859046,
+          5079840928
+        ],
+        "tags": {
+          "bicycle": "no",
+          "bridge": "yes",
+          "expressway": "yes",
+          "foot": "no",
+          "hgv": "designated",
+          "highway": "primary",
+          "lanes": "2",
+          "layer": "2",
+          "maxheight": "13'4\"",
+          "maxspeed": "35 mph",
+          "moped": "no",
+          "name": "Williamsburg Bridge",
+          "name:etymology:wikidata": "Q771572",
+          "name:ko": "\uc70c\ub9ac\uc5c4\uc2a4\ubc84\uadf8 \ube0c\ub9ac\uc9c0",
+          "note:toll": "Drivers entering Manhattan subject to congestion pricing toll; no additional toll for the bridge itself.",
+          "oneway": "yes",
+          "toll": "yes",
+          "wikidata": "Q125068",
+          "wikipedia": "en:Williamsburg Bridge"
+        },
+        "geometry": [
+          {
+            "lon": -73.9650987,
+            "lat": 40.7115542
+          },
+          {
+            "lon": -73.9658906,
+            "lat": 40.7118354
+          },
+          {
+            "lon": -73.9669112,
+            "lat": 40.7121293
+          },
+          {
+            "lon": -73.9683321,
+            "lat": 40.7125601
+          },
+          {
+            "lon": -73.9709755,
+            "lat": 40.7133614
+          },
+          {
+            "lon": -73.9720769,
+            "lat": 40.7136953
+          },
+          {
+            "lon": -73.9731783,
+            "lat": 40.7140292
+          },
+          {
+            "lon": -73.9758217,
+            "lat": 40.7148306
+          },
+          {
+            "lon": -73.9771211,
+            "lat": 40.7152245
+          },
+          {
+            "lon": -73.978269,
+            "lat": 40.7155858
+          },
+          {
+            "lon": -73.9785882,
+            "lat": 40.7156448
+          }
+        ]
+      },
+      {
+        "type": "way",
+        "id": 46359922,
+        "nodes": [
+          486849239,
+          486849241,
+          592627489,
+          14397876740,
+          14397876739,
+          14397876738,
+          14397876737,
+          14397876736,
+          14397876735,
+          486849155,
+          5079840928
+        ],
+        "tags": {
+          "bicycle": "no",
+          "bridge": "yes",
+          "expressway": "yes",
+          "foot": "no",
+          "hgv": "no",
+          "highway": "primary",
+          "lanes": "2",
+          "layer": "2",
+          "maxspeed": "35 mph",
+          "moped": "no",
+          "name": "Williamsburg Bridge",
+          "name:etymology:wikidata": "Q771572",
+          "name:ko": "\uc70c\ub9ac\uc5c4\uc2a4\ubc84\uadf8 \ube0c\ub9ac\uc9c0",
+          "note:toll": "Drivers entering Manhattan subject to congestion pricing toll; no additional toll for the bridge itself.",
+          "oneway": "yes",
+          "toll": "yes",
+          "wikidata": "Q125068",
+          "wikipedia": "en:Williamsburg Bridge"
+        },
+        "geometry": [
+          {
+            "lon": -73.9650987,
+            "lat": 40.7115542
+          },
+          {
+            "lon": -73.9659416,
+            "lat": 40.711773
+          },
+          {
+            "lon": -73.9670088,
+            "lat": 40.7120841
+          },
+          {
+            "lon": -73.9683648,
+            "lat": 40.7124977
+          },
+          {
+            "lon": -73.9710059,
+            "lat": 40.7133033
+          },
+          {
+            "lon": -73.9721064,
+            "lat": 40.713639
+          },
+          {
+            "lon": -73.9732069,
+            "lat": 40.7139746
+          },
+          {
+            "lon": -73.9758481,
+            "lat": 40.7147802
+          },
+          {
+            "lon": -73.9771687,
+            "lat": 40.715183
+          },
+          {
+            "lon": -73.9783026,
+            "lat": 40.7155289
+          },
+          {
+            "lon": -73.9785882,
+            "lat": 40.7156448
+          }
+        ]
+      },
+      {
+        "type": "way",
+        "id": 46359926,
+        "nodes": [
+          9968376551,
+          486859031,
+          486849239
+        ],
+        "tags": {
+          "bicycle": "no",
+          "bridge": "yes",
+          "expressway": "yes",
+          "foot": "no",
+          "hgv": "designated",
+          "highway": "primary",
+          "lanes": "4",
+          "layer": "2",
+          "maxspeed": "35 mph",
+          "moped": "no",
+          "name": "Williamsburg Bridge",
+          "name:etymology:wikidata": "Q771572",
+          "name:ko": "\uc70c\ub9ac\uc5c4\uc2a4\ubc84\uadf8 \ube0c\ub9ac\uc9c0",
+          "note:toll": "Drivers entering Manhattan subject to congestion pricing toll; no additional toll for the bridge itself.",
+          "oneway": "yes",
+          "surface": "concrete",
+          "toll": "yes",
+          "wikidata": "Q125068",
+          "wikipedia": "en:Williamsburg Bridge"
+        },
+        "geometry": [
+          {
+            "lon": -73.9611572,
+            "lat": 40.7103562
+          },
+          {
+            "lon": -73.9616663,
+            "lat": 40.710501
+          },
+          {
+            "lon": -73.9650987,
+            "lat": 40.7115542
+          }
+        ]
+      }
+    ],
+    "9968376551": [
+      {
+        "type": "way",
+        "id": 46359926,
+        "nodes": [
+          9968376551,
+          486859031,
+          486849239
+        ],
+        "tags": {
+          "bicycle": "no",
+          "bridge": "yes",
+          "expressway": "yes",
+          "foot": "no",
+          "hgv": "designated",
+          "highway": "primary",
+          "lanes": "4",
+          "layer": "2",
+          "maxspeed": "35 mph",
+          "moped": "no",
+          "name": "Williamsburg Bridge",
+          "name:etymology:wikidata": "Q771572",
+          "name:ko": "\uc70c\ub9ac\uc5c4\uc2a4\ubc84\uadf8 \ube0c\ub9ac\uc9c0",
+          "note:toll": "Drivers entering Manhattan subject to congestion pricing toll; no additional toll for the bridge itself.",
+          "oneway": "yes",
+          "surface": "concrete",
+          "toll": "yes",
+          "wikidata": "Q125068",
+          "wikipedia": "en:Williamsburg Bridge"
+        },
+        "geometry": [
+          {
+            "lon": -73.9611572,
+            "lat": 40.7103562
+          },
+          {
+            "lon": -73.9616663,
+            "lat": 40.710501
+          },
+          {
+            "lon": -73.9650987,
+            "lat": 40.7115542
+          }
+        ]
+      },
+      {
+        "type": "way",
+        "id": 40337706,
+        "nodes": [
+          479718667,
+          9968376555,
+          7659489948,
+          486871961,
+          9968376554,
+          7659489947,
+          486871967,
+          9968376553,
+          7659489946,
+          486871971,
+          9968376551
+        ],
+        "tags": {
+          "expressway": "yes",
+          "hgv": "designated",
+          "highway": "motorway_link",
+          "lanes": "2",
+          "maxspeed": "35 mph",
+          "moped": "no",
+          "oneway": "yes",
+          "surface": "asphalt",
+          "toll": "yes"
+        },
+        "geometry": [
+          {
+            "lon": -73.9599723,
+            "lat": 40.7101387
+          },
+          {
+            "lon": -73.9600354,
+            "lat": 40.7101371
+          },
+          {
+            "lon": -73.9601239,
+            "lat": 40.7101341
+          },
+          {
+            "lon": -73.9602178,
+            "lat": 40.7101331
+          },
+          {
+            "lon": -73.9603291,
+            "lat": 40.7101382
+          },
+          {
+            "lon": -73.9604431,
+            "lat": 40.7101478
+          },
+          {
+            "lon": -73.960543,
+            "lat": 40.7101626
+          },
+          {
+            "lon": -73.9606489,
+            "lat": 40.7101844
+          },
+          {
+            "lon": -73.9607656,
+            "lat": 40.7102108
+          },
+          {
+            "lon": -73.9610211,
+            "lat": 40.710282
+          },
+          {
+            "lon": -73.9611572,
+            "lat": 40.7103562
+          }
+        ]
+      },
+      {
+        "type": "way",
+        "id": 221687795,
+        "nodes": [
+          486872588,
+          9968376588,
+          9968376589,
+          9968376591,
+          9968376551
+        ],
+        "tags": {
+          "hgv": "local",
+          "highway": "primary_link",
+          "lanes": "2",
+          "moped": "no",
+          "oneway": "yes",
+          "surface": "asphalt",
+          "toll": "yes"
+        },
+        "geometry": [
+          {
+            "lon": -73.9605658,
+            "lat": 40.7102708
+          },
+          {
+            "lon": -73.9607099,
+            "lat": 40.7102896
+          },
+          {
+            "lon": -73.9608441,
+            "lat": 40.7103095
+          },
+          {
+            "lon": -73.9609943,
+            "lat": 40.710343
+          },
+          {
+            "lon": -73.9611572,
+            "lat": 40.7103562
+          }
+        ]
+      }
+    ]
+  },
+  "expectedBridgeWays": [
+    40337615,
+    46359922,
+    46359926,
+    521358279
+  ],
+  "frame": {
+    "identifier": "main-abfe848047fdeaa65d82",
+    "name": "New York worldwide QA \u00b7 real roads",
+    "epsg": 3857,
+    "origin_x": -8238263.944426377,
+    "origin_z": 4969978.507271582,
+    "provider": "us-3dep-v1",
+    "traffic_side": "right",
+    "height_origin": -10.0,
+    "vertical_datum": "Native source datum; legacy game vertical origin",
+    "world_crs": "+proj=eqc +lat_ts=40.712166258723 +lat_0=40.712166258723 +lon_0=-74.005584158890 +R=6378137 +units=m +no_defs +type=crs",
+    "country_code": "US"
+  }
+}

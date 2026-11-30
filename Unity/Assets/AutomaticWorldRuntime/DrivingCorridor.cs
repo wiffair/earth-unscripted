@@ -14,10 +14,11 @@ namespace EarthUnscripted.NewbridgePrototype
             get {float seconds=3;for(int i=Mathf.Max(0,report.chunks.Count-12);i<report.chunks.Count;i++)seconds=Mathf.Max(seconds,(float)report.chunks[i].queueToReadyMilliseconds*.001f);return Mathf.Min(seconds,20);}
         }
         public static float DrivingCorridorPriority(float metresAhead,float lateral)=>-1000+metresAhead*.4f+lateral*1.5f;
-        public void SetDrivingCorridor(List<Vector3> points,float speed,bool needsRoad=true,bool unresolvedEnd=false,IList<bool> roadRequired=null)
+        public void SetDrivingCorridor(List<Vector3> points,float speed,bool needsRoad=true,bool unresolvedEnd=false,IList<bool> roadRequired=null,int firstUnsupported=-1)
         {
             if(roadRequired!=null&&roadRequired.Count!=points.Count)throw new System.ArgumentException("One support requirement per corridor point required");
             immediateCorridorRoadRequired=roadRequired==null?System.Array.Empty<bool>():new bool[roadRequired.Count];if(roadRequired!=null)roadRequired.CopyTo(immediateCorridorRoadRequired,0);
+            immediateFirstUnsupported=firstUnsupported>=0&&firstUnsupported<points.Count?firstUnsupported:-1;
             embeddedSpeed=speed;immediateCorridorNeedsRoad=needsRoad;immediateDrivingCorridor=points.ToArray();immediateCorridorRequiredPoints=points.Count-(unresolvedEnd?1:0);
         }
         bool DrivingCorridorPointReady(int index)

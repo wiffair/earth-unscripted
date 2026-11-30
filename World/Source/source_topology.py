@@ -44,6 +44,122 @@ def shared_coordinates(first,second):
     return [coordinates[identity] for index in range(len(second['originalXY'])) if (identity:=original_identity(second,index)) in coordinates]
 
 
+class RailProfileNodes:
+    """Separate a shared raw vertex only when mapped rail floors conflict.
+
+    A common OSM node is normally a connection, including ramp/portal and
+    drawing-layer transitions. Explicitly different railway floors cannot
+    share one height variable without evidence of a surface continuation.
+    A named, straight, same-gauge surface track may change floor labels at
+    its shared end node; this does not alias either way's other vertices.
+    An unlabelled approach can bind to a uniquely
+    corroborated incident floor on its explicit drawing layer, with matching
+    rail type, gauge and structure state. Layer selects topology here; it is
+    never converted into metric height. Keep raw identities and tags intact.
+    """
+    def __init__(self,features):
+        from vertical_connections import levels
+        self.floors={};self.by_feature={};self.ports={};self.bindings={}
+        for feature in features:
+            if feature.get('category')!='rail':continue
+            parsed=levels(feature.get('tags',{}).get('level'))
+            floor=next(iter(parsed)) if len(parsed)==1 else None
+            self.by_feature[feature['id']]=floor
+            for index in range(len(feature['xy'])):
+                token=sample_identity(feature,index)
+                if isinstance(token,str) and token.startswith('osm:'):
+                    self.ports.setdefault(token,{})[feature['id']]=feature
+                    if floor is not None:self.floors.setdefault(token,set()).add(floor)
+        self.transitions={}
+        for token,ports in self.ports.items():
+            if len(self.floors.get(token,()))<2:continue
+            pairs=[]
+            for first in ports.values():
+                for second in ports.values():
+                    if str(first['id'])>=str(second['id']):continue
+                    a=self.by_feature[first['id']];b=self.by_feature[second['id']]
+                    if a is None or b is None or a==b:continue
+                    if self.surface_continuation(first,second,token):pairs.append((first,second))
+            # A single evidenced continuation can explain a floor-label
+            # transition. More complicated multi-floor junctions stay strict.
+            if len(pairs)==1:
+                first,second=pairs[0]
+                floors={self.by_feature[f['id']] for f in (first,second)}
+                if floors==self.floors[token]:
+                    self.transitions[token]=(tuple(sorted(floors)),first,second)
+
+    @staticmethod
+    def surface_continuation(first,second,token):
+        """Two ends of the same named surface track, never stacked platforms.
+
+        Original node identity, matching explicit track reference/gauge and
+        opposing end tangents establish a local continuation. A floor label
+        transition is not converted to metres or applied elsewhere on a way.
+        """
+        import math
+        if any(f.get('tunnel') or f.get('bridge') for f in (first,second)):return False
+        tags=first.get('tags',{});other=second.get('tags',{})
+        if not tags.get('ref') or not tags.get('gauge'):return False
+        if first.get('kind')!=second.get('kind') or any(tags.get(k)!=other.get(k) for k in ('ref','gauge')):return False
+        vectors=[];positions=[]
+        for feature in (first,second):
+            xy=feature.get('originalXY');nodes=feature.get('originalNodeIds')
+            if xy is None or nodes is None or len(xy)!=len(nodes) or len(nodes)<2:return False
+            matches=[i for i in (0,len(nodes)-1) if original_identity(feature,i)==token]
+            if len(matches)!=1:return False
+            i=matches[0];j=1 if i==0 else i-1
+            positions.append(xy[i])
+            dx=float(xy[j][0]-xy[i][0]);dz=float(xy[j][1]-xy[i][1]);length=math.hypot(dx,dz)
+            if not math.isfinite(length) or length<.01:return False
+            vectors.append((dx/length,dz/length))
+        if math.hypot(*(float(a-b)for a,b in zip(*positions)))>.01:return False
+        return sum(a*b for a,b in zip(*vectors))<=-math.cos(math.radians(15.))
+
+    @staticmethod
+    def approach_key(feature):
+        import math
+        tags=feature.get('tags',{})
+        # An omitted layer is not independent evidence for a default floor.
+        try:layer=float(tags['layer'])
+        except (KeyError,ValueError,TypeError):return None
+        if not math.isfinite(layer):return None
+        return (feature.get('kind'),tags.get('gauge',''),layer,
+                bool(feature.get('tunnel')),bool(feature.get('bridge')))
+
+    def identity(self,feature,index):
+        token=sample_identity(feature,index)
+        if feature.get('category')!='rail' or len(self.floors.get(token,()))<2:return token
+        floor=self.by_feature[feature['id']]
+        transition=self.transitions.get(token)
+        if transition is not None:
+            floors,first,second=transition
+            tags=feature.get('tags',{})
+            compatible=(not feature.get('tunnel') and not feature.get('bridge') and
+                        feature.get('kind')==first.get('kind') and tags.get('gauge')==first['tags']['gauge'])
+            crossover=(floor is None and not tags.get('level') and not feature.get('tunnel') and
+                       not feature.get('bridge') and tags.get('service')=='crossover' and
+                       'layer' not in tags and compatible)
+            if (floor in floors and compatible) or crossover:
+                self.bindings[(str(feature['id']),token)]=dict(way=str(feature['id']),node=token,
+                    mappedFloors=list(floors),evidenceWays=sorted([str(first['id']),str(second['id'])]),
+                    quality='Local original-node surface track continuation across floor labels; not measured elevation')
+                return token,'mapped-rail-surface-transition',floors
+        if floor is None:
+            from vertical_connections import levels
+            key=self.approach_key(feature)
+            if key is not None and not levels(feature.get('tags',{}).get('level')):
+                matches=[other for other in self.ports.get(token,{}).values()
+                         if self.approach_key(other)==key and self.by_feature[other['id']] is not None]
+                floors={self.by_feature[other['id']] for other in matches}
+                if len(floors)==1:
+                    floor=next(iter(floors))
+                    self.bindings[(str(feature['id']),token)]=dict(way=str(feature['id']),node=token,floor=floor,
+                        evidenceWays=sorted(str(other['id']) for other in matches),
+                        quality='Incident explicit floor on matching mapped rail layer/type/gauge/structure; topology only, not measured elevation')
+            if floor is None:raise ValueError('Ambiguous railway approach floor at source node '+str(token))
+        return token, 'mapped-rail-floor', floor
+
+
 class RoadNode(tuple):
     """A two-coordinate graph key whose equality also requires source identity.
 
@@ -98,11 +214,25 @@ class UndergroundRailJunctions:
     def __init__(self,features):
         import numpy as np
         self.graphs={};self.ways={}
+        # Roof classification must use the SAME floor ports as the height
+        # solver. An omitted gauge is not an overhead deck: a real turnout
+        # still connects to its line at the shared source node. Conversely,
+        # explicitly different floors at that node remain separate ports.
+        # Use complete original nodes for this bounded source-path graph,
+        # including joins outside a clipped/resampled core.
+        originals=[]
         for feature in features:
-            floor=self.floor_key(feature);key=None if floor is None else floor[:2];nodes=feature.get('originalNodeIds');xy=feature.get('originalXY')
-            if key is None or nodes is None or len(nodes)!=len(xy):continue
+            nodes=feature.get('originalNodeIds');xy=feature.get('originalXY')
+            if self.floor_key(feature) is None or nodes is None or len(nodes)!=len(xy):continue
+            originals.append(dict(feature,xy=xy,sourceNodeIds=['osm:'+str(node) for node in nodes]))
+        ports=RailProfileNodes(originals)
+        for feature in originals:
+            key=(feature.get('kind'),);xy=feature['originalXY']
             stations=np.r_[0.,np.cumsum(np.linalg.norm(np.diff(xy,axis=0),axis=1))]
-            nodes=[str(node) for node in nodes];self.ways[feature['id']]=(key,nodes,xy,stations)
+            # Uniform string keys also keep equal-distance heap entries
+            # ordered when explicit floor ports use tuple identities.
+            nodes=[repr(ports.identity(feature,i)) for i in range(len(xy))]
+            self.ways[feature['id']]=(key,nodes,xy,stations)
             graph=self.graphs.setdefault(key,{})
             for i in range(1,len(nodes)):
                 length=float(stations[i]-stations[i-1])

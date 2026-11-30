@@ -26,7 +26,7 @@ SOURCE_TILE_METRES=1000
 EA_REQUEST_INTERVAL_SECONDS=5.
 EA_RATE_LIMIT_BACKOFF_SECONDS=30.
 EA_BULK_LIMIT_BYTES=160*1024*1024
-EA_TILE_SEARCH_URL='https://environment.data.gov.uk/backend/catalog/api/tiles/collections/survey/search'
+EA_TILE_SEARCH_URL='https://environment.data.gov.uk/tiles/collections/survey/search'
 EA_PRODUCTS={'dtm':'lidar_composite_dtm','dsm':'lidar_composite_last_return_dsm'}
 
 

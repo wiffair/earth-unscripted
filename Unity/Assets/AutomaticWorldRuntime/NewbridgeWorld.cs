@@ -23,9 +23,10 @@ namespace EarthUnscripted.NewbridgePrototype
         [Serializable] public sealed class Feature
         {
             public string id, sourceId, name, @ref, kind, category, widthSource;
+            public TunnelLamp[] tunnelLamps;public float tunnelStartStation,tunnelSourceLength;
             public string signLighting,signZone,signLimitForward,signLimitBackward;public bool signDual,signNational,signNationalDirectional,signNationalForward,signNationalBackward;public SignContextSpan[] signContexts;
             public float width, speedLimitMps, tunnelClearance,travelWidth,shoulderLeft,shoulderRight,roadCentreOffset;
-            public int laneCount;
+            public int laneCount;public float[] sourceStations;public float sourceLength;public EarthUnscripted.RoadLaneSection[] laneSections;public int[] laneDirections,laneThroughMap;
             public float speedLimitForwardMps,speedLimitBackwardMps;
             public Control[] controls;
             public string turnLanes,turnLanesBackward,electrified,voltage,frequency,contactLineType,loadingGauge,gauge,railClearanceSource;
@@ -36,6 +37,7 @@ namespace EarthUnscripted.NewbridgePrototype
             public bool galleryOpenLeft,galleryOpenRight;
             public string speedLimitSource,surface,smoothness;
             public bool bridge, tunnel, oneway, roundabout;
+            public bool motorcarRoutingForbidden;public string motorcarAccessSource;
             public int layer;
             public Vector3[] points;
             public string[] sourceNodeIds;
@@ -43,15 +45,21 @@ namespace EarthUnscripted.NewbridgePrototype
             public SurfaceJoin[] junctions;
             [NonSerialized] public List<Vector3> sharpBends;
             [NonSerialized] public HashSet<string> originalNodes;
+            [NonSerialized] public bool preparedProfileQueries = true;
+            [NonSerialized] public bool uniformPavedQueries;
         }
-        [Serializable] public sealed class Control {public string id,kind,group,value,crossing;public float station,x,y,z,dx,dz;public int direction,mountSide;public bool repeater;public float diameter;public Vector3 Position=>new Vector3(x,y,z);public Vector3 Forward=>new Vector3(dx,0,dz);}
+        [Serializable] public sealed class TunnelLamp {public float station,offset;}
+        [Serializable] public sealed class Control {public string id,kind,group,value,crossing;public float station,x,y,z,dx,dz;public int direction,mountSide;public bool repeater;public bool signalSecondary,signalStopOnly;public string signalApproach;public float phaseDx,phaseDz;public float diameter;public bool signalStopMapped,signalStopBounded;public float signalStopX,signalStopY,signalStopZ,signalStopStation,signalStopLeft,signalStopRight;public string signalStopSource,signalMovements,signalApplicabilitySource;public Vector3 EffectiveStopPosition=>signalStopMapped?new Vector3(signalStopX,signalStopY,signalStopZ):Position;public Vector3 Position=>new Vector3(x,y,z);public Vector3 Forward=>new Vector3(dx,0,dz);}
         [Serializable] public sealed class Building { public int layer;public bool underground;public float minHeight; public string id,kind,roofShape; public Vector3[] points;public CoastRing[] holes; public float height,roofHeight;public int levels;public bool heightIncludesRoof; [NonSerialized] public Vector3 centre; }
         [Serializable] public sealed class TreeSeed { public float x,y,z,height,crownRadius;public int seed;public string heightSource; }
-        [Serializable] public sealed class DriveRoute { public string name; public Vector3[] points; public float[] speedLimits; public string[] speedLimitSources; public string[] sourceWays; [NonSerialized] public float[] stations; }
+        [Serializable] public sealed class DriveRoute { public string name; public bool terrainOnly,startReferenceOnly; public Vector3[] points; public float[] speedLimits; public string[] speedLimitSources; public string[] sourceWays; [NonSerialized] public float[] stations; }
         [Serializable] public sealed class FrameInfo {public float height_origin=100;public string traffic_side,world_crs,provider,country_code;public int epsg;}
         [Serializable] public sealed class Place {public string id,name;public float x,z;}
+        // Captured once by the owning world before any area generation.
+        public bool SmoothJunctionFlaresEnabled {get;set;}
         [Serializable] public sealed class Map
         {
+            [NonSerialized] internal EarthUnscripted.Generation.GenerationDiagnostics optionalGenerationCapture;
             public string format, attribution, elevationQuality;
             public FrameInfo frame;
             public float minX, minZ, maxX, maxZ, gridStep;
@@ -60,14 +68,35 @@ namespace EarthUnscripted.NewbridgePrototype
             public int tileX, tileZ;
             public float[] heights;
             public Feature[] features;
+            [NonSerialized] internal Dictionary<Vector2Int,List<ClearanceRibbonSegment>> clearanceRibbons;
+            [NonSerialized] internal Dictionary<Vector2Int,List<ClearanceRibbonSegment>> passageRibbons;
+            [NonSerialized] internal bool passageIndexPrepared,passageIndexIncomplete;
             public Place[] places;
+            public MapIssue[] mapIssues;
             public Building[] buildings;
             public TreeSeed[] trees;
-            public RailwayBuffer[] railwayBuffers;public RailwayPlatform[] railwayPlatforms;
+            public RailwayBuffer[] railwayBuffers;public RailwayPlatform[] railwayPlatforms;public MappedBarrier[] mappedBarriers;
             public WaterArea[] waterAreas;
+            public ParkingArea[] parkingAreas;
+            public StreetLight[] streetLights;
             public DriveRoute[] routes;
             [NonSerialized] public Dictionary<Vector2Int,List<PavingPatch>> paving;
             [NonSerialized] public List<PavingPatch> preparedPaving;
+            [NonSerialized] public bool smoothJunctionFlaresEnabled;
+            [NonSerialized] public bool reuseJunctionSourceQueries;
+            [NonSerialized] public bool parallelPathPreparation;
+            [NonSerialized] public bool parallelJunctionOwners;
+            [NonSerialized] public int junctionOwnerWorkers=2;
+            [NonSerialized] internal bool hybrid32Junctions;
+            [NonSerialized] internal PavingOwnership[] hybrid32Owners;
+            [NonSerialized] internal Dictionary<string,string> hybrid33Recipes=new Dictionary<string,string>(StringComparer.Ordinal);
+            [NonSerialized] internal HashSet<string> hybrid33Nodes=new HashSet<string>(StringComparer.Ordinal);
+            [NonSerialized] internal bool regionalJunctions;
+            [NonSerialized] internal PavingPreparation junctionPreparation;
+            [NonSerialized] internal HashSet<Vector2Int> junctionRegions=new HashSet<Vector2Int>();
+            [NonSerialized] internal Dictionary<Vector2Int,int> junctionRegionDetails=new Dictionary<Vector2Int,int>();
+            internal Map PavingView()=> (Map)MemberwiseClone();
+            [NonSerialized] internal Dictionary<Vector2Int,List<BridgeContinuationCap>> bridgeContinuationCaps;
         }
         [Serializable] public sealed class ChunkTiming
         {
@@ -115,6 +144,7 @@ namespace EarthUnscripted.NewbridgePrototype
             public int reusedGeometryChunks, warmGeometryChunks, evictedWarmChunks;
             public int diskGeometryHits, diskGeometryMisses;
             public int controlLayoutBuilds,controlLayoutCacheHits,controlLayoutCachedMaps,controlLayoutCachedPlacements;
+            public int controlLayoutDiskHits;
             public int trimmedBuildings,failedBuildingRoofTriangulations;
             public int buildingJobs;public double maximumBuildingWorkerMilliseconds;
             public double maximumBuildingRoadOverlap;
@@ -217,9 +247,13 @@ namespace EarthUnscripted.NewbridgePrototype
         static SpatialData BuildSpatialIndex(Map source)
         {
             ResolveSurfaceJoins(source);
+            PrepareBridgeContinuationCaps(source);
+            source.clearanceRibbons=null;
             var spatial = new SpatialData();
             var index = new Dictionary<Vector2Int,List<int>>();
             var uniqueSegments = new List<Segment>();
+            source.clearanceRibbons=null;source.passageRibbons=new Dictionary<Vector2Int,List<ClearanceRibbonSegment>>();
+            source.passageIndexPrepared=false;source.passageIndexIncomplete=false;
             var meshFeatures = spatial.features;
             var meshBuildings = spatial.buildings;
             QueryIndexBounds(source,out int queryMinX,out int queryMinZ,out int queryMaxX,out int queryMaxZ);
@@ -234,7 +268,7 @@ namespace EarthUnscripted.NewbridgePrototype
                 float station = 0;var featureBounds=new Vector4(float.PositiveInfinity,float.PositiveInfinity,float.NegativeInfinity,float.NegativeInfinity);
                 for (int i = 1; i < feature.points.Length; i++)
                 {
-                    var segment = new Segment { feature = feature, a = feature.points[i-1], b = feature.points[i], centreA=feature.points[i-1],centreB=feature.points[i],pointIndex=i,station = station };
+                    var segment = StructuralRawSegment(feature,i,station);
                     station += Vector2.Distance(new Vector2(segment.a.x,segment.a.z), new Vector2(segment.b.x,segment.b.z));
                     for(int cz=Mathf.FloorToInt(Mathf.Min(segment.a.z,segment.b.z)/ChunkSize);cz<=Mathf.FloorToInt(Mathf.Max(segment.a.z,segment.b.z)/ChunkSize);cz++)
                         for(int cx=Mathf.FloorToInt(Mathf.Min(segment.a.x,segment.b.x)/ChunkSize);cx<=Mathf.FloorToInt(Mathf.Max(segment.a.x,segment.b.x)/ChunkSize);cx++)
@@ -244,12 +278,9 @@ namespace EarthUnscripted.NewbridgePrototype
                             set.Add(feature);
                         }
                     IndexSourceEdgeRibbon(source,feature,segment.a,segment.b,meshFeatures);
-                    if(feature.category=="road" && feature.roadCentreOffset!=0)
-                    {
-                        segment.a+=Join(feature.points,i-1)*feature.roadCentreOffset;
-                        segment.b+=Join(feature.points,i)*feature.roadCentreOffset;
-                    }
-                    float margin = feature.width * .5f + 12;
+                    IndexClearanceRibbon(source,segment);
+                    StructuralDisplaceSegment(ref segment);
+                    float margin=StructuralSegmentMargin(feature);
                     int west=Mathf.FloorToInt((Mathf.Min(segment.a.x,segment.b.x)-margin)/SegmentCellSize),east=Mathf.FloorToInt((Mathf.Max(segment.a.x,segment.b.x)+margin)/SegmentCellSize);
                     int south=Mathf.FloorToInt((Mathf.Min(segment.a.z,segment.b.z)-margin)/SegmentCellSize),north=Mathf.FloorToInt((Mathf.Max(segment.a.z,segment.b.z)+margin)/SegmentCellSize);
                     featureBounds=new Vector4(Mathf.Min(featureBounds.x,west),Mathf.Min(featureBounds.y,south),Mathf.Max(featureBounds.z,east),Mathf.Max(featureBounds.w,north));
@@ -279,6 +310,7 @@ namespace EarthUnscripted.NewbridgePrototype
             {
                 var candidates=new SegmentCandidates(spatial.segmentStorage,cell.Value);
                 spatial.segments.Add(cell.Key,candidates);
+                foreach(var candidate in candidates)if(candidate.feature.tunnel&&candidate.feature.category!="water"){spatial.tunnelProbeCells.Add(cell.Key);break;}
                 spatial.indexedMembershipSlots+=cell.Value.Capacity;
                 var sources=new Dictionary<string,List<int>>(StringComparer.Ordinal);
                 for(int segmentIndex=0;segmentIndex<candidates.Count;segmentIndex++)
@@ -297,7 +329,7 @@ namespace EarthUnscripted.NewbridgePrototype
                 if(!meshBuildings.TryGetValue(key,out var list))meshBuildings[key]=list=new List<Building>();
                 list.Add(house);
             }
-            return spatial;
+            source.passageIndexPrepared=true;return spatial;
         }
 
         static Vector2Int ChunkKey(Vector3 point)=>new Vector2Int(Mathf.FloorToInt(point.x/ChunkSize),Mathf.FloorToInt(point.z/ChunkSize));
@@ -392,6 +424,7 @@ namespace EarthUnscripted.NewbridgePrototype
         void RecordGenerationSlice(string stage,double milliseconds)
         {
             CurrentBuildStage=stage;
+            if(DriveTimeOnlyMode.Enabled)return;
             if(!ready)return; // driving slice maxima stay separate from initial preparation
             if(double.IsNaN(milliseconds)||double.IsInfinity(milliseconds)||milliseconds<0)return;
             currentGenerationSliceFrame=Time.frameCount;currentGenerationSliceMilliseconds=milliseconds;currentGenerationSliceStage=stage;
@@ -405,6 +438,13 @@ namespace EarthUnscripted.NewbridgePrototype
             float dx=segment.b.x-segment.a.x,dz=segment.b.z-segment.a.z;
             float t=Mathf.Clamp01(((x-segment.a.x)*dx+(z-segment.a.z)*dz)/Mathf.Max(.0001f,dx*dx+dz*dz));
             height=Mathf.Lerp(segment.a.y,segment.b.y,t);
+            if(LaneProfile.Has(segment.feature)&&segment.pointIndex>0)
+            {
+                // Lateral widening changes footprint distance, never source grade.
+                float sourceDx=segment.centreB.x-segment.centreA.x,sourceDz=segment.centreB.z-segment.centreA.z;
+                float sourceT=Mathf.Clamp01(((x-segment.centreA.x)*sourceDx+(z-segment.centreA.z)*sourceDz)/Mathf.Max(.0001f,sourceDx*sourceDx+sourceDz*sourceDz));
+                height=Mathf.Lerp(segment.centreA.y,segment.centreB.y,sourceT);
+            }
             float qx=segment.a.x+dx*t-x,qz=segment.a.z+dz*t-z;
             return Mathf.Sqrt(qx*qx+qz*qz);
         }
@@ -434,9 +474,7 @@ namespace EarthUnscripted.NewbridgePrototype
         float RawHeight(float x,float z)
         {
             var source = AreaAt(x,z) ?? workingMap;
-            float gx=Mathf.Clamp((x-source.minX)/source.gridStep,0,source.nx-1),gz=Mathf.Clamp((z-source.minZ)/source.gridStep,0,source.nz-1);
-            int ix=Mathf.Min((int)gx,source.nx-2),iz=Mathf.Min((int)gz,source.nz-2);
-            return Mathf.Lerp(Mathf.Lerp(source.heights[iz*source.nx+ix],source.heights[iz*source.nx+ix+1],gx-ix),Mathf.Lerp(source.heights[(iz+1)*source.nx+ix],source.heights[(iz+1)*source.nx+ix+1],gx-ix),gz-iz);
+            return StructuralRawHeight(source,x,z);
         }
 
         /// <summary>
@@ -444,240 +482,55 @@ namespace EarthUnscripted.NewbridgePrototype
         /// lower terrain up. A conservative extra ring keeps coarse triangles out
         /// of rail/sleeper space; ballast and shoulders cover that shallow recess.
         /// </summary>
-        float Ground(float x,float z)
-        {
-            if(PavedGround(x,z,out float paved))return paved;
-            float original=RawHeight(x,z), result=original, best=float.MaxValue;
-            var nearby=Nearby(x,z);
-            if (nearby==null) return LowerSeaBed(x,z,result);
-            Feature roadbedOwner=null;
-            float roadbedEdge=float.MaxValue,roadbedHeight=0;
-            foreach(var segment in nearby)
-            {
-                var road=segment.feature;
-                if(road.category!="road" || road.bridge || road.tunnel)continue;
-                float distance=Project(segment,x,z,out float height),edge=distance-road.width*.5f;
-                if(edge>2.9f)continue;
-                bool overlaps=roadbedOwner!=null && roadbedOwner!=road && edge<=0 && roadbedEdge<=0;
-                if(roadbedOwner!=null && (overlaps?road.surfacePriority>=roadbedOwner.surfacePriority:edge>=roadbedEdge))continue;
-                roadbedOwner=road;roadbedEdge=edge;
-                roadbedHeight=RoadSurfacePoint(road,new Vector3(x,height,z)).y;
-            }
-            // A ground road owns its embankment across asphalt and the coarse
-            // terrain triangle apron. Lower paths, incoming roads and culverted
-            // streams must not dig an open trench through that support. Bridges
-            // and tunnel floors are excluded so genuine underpasses remain open.
-            if(roadbedOwner!=null)return roadbedHeight-.20f;
-            foreach (var segment in nearby)
-            {
-                var f=segment.feature;
-                if (f.bridge || f.tunnel || f.category=="water") continue;
-                float distance=Project(segment,x,z,out float height),edge=distance-f.width*.5f;
-                if (edge>10 || edge>=best) continue;
-                best=edge;
-                float recess=f.category=="rail"?.52f:f.category=="path"?.13f:.10f;
-                float blend=1-Mathf.SmoothStep(0,1,Mathf.Clamp01((edge-2)/8));
-                result=Mathf.Lerp(original,height-recess,blend);
-            }
-            foreach (var segment in nearby)
-            {
-                var f=segment.feature;
-                if(f.tunnel)continue;
-                float distance=Project(segment,x,z,out float height);
-                // Even a bridge endpoint may meet a retained DTM bank. Keep its
-                // complete deck footprint clear without raising lower corridors.
-                if(f.bridge)
-                {
-                    // Excavation stops at the actual span ends. Extending the
-                    // endpoint projection into the approach made decks float.
-                    var first=f.points[0];var last=f.points.Last();
-                    var startDirection=Vector3.ProjectOnPlane(f.points[1]-first,Vector3.up);
-                    var endDirection=Vector3.ProjectOnPlane(last-f.points[f.points.Length-2],Vector3.up);
-                    var location=new Vector3(x,0,z);
-                    bool withinEnds=Vector2.Distance(new Vector2(first.x,first.z),new Vector2(last.x,last.z))<.01f || Vector3.Dot(location-new Vector3(first.x,0,first.z),startDirection)>=0 && Vector3.Dot(location-new Vector3(last.x,0,last.z),endDirection)<=0;
-                    if(withinEnds&&distance<f.width*.5f+2.9f)result=Mathf.Min(result,height-DeckDepth-.1f);
-                    continue;
-                }
-                if(f.category=="road"&&distance<f.width*.5f+2.9f)
-                    result=Mathf.Min(result,height-.20f);
-                if (f.category=="rail" && distance<f.width*.5f+2.9f)
-                    result=Mathf.Min(result,height-.52f);
-                if (f.category=="path" && distance<f.width*.5f+2.9f)
-                    result=Mathf.Min(result,height-.16f);
-                if (f.category=="water" && distance<f.width*.5f+2.5f)
-                    {
-                    float radius=Mathf.Max(.5f,f.width*.55f);
-                    float depth=Mathf.Clamp(f.width*.13f,.8f,5)*Mathf.Sqrt(Mathf.Clamp01(1-distance/radius));
-                    result=Mathf.Min(result,height-Mathf.Max(.15f,depth));
-                    }
-            }
-            return LowerSeaBed(x,z,result);
-        }
+        float Ground(float x,float z)=>Generation33bEnabled?Ground33b(x,z):ProducedGround(RuntimeStructuralContext(),x,z);
 
         // Merging carriageways may be separate OSM bridge ways on one deck.
         // Their internal barriers must not cross adjoining same-level asphalt.
-        bool BridgeBarrierClear(Vector3 a,Vector3 b,Feature owner)
-        {
-            foreach(var point in Enumerable.Range(0,Mathf.Max(2,Mathf.CeilToInt(Vector3.Distance(a,b))+1)).Select(i=>Vector3.Lerp(a,b,(float)i/Mathf.Max(1,Mathf.CeilToInt(Vector3.Distance(a,b))))))
-            {
-                var nearby=Nearby(point.x,point.z);if(nearby==null)continue;
-                foreach(var segment in nearby)
-                {
-                    var other=segment.feature;
-                    if(other.sourceId==owner.sourceId)continue;
-                    if(other.category=="rail"&&!other.tunnel)
-                    {
-                        float d=Project(segment,point.x,point.z,out float railHeight);
-                        float width=Mathf.Max(4.2f,other.railClearanceWidth);
-                        if(d<width*.5f+.15f&&point.y+.75f>=railHeight-.45f&&point.y-.45f<railHeight+Mathf.Max(4.5f,other.railClearanceHeight))return false;
-                        continue;
-                    }
-                    if(other.category!="road")continue;
-                    float distance=Project(segment,point.x,point.z,out float height);
-                    if((PathSharesRoadLevel(owner,other)||Mathf.Abs(height-point.y)<.75f) && distance<other.width*.5f+.6f)return false;
-                }
-            }
-            return true;
-        }
+        bool BridgeBarrierClear(Vector3 a,Vector3 b,Feature owner)=>ProducedBridgeBarrierClear(RuntimeStructuralContext(),a,b,owner);
 
-        void BridgeAbutments(Batch batch,Feature feature,float x,float z)
-        {
-            if(Vector3.Distance(feature.points[0],feature.points.Last())<.01f)return;
-            foreach(int end in new[]{0,feature.points.Length-1})
-            {
-                var canonical=feature.points[end];
-                var point=canonical+Join(feature.points,end)*feature.roadCentreOffset;
-                if(point.x<x||point.x>=x+ChunkSize||point.z<z||point.z>=z+ChunkSize)continue;
-                var nearby=Nearby(point.x,point.z);if(nearby==null)continue;
-                bool approach=nearby.Any(segment=>segment.feature.category==feature.category&&!segment.feature.bridge&&!segment.feature.tunnel&&segment.feature.points.Any(other=>Vector3.Distance(canonical,other)<.1f));
-                if(!approach)continue;
-                var side=Join(feature.points,end).normalized;
-                bool clear=true;
-                foreach(float offset in new[]{-feature.width*.5f,0,feature.width*.5f})
-                {
-                    var sample=point+side*offset;
-                    foreach(var segment in nearby)
-                    {
-                        if(segment.feature.category=="water")continue;
-                        float distance=Project(segment,sample.x,sample.z,out float height);
-                        if(Mathf.Abs(height-point.y)>1 && distance<segment.feature.width*.5f+1.5f)clear=false;
-                    }
-                }
-                if(!clear)continue;
-                var direction=Vector3.ProjectOnPlane(feature.points[end==0?1:end-1]-point,Vector3.up).normalized;
-                float bottom=Mathf.Min(Ground(point.x,point.z)-point.y-.2f,-1.5f);
-                batch.Box(point-direction*.6f,point+direction*.6f,side,side,feature.width*.5f+.35f,bottom,-DeckDepth);
-            }
-        }
+        void BridgeAbutments(Batch batch,Feature feature,float x,float z)=>ProducedBridgeAbutments(RuntimeStructuralContext(),StructuralSink.ForBatch(batch),feature,x,z);
 
         static bool SharedSourceNode(Feature first,Feature second)
         {
             if(first.sourceId==second.sourceId)return false;
-            if(first.originalNodes==null)
-                first.originalNodes=new HashSet<string>((first.sourceNodeIds??Array.Empty<string>()).Where(node=>node.StartsWith("osm:",StringComparison.Ordinal)));
-            if(second.originalNodes==null)
-                second.originalNodes=new HashSet<string>((second.sourceNodeIds??Array.Empty<string>()).Where(node=>node.StartsWith("osm:",StringComparison.Ordinal)));
-            return first.originalNodes.Overlaps(second.originalNodes);
+            var firstNodes=first.originalNodes??new HashSet<string>((first.sourceNodeIds??Array.Empty<string>()).Where(node=>node.StartsWith("osm:",StringComparison.Ordinal)));
+            var secondNodes=second.originalNodes??new HashSet<string>((second.sourceNodeIds??Array.Empty<string>()).Where(node=>node.StartsWith("osm:",StringComparison.Ordinal)));
+            return firstNodes.Overlaps(secondNodes);
         }
 
         static bool SharedTunnel(Feature owner,Feature other)
         {
+            // A mapped ramp can change ordinal layer at an actual source-node
+            // join. Its lining still shares the opening there. Callers also
+            // require local paving overlap and less than 1.5m height separation,
+            // preserving the walls of remote or vertically separated bores.
             return owner.tunnel && other.tunnel && other.category=="road" &&
-                owner.layer==other.layer && (owner.level??"0")== (other.level??"0") && SharedSourceNode(owner,other);
+                (owner.level??"0")== (other.level??"0") && SharedSourceNode(owner,other);
         }
 
-        bool TunnelWallClear(Feature owner,Vector3 a,Vector3 b)
-        {
-            foreach(var point in new[]{a,(a+b)*.5f,b})
-            {
-                var nearby=Nearby(point.x,point.z);
-                if(nearby==null)continue;
-                foreach(var segment in nearby)
-                {
-                    if(!SharedTunnel(owner,segment.feature))continue;
-                    float distance=Project(segment,point.x,point.z,out float height);
-                    if(distance<segment.feature.width*.5f+.2f && Mathf.Abs(height-point.y)<1.5f)return false;
-                }
-            }
-            return true;
-        }
+        bool TunnelWallClear(Feature owner,Vector3 a,Vector3 b)=>ProducedTunnelWallClear(RuntimeStructuralContext(),owner,a,b);
 
         // A gameplay envelope inferred from portals; no surveyed bore shape.
-        void TunnelLining(Batch batch,Feature owner,Vector3 a,Vector3 b,Vector3 sideA,Vector3 sideB,float halfWidth,float clearance,bool bored)
-        {
-            // The whole bore, including the verge between asphalt and lining,
-            // needs a physical floor even under deep cover.
-            float floorOffset=owner.category=="rail"?-.56f:owner.category=="path"?-.14f:-.08f;
-            Vector3 Floor(Vector3 point)=> (owner.category=="road"?RoadSurfacePoint(owner,point):point)+Vector3.up*floorOffset;
-            var fa=Floor(a-sideA*halfWidth);var fb=Floor(b-sideB*halfWidth);
-            var fc=Floor(b+sideB*halfWidth);var fd=Floor(a+sideA*halfWidth);
-            RoadTopTriangle(batch,fa,fb,fc);RoadTopTriangle(batch,fa,fc,fd);
-
-            // A walking gallery or joining bore inside the same road tunnel
-            // shares its vehicle-height ceiling. Its independent 2.7 m path
-            // roof must not hang across the carriageway at their source join.
-            foreach(float along in new[]{0f,.5f,1f})
-                foreach(float across in new[]{-1f,0f,1f})
-                {
-                    var floor=Vector3.Lerp(a,b,along)+Vector3.Lerp(sideA,sideB,along)*halfWidth*across;
-                    var nearby=Nearby(floor.x,floor.z);
-                    if(nearby==null)continue;
-                    foreach(var segment in nearby)
-                    {
-                        if(!SharedTunnel(owner,segment.feature))continue;
-                        float distance=Project(segment,floor.x,floor.z,out float height);
-                        if(distance<segment.feature.width*.5f+.8f && Mathf.Abs(height-floor.y)<1.5f)
-                            clearance=Mathf.Max(clearance,height+segment.feature.tunnelClearance+.02f-floor.y);
-                    }
-                }
-            // The arch is optional visual depth. A shallow underpass must fit
-            // beneath overlapping surface roads and higher tunnel layers,
-            // including their edges. Underground crossings are still crossings.
-            float archRise=bored&&owner.tunnelKind!="avalanche_protector"?1.2f:0;
-            foreach(float along in new[]{0f,.5f,1f})
-                foreach(float across in new[]{-1f,0f,1f})
-                {
-                    var floor=Vector3.Lerp(a,b,along)+Vector3.Lerp(sideA,sideB,along)*halfWidth*across;
-                    var nearby=Nearby(floor.x,floor.z);if(nearby==null)continue;
-                    foreach(var segment in nearby)
-                    {
-                        var upper=segment.feature;if(upper==owner||upper.category!="road"||(upper.tunnel&&upper.layer<=owner.layer))continue;
-                        float distance=Project(segment,floor.x,floor.z,out float height);
-                        if(distance<upper.width*.5f+.8f && height>floor.y+.75f)
-                            archRise=Mathf.Min(archRise,Mathf.Max(0,height-.35f-floor.y-clearance));
-                    }
-                }
-            Vector2 previous=new Vector2(-halfWidth,-.15f);
-            for(int section=0;section<=13;section++)
-            {
-                Vector2 next;
-                if(section==0)next=new Vector2(-halfWidth,clearance);
-                else if(section==13)next=new Vector2(halfWidth,-.15f);
-                else
-                {
-                    float angle=Mathf.PI*(1-(section-1)/11f);
-                    next=new Vector2(halfWidth*Mathf.Cos(angle),clearance+archRise*Mathf.Sin(angle));
-                }
-                var p=a+sideA*previous.x+Vector3.up*previous.y;
-                var q=b+sideB*previous.x+Vector3.up*previous.y;
-                var r=b+sideB*next.x+Vector3.up*next.y;
-                var t=a+sideA*next.x+Vector3.up*next.y;
-                bool wallClear=section!=0&&section!=13 || TunnelWallClear(owner,
-                    a+sideA*(section==0?-halfWidth:halfWidth),b+sideB*(section==0?-halfWidth:halfWidth));
-                if(wallClear && !(section==0&&owner.galleryOpenLeft)&&!(section==13&&owner.galleryOpenRight))batch.Quad(t,r,q,p);
-                previous=next;
-            }
-        }
+        void TunnelLining(Batch batch,Feature owner,Vector3 a,Vector3 b,Vector3 sideA,Vector3 sideB,float halfWidth,float clearance,bool bored)=>ProducedTunnelLining(RuntimeStructuralContext(),StructuralSink.ForBatch(batch),owner,a,b,sideA,sideB,halfWidth,clearance,bored);
 
         // A heightfield cannot represent the vertical hole at a portal. Omit
         // shallow-cover cells inside the bore rather than building a cross-wall.
         bool TunnelPortalOpening(float x,float z) => TryPortalFloor(x,z,out _);
 
-        bool TryPortalFloor(float x,float z,out float floor)
+        bool TryPortalFloorCore(float x,float z,out float floor)
         {
             floor=float.PositiveInfinity;
+            if(LiveTerrainEnabled&&SkipEmptyTunnelProbesEnabled&&KnownTunnelFreeCell(x,z)){skippedEmptyTunnelProbes++;return false;}
             var nearby=Nearby(x,z);if(nearby==null)return false;
-            float ground=Ground(x,z);
+            if(SkipEmptyTunnelProbesEnabled)
+            {
+                bool hasTunnel=false;
+                foreach(var segment in nearby)
+                    if(segment.feature.tunnel&&segment.feature.category!="water"){hasTunnel=true;break;}
+                if(!hasTunnel){skippedEmptyTunnelProbes++;return false;}
+            }
+            bool groundRead=!Generation33bEnabled;
+            float ground=groundRead?Ground(x,z):0;
             foreach(var segment in nearby)
             {
                 var feature=segment.feature;if(!feature.tunnel||feature.category=="water")continue;
@@ -686,7 +539,9 @@ namespace EarthUnscripted.NewbridgePrototype
                 // The former 1.5m allowance excavated soil above short pedestrian
                 // subways, leaving the overlying ground road floating. Cut only
                 // terrain that can enter the actual headroom plus a small skin.
-                if(distance>=feature.width*.5f+2.9f || ground>=height+feature.tunnelClearance+.10f)continue;
+                if(distance>=LaneProfile.WidthAt(feature,new Vector3(x,height,z))*.5f+2.9f)continue;
+                if(!groundRead){ground=Ground(x,z);groundRead=true;}
+                if(ground>=height+feature.tunnelClearance+.10f)continue;
                 // Resampled segments share a source corridor. A higher segment
                 // farther up a sloping entrance must not excavate beside a lower,
                 // nearer segment merely because both fit the terrain apron.
@@ -714,7 +569,7 @@ namespace EarthUnscripted.NewbridgePrototype
             foreach(var segment in nearby)
             {
                 var f=segment.feature;if(!f.tunnel||f.category=="water")continue;
-                if(Project(segment,point.x,point.z,out _)>f.width*.5f+.9f)continue;
+                if(Project(segment,point.x,point.z,out _)>LaneProfile.WidthAt(f,point)*.5f+.9f)continue;
                 var first=f.points[0];var last=f.points[f.points.Length-1];var at=new Vector3(point.x,0,point.z);
                 var begin=Vector3.ProjectOnPlane(f.points[1]-first,Vector3.up);var end=Vector3.ProjectOnPlane(last-f.points[f.points.Length-2],Vector3.up);
                 if(Vector3.Dot(at-new Vector3(first.x,0,first.z),begin)>=0 && Vector3.Dot(at-new Vector3(last.x,0,last.z),end)<=0)return true;
@@ -725,11 +580,12 @@ namespace EarthUnscripted.NewbridgePrototype
         // edges stay open so the original portal clearance is preserved.
         void TerrainCell(Batch terrain,Vector3 a,Vector3 b,Vector3 c,Vector3 d)
         {
-            float floor=PortalCellFloor(a.x,a.z);
-            if(float.IsPositiveInfinity(floor)){terrain.Quad(a,b,c,d);return;}
+            float floor=PortalCellFloor(a.x,a.z);int firstIndex=terrain.TerrainIndexCount;
+            if(float.IsPositiveInfinity(floor))
+            {terrain.Quad(a,b,c,d);terrain.MarkTerrainPrimitives(firstIndex,TerrainSourcePrimitiveKind.NaturalSurface,a.x,a.z);return;}
             var oa=a;var ob=b;var oc=c;var od=d;
             a.y=Mathf.Min(a.y,floor);b.y=Mathf.Min(b.y,floor);c.y=Mathf.Min(c.y,floor);d.y=Mathf.Min(d.y,floor);
-            terrain.Quad(a,b,c,d);
+            terrain.Quad(a,b,c,d);terrain.MarkTerrainPrimitives(firstIndex,TerrainSourcePrimitiveKind.PortalFloor,oa.x,oa.z);
             void Bank(Vector3 p,Vector3 q,Vector3 op,Vector3 oq,float nx,float nz)
             {
                 float adjacent=PortalCellFloor(nx,nz);op.y=Mathf.Min(op.y,adjacent);oq.y=Mathf.Min(oq.y,adjacent);
@@ -739,7 +595,9 @@ namespace EarthUnscripted.NewbridgePrototype
                     float lo=i*.25f,hi=(i+1)*.25f;var first=Vector3.Lerp(p,q,lo);var last=Vector3.Lerp(p,q,hi);
                     if(InsideBore((first+last)*.5f))continue;
                     var topFirst=Vector3.Lerp(op,oq,lo);var topLast=Vector3.Lerp(op,oq,hi);
+                    int bankIndex=terrain.TerrainIndexCount;
                     terrain.Quad(first,last,topLast,topFirst);terrain.Quad(topFirst,topLast,last,first);
+                    terrain.MarkTerrainPrimitives(bankIndex,TerrainSourcePrimitiveKind.PortalBank,oa.x,oa.z);
                 }
             }
             Bank(a,b,oa,ob,oa.x-TerrainStep,oa.z);Bank(b,c,ob,oc,oa.x,oa.z+TerrainStep);
@@ -793,10 +651,21 @@ namespace EarthUnscripted.NewbridgePrototype
         {
             readonly List<Vector3> vertices=new List<Vector3>();
             readonly List<int> triangles=new List<int>();
+            readonly List<TerrainSourcePrimitive> terrainOrigins=new List<TerrainSourcePrimitive>();
+            public IReadOnlyList<TerrainSourcePrimitive> TerrainOrigins=>terrainOrigins;
+            public int TerrainIndexCount=>triangles.Count;
+            public void MarkTerrainPrimitives(int firstIndex,TerrainSourcePrimitiveKind kind,float x,float z)
+            {
+                while(terrainOrigins.Count<firstIndex/3)terrainOrigins.Add(default);
+                for(int i=firstIndex;i+2<triangles.Count;i+=3)terrainOrigins.Add(new TerrainSourcePrimitive(kind,x,z));
+            }
             readonly List<PavementTriangleRef> terrainRoads=new List<PavementTriangleRef>();
             public IReadOnlyList<PavementTriangleRef> TerrainRoads=>terrainRoads;
-            public void MarkTerrainRoad(int firstVertex,bool ground)=>terrainRoads.Add(new PavementTriangleRef(firstVertex,ground));
-            public void ApplyTerrainPavement(TerrainPavementResult result){vertices.AddRange(result.addedVertices);triangles.Clear();triangles.AddRange(result.indices);restoredNormals=null;}
+            public void MarkTerrainRoad(int firstVertex,bool ground,bool clearsTerrain=true,TerrainPavementProvenance provenance=default)
+                =>terrainRoads.Add(new PavementTriangleRef(firstVertex,ground,clearsTerrain,provenance));
+            public int TerrainSideClosureFaces{get;private set;}
+            public void ApplyTerrainPavement(TerrainPavementResult result){TerrainSideClosureFaces=result.sideClosureTriangles;vertices.AddRange(result.addedVertices);triangles.Clear();triangles.AddRange(result.indices);terrainOrigins.Clear();foreach(var origin in result.origins)terrainOrigins.Add(origin.primitive);restoredNormals=null;}
+            internal StructuralSink structuralSink;
             readonly Material material;
             public readonly string name;
             readonly bool collision;
@@ -805,16 +674,26 @@ namespace EarthUnscripted.NewbridgePrototype
             Vector3[] restoredNormals;
             public void Restore(FinishedGeometryStore.Part part) { vertices.AddRange(part.vertices); triangles.AddRange(part.indices); restoredNormals = part.normals; }
             public FinishedGeometryStore.Part Capture() => publishedMesh ? new FinishedGeometryStore.Part { vertices = publishedMesh.vertices, normals = publishedMesh.normals, indices = publishedMesh.triangles } : new FinishedGeometryStore.Part { vertices = Array.Empty<Vector3>(), normals = Array.Empty<Vector3>(), indices = Array.Empty<int>() };
-            public void Reset(){SourceClipEnabled=false;vertices.Clear();triangles.Clear();terrainRoads.Clear();Baking=null;bakedMesh=null;bakedCollider=null;publishedMesh=null;restoredNormals=null;}
+            public void Reset(){TerrainSideClosureFaces=0;SourceClipEnabled=false;terrainSourceKnown=false;terrainSourceX=0;terrainSourceZ=0;clipWest=clipSouth=clipEast=clipNorth=0;vertices.Clear();triangles.Clear();terrainRoads.Clear();terrainOrigins.Clear();Baking=null;bakedMesh=null;bakedCollider=null;publishedMesh=null;restoredNormals=null;}
             public void FinishCollider(){Baking?.GetAwaiter().GetResult();if(bakedCollider)bakedCollider.sharedMesh=bakedMesh;}
             public int VertexCount=>vertices.Count;
             public IReadOnlyList<Vector3> Vertices=>vertices;
             public IReadOnlyList<int> Indices=>triangles;
             public Batch(string name,Material material,bool collision) { this.name=name;this.material=material;this.collision=collision; }
             public void Append(Batch other)
-            {restoredNormals=null;int offset=vertices.Count;vertices.AddRange(other.vertices);foreach(int index in other.triangles)triangles.Add(offset+index);foreach(var reference in other.terrainRoads)terrainRoads.Add(new PavementTriangleRef(offset+reference.vertex,reference.ground));}
+            {
+                restoredNormals=null;int offset=vertices.Count,firstTriangle=triangles.Count/3;
+                if(terrainOrigins.Count>0||other.terrainOrigins.Count>0)
+                {
+                    while(terrainOrigins.Count<firstTriangle)terrainOrigins.Add(default);
+                    for(int triangle=0;triangle<other.triangles.Count/3;triangle++)terrainOrigins.Add(triangle<other.terrainOrigins.Count?other.terrainOrigins[triangle]:default);
+                }
+                vertices.AddRange(other.vertices);foreach(int index in other.triangles)triangles.Add(offset+index);
+                foreach(var reference in other.terrainRoads)terrainRoads.Add(new PavementTriangleRef(offset+reference.vertex,reference.ground,reference.clearsTerrain,reference.provenance));
+            }
             public void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d)
             {
+                if(DiscardGeometry)return;
                 if(SourceClipEnabled&&!(InsideSource(a)&&InsideSource(b)&&InsideSource(c)&&InsideSource(d)))
                 {SourceTriangle(a,b,c);SourceTriangle(a,c,d);return;}
                 int start=vertices.Count;
@@ -824,6 +703,7 @@ namespace EarthUnscripted.NewbridgePrototype
             }
             public void Triangle(Vector3 a,Vector3 b,Vector3 c)
             {
+                if(DiscardGeometry)return;
                 if(SourceClipEnabled&&!(InsideSource(a)&&InsideSource(b)&&InsideSource(c)))
                 {SourceTriangle(a,b,c);return;}
                 int start=vertices.Count;vertices.Add(a);vertices.Add(b);vertices.Add(c);
@@ -928,12 +808,15 @@ namespace EarthUnscripted.NewbridgePrototype
             batch.Reset();return batch;
         }
 
-        IEnumerator BuildChunk(Vector2Int key)
+        IEnumerator BuildChunkCore(Vector2Int key)
         {
+            MarkReadinessChunk(key,"reading-cache",true);
             BeginInitialGeometrySlice();currentChunkActive=true;chunkStartedAt=Time.realtimeSinceStartupAsDouble;CurrentBuildStage="Reading finished cache";
             float x=key.x*ChunkSize,z=key.y*ChunkSize;
             workingMap = AreaAt(x+ChunkSize*.5f,z+ChunkSize*.5f);
-            if (workingMap == null){currentChunkActive=false;CurrentBuildStage="Waiting for area data";yield break;}
+            if (workingMap == null){MarkReadinessChunk(key,"waiting-source");currentChunkActive=false;CurrentBuildStage="Waiting for area data";yield break;}
+            yield return EnsureRegionalJunctions(key);
+            if(regionalJunctionFailure!=null){MarkReadinessChunk(key,"junction-base-failed");currentChunkActive=false;CurrentBuildStage=regionalJunctionFailure;yield break;}
             var meshFeatures = spatialByMap[workingMap].features;
             var meshBuildings = spatialByMap[workingMap].buildings;
             float observerStation=ClosestStation(observer,out _);
@@ -945,8 +828,10 @@ namespace EarthUnscripted.NewbridgePrototype
             var elapsed=Stopwatch.StartNew();var cpu=Stopwatch.StartNew();double cpuMs=0;
             var root=new GameObject("Generated chunk "+key);root.SetActive(false);
             root.transform.SetParent(transform,false);ownedRoots.Add(root);
+            BeginOptionalChunk(root,key);
+            var liveTerrainReceipt=BeginTerrainDetail(root,key);bool fullTerrain=terrainDetailByRoot[root];
             portalCellFloors.Clear();pathGroundSamples.Clear();
-            var terrain=ChunkBatch("Terrain",grass,true);
+            var terrain=ChunkBatch("Terrain",TerrainMaterialAt(x+ChunkSize*.5f,z+ChunkSize*.5f),true);
             var roads=ChunkBatch("Road asphalt",asphalt,true);
             var shoulders=ChunkBatch("Road shoulders",gravel,true);
             var paths=ChunkBatch("Footpaths",path,true);
@@ -965,40 +850,50 @@ namespace EarthUnscripted.NewbridgePrototype
             var stationPlatforms=ChunkBatch("Station platforms",concrete,true);
             var stationFrames=ChunkBatch("Railway buffer stops and canopy posts",steel,true);
             var stationRoofs=ChunkBatch("Station canopies",steel,true);
-            var batches=new[]{stationPlatforms,stationFrames,stationRoofs,terrain,roads,shoulders,paths,ballast,sleepers,rails,structures,tunnels,rivers,markings,houses,roofs,closedSignals,openSignals,raisedPaths};
+            var mappedMetal=ChunkBatch("Mapped metal road barriers",steel,true);
+            var mappedConcrete=ChunkBatch("Mapped concrete road barriers",concrete,true);
+            var mappedPlastic=ChunkBatch("Mapped plastic road barriers",redSignal,true);
+            var mappedWood=ChunkBatch("Mapped wood road barriers",sleeper,true);
+            var batches=new[]{stationPlatforms,stationFrames,stationRoofs,mappedMetal,mappedConcrete,mappedPlastic,mappedWood,terrain,roads,shoulders,paths,ballast,sleepers,rails,structures,tunnels,rivers,markings,houses,roofs,closedSignals,openSignals,raisedPaths};
             // Linear transport is owned by its footprint, not by the source
             // core containing its centre line. Clip borrowed halo strips to the
             // exact core so adjacent loaded maps cannot publish duplicate faces.
             var transportBatches=new[]{roads,shoulders,paths,raisedPaths,ballast,sleepers,rails,structures,tunnels,rivers,markings,closedSignals,openSignals};
             foreach(var batch in transportBatches)batch.ClipToSource(workingMap);
             bool borrowedClip=false;
-            string finishedKey = FinishedChunkKey(key);
+            string coreFinishedKey=FinishedChunkBaseKey(key);
+            string finishedKey = OptionalBarrierCacheKey(coreFinishedKey,GenerateMappedBarriers);TerrainClosureInventoryReceipt passageInventory=null;
             FinishedGeometryStore.Part[] restored = null;bool transportOnly=false;
             if (finishedKey != null)
             {
                 cpu.Stop();
-                var read = finishedStore.Read(finishedKey);
+                var read = ReadTerrainChunk(coreFinishedKey,fullTerrain?coreFinishedKey:FinishedChunkBaseKeyForDetail(key,true),GenerateMappedBarriers,batches.Length);
                 while (!read.IsCompleted) yield return null;
-                restored = read.GetAwaiter().GetResult();
-                if(restored==null)
+                var cached=read.GetAwaiter().GetResult();
+                if(cached!=null)
                 {
-                    read=finishedStore.Read(TransportCacheKey(finishedKey));
-                    while(!read.IsCompleted)yield return null;
-                    restored=read.GetAwaiter().GetResult();transportOnly=restored!=null;
+                    restored=cached.parts;finishedKey=cached.key;transportOnly=cached.transportOnly;
+                    barrierDetailByRoot[root]=cached.barriers;
+                    fullTerrain=cached.fullTerrain;terrainDetailByRoot[root]=fullTerrain;
                 }
                 cpu.Start();
                 if (restored != null && restored.Length == batches.Length)
                 {
                     for (int part = 0; part < batches.Length; part++) batches[part].Restore(restored[part]);
                     report.diskGeometryHits++;
+                    if(GenerationCapture.Enabled)GenerationCapture.Record("cache.finished-hit",finishedKey);
                 }
-                else { restored = null; report.diskGeometryMisses++; }
+                else { restored = null; report.diskGeometryMisses++;if(GenerationCapture.Enabled)GenerationCapture.Record("cache.finished-miss",finishedKey); }
             }
+            EarthUnscripted.TerrainClosureEvidence.ObserveChunk(key,restored!=null);
             List<Building> deferredBuildings=null;
             if (restored == null)
             {
+            MarkReadinessChunk(key,"junction-paving",true);
+            AppendBridgeContinuationCaps(roads,structures,workingMap,x,z);
             foreach(var row in JunctionPavingRows(roads,paths,x,z))
                 if(GeometrySliceExpired(cpu.Elapsed.TotalMilliseconds)){RecordGenerationSlice("Junction paving",cpu.Elapsed.TotalMilliseconds);cpuMs+=cpu.Elapsed.TotalMilliseconds;cpu.Stop();yield return null;cpu.Restart();}
+            MarkReadinessChunk(key,"terrain",true);
             int columns=Mathf.RoundToInt(ChunkSize/TerrainStep)+1;
             var previousRow=new float[columns];var nextRow=new float[columns];
             for(int column=0;column<columns;column++)
@@ -1023,6 +918,7 @@ namespace EarthUnscripted.NewbridgePrototype
                 var swap=previousRow;previousRow=nextRow;nextRow=swap;
                 if (GeometrySliceExpired(cpu.Elapsed.TotalMilliseconds)) { RecordGenerationSlice("Terrain/feature row",cpu.Elapsed.TotalMilliseconds);cpuMs+=cpu.Elapsed.TotalMilliseconds;cpu.Stop();yield return null;cpu.Restart(); }
             }
+            MarkReadinessChunk(key,"road-surfaces",true);
             foreach (var f in chunkFeatures)
             {
                 if(f.bridge&&f.category=="road")
@@ -1054,11 +950,13 @@ namespace EarthUnscripted.NewbridgePrototype
                     var sideA=Vector3.Lerp(Join(f.points,i-1),Join(f.points,i),lo);var sideB=Vector3.Lerp(Join(f.points,i-1),Join(f.points,i),hi);
                     if (f.category=="road")
                     {
+                        int footprintStart=roads.TerrainRoads.Count,footprintRevision=NumericFootprintRevision();
                         foreach(var row in RoadSurfaceRows(roads,shoulders,markings,f,a,b,sideA,sideB,station+lo*length))
                             if(GeometrySliceExpired(cpu.Elapsed.TotalMilliseconds))
                             {RecordGenerationSlice("Detailed road row",cpu.Elapsed.TotalMilliseconds);cpuMs+=cpu.Elapsed.TotalMilliseconds;cpu.Stop();yield return null;cpu.Restart();}
+                        RememberTerrainFootprint(workingMap,roads,footprintStart,f,a,b,sideA,sideB,station+lo*length,footprintRevision);
                         if(f.laneControl)LaneGantry(structures,closedSignals,openSignals,f,a,b,sideA,sideB,station+lo*length,station+hi*length);
-                        a+=sideA*f.roadCentreOffset;b+=sideB*f.roadCentreOffset;
+                        if(!LaneProfile.Has(f)){a+=sideA*f.roadCentreOffset;b+=sideB*f.roadCentreOffset;}
                     }
                     else if (f.category=="path")
                     {
@@ -1085,29 +983,7 @@ namespace EarthUnscripted.NewbridgePrototype
                         }
                     }
                     if(f.tunnel&&f.category!="water")TunnelLining(tunnels,f,a,b,sideA,sideB,f.width*.5f+.8f,f.tunnelClearance,Vector3.Distance(f.points[0],f.points.Last())>=80);
-                    if (f.bridge)
-                    {
-                        float deckTop=f.category=="rail"?-.55f:f.category=="path"?-.12f:-.025f;
-                        BridgeDeckBox(structures,f,a,b,sideA,sideB,f.width*.5f+.12f,-DeckDepth,deckTop);
-                        for(int sign=-1;sign<=1;sign+=2)
-                        {
-                            var ba=BridgeSurfacePoint(f,a+sideA*(f.width*.5f+.16f)*sign);var bb=BridgeSurfacePoint(f,b+sideB*(f.width*.5f+.16f)*sign);
-                            if(BridgeBarrierClear(ba,bb,f))structures.Box(ba,bb,sideA,sideB,.10f,.05f,.75f);
-                        }
-                        // Supports use whole mapped corridors as exclusion zones.
-                        if(Mathf.FloorToInt((station+lo*length)/30)!=Mathf.FloorToInt((station+hi*length)/30))
-                        {
-                            var centre=(a+b)*.5f;bool allowed=true;var nearby=Nearby(centre.x,centre.z);
-                            if(nearby!=null) foreach(var s in nearby)
-                                if(s.feature!=f && Project(s,centre.x,centre.z,out _)<s.feature.width*.5f+3) { allowed=false;break; }
-                            float ground=Ground(centre.x,centre.z);
-                            if(allowed && centre.y-ground>2)
-                            {
-                                var forward=(b-a).normalized;
-                                structures.Box(centre-forward*.7f,centre+forward*.7f,sideA.normalized,sideB.normalized,1.0f,ground-centre.y-.3f,-DeckDepth);
-                            }
-                        }
-                    }
+                    if(f.bridge)ProducedBridgeStructures(RuntimeStructuralContext(),StructuralSink.ForBatch(structures),f,a,b,sideA,sideB,station,lo,hi,length);
                     }
                     station+=length;
                     if((ranges.count>0||(i&63)==0)&&GeometrySliceExpired(cpu.Elapsed.TotalMilliseconds))
@@ -1120,7 +996,11 @@ namespace EarthUnscripted.NewbridgePrototype
             }
             cpuMs+=cpu.Elapsed.TotalMilliseconds;cpu.Stop();
             if(borrowedClip)foreach(var batch in transportBatches)batch.ClipToSource(workingMap);
-            yield return AppendRailwayFurniture(workingMap,key,stationPlatforms,stationFrames,stationRoofs,markings);cpu.Restart();
+            yield return AppendMappedParking(workingMap,key,roads);
+            yield return AppendRailwayFurniture(workingMap,key,stationPlatforms,stationFrames,stationRoofs,markings);
+            MarkReadinessChunk(key,"optional-mapped-barriers",true);
+            yield return AppendMappedBarriers(workingMap,key,mappedMetal,mappedConcrete,mappedPlastic,mappedWood);
+            cpu.Restart();
             }
             if(restored==null||transportOnly)
             {
@@ -1131,22 +1011,38 @@ namespace EarthUnscripted.NewbridgePrototype
                 var bootBuildings=ready?new List<Building>():candidates.Where(house=>Vector2.Distance(new Vector2(house.centre.x,house.centre.z),new Vector2(observer.x,observer.z))<192).ToList();
                 deferredBuildings=candidates.Except(bootBuildings).ToList();
                 cpuMs+=cpu.Elapsed.TotalMilliseconds;cpu.Stop();
+                MarkReadinessChunk(key,"boot-buildings",true);
                 yield return PrepareBuildingRange(bootBuildings,houses,roofs);cpu.Restart();
             }
             cpuMs+=cpu.Elapsed.TotalMilliseconds;cpu.Stop();
-            if(restored==null)yield return ClearTerrainPavement(terrain,roads);
+            if(restored==null)
+            {
+                var clearance=new Batch("Terrain clearance numeric footprints",null,false);clearance.AppendTerrainRoads(roads);
+                MarkReadinessChunk(key,"neighbour-road-replay",true);
+                yield return AppendNeighbourTerrainRibbons(clearance,key);
+                MarkReadinessChunk(key,"passage-replay",true);
+                if(fullTerrain)yield return AppendTerrainClosurePassages(clearance,key,receipt=>{passageInventory=receipt;LastTerrainClosureInventoryReceipt=receipt;});
+                else GenerationCapture.Record("terrain33f.live-base",key.ToString());
+                MarkReadinessChunk(key,"terrain-clearance",true);
+                yield return ClearTerrainPavement(terrain,clearance,key,passageInventory);
+            }
+            if(!fullTerrain&&!TerrainClosureDependenciesCurrent(liveTerrainReceipt))
+            {MarkReadinessChunk(key,"discarded-stale-live-terrain",true);DestroyChunk(root);yield break;}
+            MarkReadinessChunk(key,"mesh-publication",true);
             bool deferCachedBuildingCollision=restored!=null&&!transportOnly&&Vector3.Distance(observer,new Vector3(x+ChunkSize*.5f,observer.y,z+ChunkSize*.5f))>384;
             foreach(var batch in batches)
             {
                 if(batch.VertexCount==0)continue;
-                cpu.Restart();timing.colliderMilliseconds+=deferCachedBuildingCollision&&(batch==houses||batch==roofs)?batch.PublishVisual(root.transform,timing):batch.Publish(root.transform,timing);cpuMs+=cpu.Elapsed.TotalMilliseconds;
-                RecordGenerationSlice("Mesh/collider publication: "+batch.name,cpu.Elapsed.TotalMilliseconds);
+                yield return batch.PublishSliced(root.transform,timing,!(deferCachedBuildingCollision&&(batch==houses||batch==roofs)),
+                    (stage,milliseconds)=>{cpuMs+=milliseconds;RecordGenerationSlice(stage+": "+batch.name,milliseconds);});
+                cpu.Restart();
                 if(batch.Baking!=null)pendingColliderBakes.Add(batch.Baking);
                 bool yieldNow=GeometrySliceExpired(cpu.Elapsed.TotalMilliseconds);
                 cpu.Stop();if(yieldNow)yield return null;
             }
             // Keep the whole chunk unpublished until every collider is baked.
             // Never advertise coverage or retire its predecessor early.
+            MarkReadinessChunk(key,"collider-bakes",true);
             CurrentBuildStage="Waiting for road collision meshes";
             foreach(var bake in pendingColliderBakes)
             {while(!bake.IsCompleted)yield return null;bake.GetAwaiter().GetResult();}
@@ -1157,11 +1053,28 @@ namespace EarthUnscripted.NewbridgePrototype
                 if (GeometrySliceExpired(cpu.Elapsed.TotalMilliseconds)) yield return null;
             }
             pendingColliderBakes.Clear();
+            MarkReadinessChunk(key,"traffic-controls",true);
             yield return CreateTrafficControls(root.transform,workingMap,key);
+            // Physical side faces require the same complete source set at
+            // activation as at the numeric job. A stale unpublished root is
+            // discarded for the normal chunk scheduler to regenerate.
+            if(terrain.TerrainSideClosureFaces>0&&!TerrainClosureDependenciesCurrent(passageInventory))
+            {MarkReadinessChunk(key,"discarded-stale-dependencies",true);DestroyChunk(root);yield break;}
+            // Do not write or warm-reuse a generation under a dependency key
+            // captured before a source changed while its coroutines yielded.
+            if(finishedKey!=null&&FinishedChunkKey(key)!=finishedKey)finishedKey=null;
             cpu.Restart();root.SetActive(true);RecordGenerationSlice("Chunk activation",cpu.Elapsed.TotalMilliseconds);cpu.Stop();chunks[key]=root;sceneryGroundRevision++;fineTerrainVisibilityRevision++;
-            geometryBytes[key]=EstimateGeometryBytes(root);
+            MarkReadinessChunk(key,"published",true);
+            geometryBytes[key]=EstimateGeometryBytes(root);geometryDependencyKeys[key]=finishedKey;
             if(deferCachedBuildingCollision)buildingCollisions.Add(new BuildingCollisionWork{Key=key,Root=root,Batches=new[]{houses,roofs}});
-            var completeParts=finishedKey!=null&&(restored==null||transportOnly)?batches.Select(batch=>batch.Capture()).ToArray():null;
+            FinishedGeometryStore.Part[] completeParts=null;
+            if(finishedKey!=null&&(restored==null||transportOnly))
+            {
+                // Numeric lists are frozen until this coroutine completes. Snapshot
+                // them off-thread instead of allocating/copying every mesh in one frame.
+                var snapshot=Task.Run(()=>batches.Select(batch=>batch.CaptureNumeric()).ToArray());
+                while(!snapshot.IsCompleted)yield return null;completeParts=snapshot.GetAwaiter().GetResult();
+            }
             if(deferredBuildings!=null&&deferredBuildings.Count>0)
             {
                 // A distinct schema/key explicitly means roads-only. It can
@@ -1267,7 +1180,7 @@ namespace EarthUnscripted.NewbridgePrototype
                 if(!chunks.ContainsKey(key) && RestoreGeometry(key) && restoring.Elapsed.TotalMilliseconds>SliceMilliseconds)
                 {yield return null;restoring.Restart();}
             var needed=priorities.Keys.Where(key=>!chunks.ContainsKey(key)).OrderBy(key=>priorities[key]).ThenBy(key=>key.x).ThenBy(key=>key.y).ToArray();
-            foreach(var key in needed)requestedAt[key]=life.Elapsed.TotalMilliseconds;
+            foreach(var key in needed){requestedAt[key]=life.Elapsed.TotalMilliseconds;MarkReadinessChunk(key,"requested");}
             report.pendingChunks=needed.Length;buildPassTotal=needed.Length;buildPassCompleted=0;
             int completed=0;
             var pass=Stopwatch.StartNew();
@@ -1280,13 +1193,13 @@ namespace EarthUnscripted.NewbridgePrototype
                 // position while the car reached missing roads elsewhere.
                 // Replan between atomic chunks and let numeric data publish.
                 var heading=embedded?embeddedHeading:car?car.transform.forward:plannedHeading;
-                if(ready && (completed>=8 || pass.Elapsed.TotalSeconds>=1.5 ||
+                if(ready && ((ProducerAwarePriorityEnabled&&immediateFirstUnsupported>=0) || completed>=8 || pass.Elapsed.TotalSeconds>=1.5 ||
                     Vector3.ProjectOnPlane(observer-position,Vector3.up).sqrMagnitude>=ReconcileMovement*ReconcileMovement ||
                     Vector3.Dot(plannedHeading,heading)<.75f || geometryRevision!=revision || plannedRouteRevision!=routeRevision))break;
             }
             if(completed<needed.Length)
             {
-                foreach(var key in needed)requestedAt.Remove(key);
+                foreach(var key in needed){requestedAt.Remove(key);if(!chunks.ContainsKey(key))MarkReadinessChunk(key,"replanned");}
                 lastReconcilePosition=new Vector3(float.MaxValue,0,0);
             }
             // Retire against the current observer; never the stale pass origin.
@@ -1295,6 +1208,7 @@ namespace EarthUnscripted.NewbridgePrototype
                 var location=new Vector3((key.x+.5f)*ChunkSize,observer.y,(key.y+.5f)*ChunkSize);
                 if(!priorities.ContainsKey(key)&&Vector3.Distance(location,observer)>RetireRadius)
                 {
+                    MarkReadinessChunk(key,"retired");
                     RetainGeometry(key,chunks[key]);chunks.Remove(key);sceneryGroundColliders.Remove(key);sceneryGroundRevision++;fineTerrainVisibilityRevision++;report.retiredChunks++;
                     // Retire one completed chunk per frame; bulk destruction
                     // otherwise piles mesh and collider release onto one frame.
@@ -1303,6 +1217,7 @@ namespace EarthUnscripted.NewbridgePrototype
             }
             report.activeChunks=chunks.Count;
             building=false;
+            MaybeRefineRegionalJunctions();
             // Leave a complete frame between passes so a completed numeric
             // index can publish before Update claims the geometry gate again.
             geometryResumeFrame=Time.frameCount+2;
@@ -1311,6 +1226,7 @@ namespace EarthUnscripted.NewbridgePrototype
         void DestroyChunk(GameObject root)
         {
             if(!root)return;
+            barrierDetailByRoot.Remove(root);terrainDetailByRoot.Remove(root);
             ForgetChunkScenery(root);
             foreach(var owner in root.GetComponentsInChildren<EarthUnscripted.GeneratedMeshOwner>(true))owner.Release();
             root.SetActive(false);Destroy(root);ownedRoots.Remove(root);
@@ -1344,6 +1260,8 @@ namespace EarthUnscripted.NewbridgePrototype
 
         void Update()
         {
+            ObserveRegionalRefinement();
+            UpdateHybridRefinement();
             UpdateDistantBuildingVisibility();
             using var frameWork=EarthUnscripted.WorkTelemetry.Measure("frame.world-scheduler",null,8);
             PumpBuildingCollisions();
@@ -1592,6 +1510,7 @@ namespace EarthUnscripted.NewbridgePrototype
 
         void OnDestroy()
         {
+            regionalJunctionCancellation.Cancel();CancelRegionalRefinement();CancelHybridRefinement();
             pumpRunning=false;
             // Complete outstanding reads before freeing their native mesh data.
             foreach(var bake in pendingColliderBakes)try{bake.GetAwaiter().GetResult();}catch(Exception error){Debug.LogException(error);}
@@ -1600,6 +1519,7 @@ namespace EarthUnscripted.NewbridgePrototype
             pendingColliderBakes.Clear();reusableBatches.Clear();
             Application.logMessageReceived -= CaptureFailure;
             foreach(var root in ownedRoots.ToArray())DestroyChunk(root);
+            DisposeMappedGround();
             foreach(var material in new[]{grass,asphalt,gravel,steel,sleeper,concrete,water,path,paint,wall,roof,redSignal,greenSignal})if(material)Destroy(material);
             if(mappedWaterMaterial)Destroy(mappedWaterMaterial);if(roadWaterMask)Destroy(roadWaterMask);
             if(coastalBeachMask)Destroy(coastalBeachMask);if(waterSubstrate)Destroy(waterSubstrate);

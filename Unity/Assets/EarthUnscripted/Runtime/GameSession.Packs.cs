@@ -27,7 +27,7 @@ namespace EarthUnscripted
             var preset=verified.Event;
             if(preset!=null)
             {
-                string vehicleClass=Profile.garage.Active.model==3?"single-seat":"road";
+                string vehicleClass=Core.ImportedVehicleCatalogue.IsRacing(Profile.garage.Active.model)?"single-seat":"road";
                 if(!System.Linq.Enumerable.Contains(preset.Rules.AllowedVehicleClasses,vehicleClass)){Notify("This event does not allow the active car class");return false;}
                 mode=preset.Mode;laps=preset.Laps;difficulty=preset.Difficulty;
             }

@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "recipe": "published-clearance-evidence-v1",
+  "records": [
+    {
+      "id": "platinum-one-bush-2026-11-29",
+      "wayId": "619590703",
+      "nodeIds": [
+        7244027498,
+        5854920439,
+        5854920447
+      ],
+      "geometryWGS84": [
+        {
+          "lon": -122.3997514,
+          "lat": 37.7910658
+        },
+        {
+          "lon": -122.3997634,
+          "lat": 37.791128
+        },
+        {
+          "lon": -122.399509,
+          "lat": 37.7911585
+        }
+      ],
+      "sourceType": "official facility operator published vehicle height restriction",
+      "officialURL": "https://platinumparking.com/facilities/one-bush-garage/",
+      "publisher": "Platinum Parking",
+      "facility": "One Bush Garage",
+      "checkedDateUTC": "2026-11-29",
+      "reviewBeforeUTC": "2027-11-29",
+      "sourceSHA256": "dbc4b4c11c4dfa9252c06ed3b62a52045dccd688c5cdb7ddfff4c95bea9363a2",
+      "value": "6ft8in",
+      "vehicleLimitMetres": 2.032,
+      "horizontalCRS": "EPSG:4326",
+      "horizontalUnits": "degrees",
+      "verticalUnits": "metres",
+      "verticalDatum": "Not applicable: vehicle size restriction, not an elevation",
+      "quality": "published vehicle restriction; physical ceiling and deck heights unmeasured",
+      "rights": "Factual restriction with source attribution; no operator HTML or copyrighted entrance imagery packaged",
+      "scope": "Only this geometry-validated mapped entrance bore; no propagation to nearby roads or other facility bores"
+    }
+  ]
+}

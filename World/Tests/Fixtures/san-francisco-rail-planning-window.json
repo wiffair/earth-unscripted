@@ -1,0 +1,402 @@
+{
+  "attribution": "OpenStreetMap contributors, ODbL1.0; actual retained geometry, ordinal layer/floor tags are not metric heights.",
+  "sources": [
+    "https://www.openstreetmap.org/way/29059310",
+    "https://www.openstreetmap.org/way/815732289",
+    "https://www.openstreetmap.org/way/1335815552",
+    "https://www.openstreetmap.org/way/1335815556"
+  ],
+  "frame": {
+    "identifier": "main-2be8ba1439939267cdd6",
+    "name": "San Francisco worldwide QA \u00b7 real roads",
+    "epsg": 3857,
+    "origin_x": -13624964.746705519,
+    "origin_z": 4550279.397463274,
+    "provider": "us-3dep-v1",
+    "traffic_side": "right",
+    "height_origin": -28.0,
+    "vertical_datum": "Native source datum; legacy game vertical origin",
+    "world_crs": "+proj=eqc +lat_ts=37.793387681747 +lat_0=37.793387681747 +lon_0=-122.395140775552 +R=6378137 +units=m +no_defs +type=crs",
+    "country_code": "US"
+  },
+  "context": [
+    -2304,
+    -768,
+    768,
+    2304
+  ],
+  "remoteRoofPoint": [
+    -946.259549831619,
+    -842.4245501543426
+  ],
+  "elements": [
+    {
+      "type": "way",
+      "id": 29059310,
+      "nodes": [
+        257076242,
+        524684280,
+        342585386,
+        6341914875,
+        6341914874,
+        1723739178,
+        3742505535,
+        3742505534,
+        3742505528,
+        257074837,
+        6133371948
+      ],
+      "tags": {
+        "electrified": "rail",
+        "frequency": "0",
+        "gauge": "1676",
+        "layer": "-3",
+        "level": "-3",
+        "name": "M-Line",
+        "network": "BART",
+        "operator": "San Francisco Bay Area Rapid Transit District",
+        "owner": "San Francisco Bay Area Rapid Transit District",
+        "railway": "subway",
+        "railway:preferred_direction": "forward",
+        "tunnel": "yes",
+        "voltage": "1000"
+      },
+      "geometry": [
+        {
+          "lon": -122.3914415,
+          "lat": 37.7960017
+        },
+        {
+          "lon": -122.3942967,
+          "lat": 37.7947458
+        },
+        {
+          "lon": -122.3945225,
+          "lat": 37.7946417
+        },
+        {
+          "lon": -122.3947418,
+          "lat": 37.7945293
+        },
+        {
+          "lon": -122.3949542,
+          "lat": 37.7944089
+        },
+        {
+          "lon": -122.3951593,
+          "lat": 37.7942807
+        },
+        {
+          "lon": -122.3953565,
+          "lat": 37.7941452
+        },
+        {
+          "lon": -122.3955454,
+          "lat": 37.7940024
+        },
+        {
+          "lon": -122.3966967,
+          "lat": 37.793093
+        },
+        {
+          "lon": -122.3977783,
+          "lat": 37.7922361
+        },
+        {
+          "lon": -122.3981428,
+          "lat": 37.79195
+        }
+      ]
+    },
+    {
+      "type": "way",
+      "id": 815732289,
+      "nodes": [
+        6133371948,
+        6133371945,
+        3742505422,
+        2208932523,
+        3742505417,
+        2208932563,
+        3742505410,
+        7236232539,
+        2208932494,
+        3742505408,
+        3742505407,
+        3742505404,
+        3742505403,
+        3742505402,
+        3742505401,
+        3742505400,
+        3742505398,
+        3742505397,
+        3742505396,
+        3742505395,
+        3742505394,
+        3742505393,
+        3742505392,
+        3742505391
+      ],
+      "tags": {
+        "electrified": "rail",
+        "frequency": "0",
+        "gauge": "1676",
+        "layer": "-3",
+        "level": "-3",
+        "name": "M-Line",
+        "network": "BART",
+        "owner": "San Francisco Bay Area Rapid Transit District",
+        "railway": "subway",
+        "railway:preferred_direction": "forward",
+        "tunnel": "yes",
+        "voltage": "1000"
+      },
+      "geometry": [
+        {
+          "lon": -122.3981428,
+          "lat": 37.79195
+        },
+        {
+          "lon": -122.3991498,
+          "lat": 37.791154
+        },
+        {
+          "lon": -122.4012913,
+          "lat": 37.7894612
+        },
+        {
+          "lon": -122.4023387,
+          "lat": 37.7886346
+        },
+        {
+          "lon": -122.4066925,
+          "lat": 37.7851915
+        },
+        {
+          "lon": -122.4081069,
+          "lat": 37.7840734
+        },
+        {
+          "lon": -122.4118007,
+          "lat": 37.7811533
+        },
+        {
+          "lon": -122.4129797,
+          "lat": 37.7802369
+        },
+        {
+          "lon": -122.4146294,
+          "lat": 37.7789342
+        },
+        {
+          "lon": -122.4163652,
+          "lat": 37.7775446
+        },
+        {
+          "lon": -122.4176499,
+          "lat": 37.776529
+        },
+        {
+          "lon": -122.4184221,
+          "lat": 37.7759184
+        },
+        {
+          "lon": -122.4187475,
+          "lat": 37.7756528
+        },
+        {
+          "lon": -122.4190423,
+          "lat": 37.7753756
+        },
+        {
+          "lon": -122.4193106,
+          "lat": 37.7750822
+        },
+        {
+          "lon": -122.4195511,
+          "lat": 37.774774
+        },
+        {
+          "lon": -122.4197625,
+          "lat": 37.7744528
+        },
+        {
+          "lon": -122.4199436,
+          "lat": 37.7741202
+        },
+        {
+          "lon": -122.4200936,
+          "lat": 37.773778
+        },
+        {
+          "lon": -122.4202115,
+          "lat": 37.7734281
+        },
+        {
+          "lon": -122.4202967,
+          "lat": 37.7730723
+        },
+        {
+          "lon": -122.4203489,
+          "lat": 37.7727126
+        },
+        {
+          "lon": -122.4203676,
+          "lat": 37.7723508
+        },
+        {
+          "lon": -122.4203529,
+          "lat": 37.7719889
+        }
+      ]
+    },
+    {
+      "type": "way",
+      "id": 1335815552,
+      "nodes": [
+        12356944858,
+        10201633565,
+        10201633563,
+        10201633569,
+        3454353557
+      ],
+      "tags": {
+        "check_date": "2023-01-07",
+        "electrified": "contact_line",
+        "frequency": "0",
+        "gauge": "1435",
+        "layer": "-4",
+        "level": "-4",
+        "name": "Central Subway Northbound",
+        "network": "Muni",
+        "operator": "San Francisco Municipal Transportation Agency",
+        "owner": "San Francisco Municipal Transportation Agency",
+        "railway": "light_rail",
+        "railway:atc": "yes",
+        "railway:preferred_direction": "forward",
+        "start_date": "2022-11-19",
+        "tunnel": "yes",
+        "voltage": "600"
+      },
+      "geometry": [
+        {
+          "lon": -122.4076989,
+          "lat": 37.7932845
+        },
+        {
+          "lon": -122.4078169,
+          "lat": 37.7938653
+        },
+        {
+          "lon": -122.4079138,
+          "lat": 37.7943448
+        },
+        {
+          "lon": -122.4079474,
+          "lat": 37.7945113
+        },
+        {
+          "lon": -122.408069,
+          "lat": 37.7951207
+        }
+      ]
+    },
+    {
+      "type": "way",
+      "id": 1335815556,
+      "nodes": [
+        3385359252,
+        12356944864,
+        3385359253,
+        12356944869,
+        12356944865,
+        4019048204,
+        12356944867,
+        4019048205,
+        12356944871,
+        7215541322,
+        12356944874,
+        3385359254,
+        7215541313,
+        12356944859
+      ],
+      "tags": {
+        "check_date": "2023-01-07",
+        "electrified": "contact_line",
+        "frequency": "0",
+        "gauge": "1435",
+        "layer": "-4",
+        "level": "-4",
+        "maxspeed": "22 mph",
+        "name": "Central Subway Northbound",
+        "network": "Muni",
+        "operator": "San Francisco Municipal Transportation Agency",
+        "owner": "San Francisco Municipal Transportation Agency",
+        "railway": "light_rail",
+        "railway:atc": "yes",
+        "railway:preferred_direction": "forward",
+        "start_date": "2022-11-19",
+        "tunnel": "yes",
+        "voltage": "600"
+      },
+      "geometry": [
+        {
+          "lon": -122.4052925,
+          "lat": 37.7853533
+        },
+        {
+          "lon": -122.4056378,
+          "lat": 37.7856271
+        },
+        {
+          "lon": -122.4057216,
+          "lat": 37.7856876
+        },
+        {
+          "lon": -122.4058253,
+          "lat": 37.7857536
+        },
+        {
+          "lon": -122.4058988,
+          "lat": 37.7857965
+        },
+        {
+          "lon": -122.4059692,
+          "lat": 37.785842
+        },
+        {
+          "lon": -122.4060634,
+          "lat": 37.7859106
+        },
+        {
+          "lon": -122.4061437,
+          "lat": 37.785984
+        },
+        {
+          "lon": -122.4061982,
+          "lat": 37.7860634
+        },
+        {
+          "lon": -122.4062304,
+          "lat": 37.7861362
+        },
+        {
+          "lon": -122.4062621,
+          "lat": 37.7862214
+        },
+        {
+          "lon": -122.4062837,
+          "lat": 37.786305
+        },
+        {
+          "lon": -122.4063369,
+          "lat": 37.786569
+        },
+        {
+          "lon": -122.406378,
+          "lat": 37.7867752
+        }
+      ]
+    }
+  ]
+}

@@ -29,7 +29,7 @@ namespace EarthUnscripted
                 string evidence = Path.Combine(sessionFolder, "Worker-recovery-" + (++workerAttempts));
                 var launch = new System.Diagnostics.ProcessStartInfo(workerExecutable)
                 { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = sessionFolder,
-                    Arguments = workerCommandPrefix + "--session " + Quote(workerInput) + " --cache " + Quote(workerCache) +
+                    Arguments = workerCommandPrefix + (osMapBuildingsEnabled?"--os-buildings ":"") + "--session " + Quote(workerInput) + " --cache " + Quote(workerCache) +
                         " --evidence " + Quote(evidence) + " --port " + workerPort };
                 Exception failure = null;
                 try { worker = System.Diagnostics.Process.Start(launch); }

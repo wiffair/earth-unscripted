@@ -26,7 +26,7 @@ dashboard?.Set(speed,reversing);}
         readonly List<Material> rearLamps=new List<Material>(),frontLamps=new List<Material>();
         readonly List<Panel> panels=new List<Panel>();
         Quaternion steeringRest;
-        bool lampStateKnown,lampNight,lampBraking;
+        bool lampStateKnown,lampNight,lampBraking;float lampFrontBrightness;
         sealed class Panel
         {
             public Mesh mesh;public Transform transform;public Vector3[] original,rootOriginal,current,normals;public Vector4[] tangents,tangentScratch;
@@ -107,10 +107,18 @@ dashboard?.Set(speed,reversing);}
                 panels.Add(new Panel{mesh=mesh,transform=filter.transform,original=original,normals=mesh.normals,tangents=mesh.tangents,tangentScratch=mesh.tangents,rootOriginal=original.Select(v=>matrix.MultiplyPoint3x4(v)).ToArray(),current=(Vector3[])original.Clone(),intoRoot=matrix,fromRoot=matrix.inverse});
                 if(bodyNode.name=="BodyPanelsColor2"||Body==null)Body=filter.GetComponent<Renderer>();
             }
-            steeringRest=SteeringWheel.localRotation;
+            // CarConcept's symmetric rim/hub is authored with an axial steering
+            // pose. Remove that twist only; keep the source column's full rake.
+            // This adapter owns this known source art, not arbitrary pack axes.
+            var sourceSteeringRest=SteeringWheel.localRotation;
+            var shaftAxis=sourceSteeringRest*Vector3.up;
+            var horizontalRight=Vector3.ProjectOnPlane(Vector3.right,shaftAxis).normalized;
+            float neutralCorrection=Vector3.SignedAngle(sourceSteeringRest*Vector3.right,horizontalRight,shaftAxis);
+            steeringRest=sourceSteeringRest*Quaternion.AngleAxis(neutralCorrection,Vector3.up);
+            SteeringWheel.localRotation=steeringRest;
             Headlights=new Light[2];for(int i=0;i<2;i++)
             {
-                var lamp=new GameObject("Headlight").transform;lamp.SetParent(owner,false);lamp.localPosition=new Vector3((i==0?-.68f:.68f)*metric.LegacyBodyXScale,.61f,2.24f);lamp.localRotation=Quaternion.Euler(4,0,0);
+                var lamp=new GameObject("Headlight").transform;lamp.SetParent(owner,false);lamp.localPosition=new Vector3((i==0?-.68f:.68f)*metric.LegacyBodyXScale,.61f,2.24f);lamp.localRotation=Quaternion.Euler(HeadlightTuning.DippedPitch,0,0);
                 var light=lamp.gameObject.AddComponent<Light>();HeadlightTuning.Configure(light);Headlights[i]=light;
             }
             var dark=Geometry.Material("Concept wiper rubber",new Color(.015f,.02f,.025f),0,.12f);Wipers=new Transform[2];
@@ -128,6 +136,33 @@ dashboard?.Set(speed,reversing);}
             else if(bodyKit==2)for(int side=-1;side<=1;side+=2)Geometry.Box("Concept sport sill",owner,new Vector3(side*1.11f*metric.LegacyBodyXScale,.34f,.05f),new Vector3(.1f*metric.LegacyBodyXScale,.08f,2.9f),dark);
             dashboard=new CarDashboard(owner);Lights(false,false);
         }
+        /// <summary>Use the Brook's actual rear indicator lenses. The source mesh
+        /// shares a material across both sides, so split triangles in owner-local X
+        /// once during build; each side then owns its independent flashing material.</summary>
+        public void BindRearIndicators(Material left, Material right)
+        {
+            var source = Named(owner, "BodyTurnsignalsRear");
+            if (!source) return;
+            foreach (var filter in source.GetComponentsInChildren<MeshFilter>())
+            {
+                var mesh = filter.sharedMesh;
+                var vertices = mesh.vertices.Select(v => owner.InverseTransformPoint(filter.transform.TransformPoint(v))).ToArray();
+                var triangles = mesh.triangles;
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    var selected = new List<int>();
+                    for (int i = 0; i < triangles.Length; i += 3)
+                    {
+                        float x = (vertices[triangles[i]].x + vertices[triangles[i + 1]].x + vertices[triangles[i + 2]].x) / 3;
+                        if ((x < 0 ? -1 : 1) == side) selected.AddRange(new[] { triangles[i], triangles[i + 1], triangles[i + 2] });
+                    }
+                    if (selected.Count > 0)
+                        Geometry.Mesh("Vehicle lamp authored rear signal " + (side < 0 ? "Left" : "Right"), owner,
+                            vertices, selected.ToArray(), mesh.uv, side < 0 ? left : right, false);
+                }
+            }
+            source.gameObject.SetActive(false);
+        }
         public void FollowWheel(int index,float steer,Vector3 position)
         {
             using var appearanceWrite = VehiclePopulation.VehiclePopulationHooks.BeforeAppearancePose(owner);
@@ -135,24 +170,21 @@ if(index>=0&&index<calipers.Length&&calipers[index]){calipers[index].localPositi
         public void Steering(float angle){
             using var appearanceWrite = VehiclePopulation.VehiclePopulationHooks.BeforeAppearancePose(owner);
 if(SteeringWheel)SteeringWheel.localRotation=steeringRest*Quaternion.AngleAxis(-angle,Vector3.up);}
-        public void Lights(bool night,bool braking)
+        public void Lights(bool night,bool braking,float frontBrightness=-1)
         {
             // Ordinary physics calls this every tick. Preserve actual transition
             // writes and the first application of each newly built appearance,
             // without repeating material/keyword writes or appearance fences.
-            if(lampStateKnown&&lampNight==night&&lampBraking==braking)return;
+            float front=frontBrightness>=0?frontBrightness:night?2:0;
+            if(lampStateKnown&&lampNight==night&&lampBraking==braking&&lampFrontBrightness==front)return;
             using var appearanceWrite = VehiclePopulation.VehiclePopulationHooks.BeforeAppearancePose(owner);
             foreach(var material in rearLamps)SetLampEmission(material,Color.red*(braking?4:night?.8f:0));
-            foreach(var material in frontLamps)SetLampEmission(material,new Color(.8f,.9f,1)*(night?2:0));
-            lampNight=night;lampBraking=braking;lampStateKnown=true;
+            foreach(var material in frontLamps)SetLampEmission(material,new Color(.8f,.9f,1)*front);
+            lampNight=night;lampBraking=braking;lampFrontBrightness=front;lampStateKnown=true;
         }
         static void SetLampEmission(Material material,Color colour)
         {
-            if(material.HasProperty("_EmissiveColor"))
-                material.SetColor("_EmissiveColor",colour); // HDRP consumes this property directly.
-            else
-                material.EnableKeyword("_EMISSION"); // URP Lit enables its emission variant.
-            if(material.HasProperty("_EmissionColor"))material.SetColor("_EmissionColor",colour);
+            VehicleLampEmission.Set(material,colour);
         }
         public void Dent(Vector3 point,Vector3 inward,float severity)
         {

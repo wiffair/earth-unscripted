@@ -1,1 +1,1 @@
-namespace EarthUnscripted { public static class WorkerRecipeVersion { public const string Identity="b24794e8a3044240ce9f59e6ea6e561f8897a2dc72a6056bf2ea0c4480521f38"; } }
+namespace EarthUnscripted { public static class WorkerRecipeVersion { public const string Identity="b77656c796aabbbede41cf685c17342bd985933d50335860b1ef45e5575e7f0a"; } }

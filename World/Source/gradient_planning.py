@@ -8,6 +8,7 @@ creating a short steep ramp at the first OSM-way endpoint.
 """
 import math
 import numpy as np
+import road_layout
 import source_topology
 from scipy.ndimage import gaussian_filter1d,median_filter
 
@@ -134,7 +135,7 @@ def conform_road_junctions(features):
         # Two diverging bridge links can share one deck but have the same road
         # class. Give their overlap one stable authority instead of leaving
         # both ribbons at conflicting heights (or fitting them to each other).
-        return (base,-road['width'],str(road['sourceId'])) if road['bridge'] else (base,0.,'')
+        return (base,-road_layout.paved_width(road),str(road['sourceId'])) if road['bridge'] else (base,0.,'')
 
     roads=[feature for feature in features if feature['category']=='road']
     by_node={}
@@ -182,7 +183,11 @@ def conform_road_junctions(features):
                 continue
             near_join=np.minimum.reduce([np.linalg.norm(approach['xy']-point,axis=1) for point in junctions])<=JUNCTION_FIT_RADIUS_METRES
             distance=geometry_distance(locations,road['surfaceLine'])
-            covered=near_join & (distance<road['width']*.5+approach['width']*.5+ROAD_VERGE_METRES) & (distance<best)
+            if road.get('laneSections'):
+                distance=geometry_distance(locations,road_layout.paved_footprint(road))
+                covered=near_join & (distance<road_layout.paved_width(approach)*.5+ROAD_VERGE_METRES) & (distance<best)
+            else:
+                covered=near_join & (distance<road['width']*.5+approach['width']*.5+ROAD_VERGE_METRES) & (distance<best)
             if not covered.any():
                 continue
             road_station=line_locate_point(road['line'],locations[covered])
@@ -267,7 +272,7 @@ def conform_at_grade_paths(features):
     from scipy.interpolate import PchipInterpolator
     roads=[f for f in features if f['category']=='road' and not f['bridge'] and not f['tunnel']]
     if not roads:return []
-    footprints=[f['surfaceLine'].buffer(f['width']*.5+.3) for f in roads]
+    footprints=[road_layout.paved_footprint(f,.3) for f in roads]
     tree=STRtree(footprints);reports=[];transition=35.
     for path in features:
         if path['category']!='path' or path['bridge'] or path['tunnel']:continue
@@ -278,7 +283,11 @@ def conform_at_grade_paths(features):
             if road['layer']!=path['layer']:continue
             if road['tags'].get('level','0')!=path['tags'].get('level','0'):continue
             distance=geometry_distance(locations,road['surfaceLine'])
-            covered=(distance<road['width']*.5+path['width']*.5+.2)&(distance<best)
+            if road.get('laneSections'):
+                distance=geometry_distance(locations,road_layout.paved_footprint(road))
+                covered=(distance<path['width']*.5+.2)&(distance<best)
+            else:
+                covered=(distance<road['width']*.5+path['width']*.5+.2)&(distance<best)
             if not covered.any():continue
             road_station=line_locate_point(road['line'],locations[covered])
             targets[covered]=np.interp(road_station,road['stations'],road['heights'])+.03
@@ -446,3 +455,102 @@ def finish(features,crossings,minimum,stitch,filter_profiles=True,max_iterations
                 lift_with_approaches(upper,crossing['required']+.08-gap,features);changed=True
         if not changed:break
         stitch()
+
+
+class MissingBridgeDeckEvidence(ValueError):
+    """Carry exact failed source component; only walking structures may close."""
+    def __init__(self,features,anchors):
+        super().__init__('Missing bridge-deck data needs two supported source endpoints or measured deck anchors; expand source context')
+        from vertical_connections import pedestrian_only
+        self.source_ids=sorted({str(f['sourceId']) for f in features})
+        self.anchor_count=anchors
+        self.pedestrian_only=bool(features) and all(f['category']=='path' and pedestrian_only(f.get('tags',{})) for f in features)
+
+
+def recover_unmeasured_decks(features):
+    """Interpolate missing bridge surface evidence between connected anchors.
+
+    A finite terrain/background sample is not a surveyed deck. True source
+    nodes connect split ways; a clip boundary is never an invented endpoint.
+    The weighted graph is exactly a straight line in arc length for a span
+    with two anchors, including a bridge split into several OSM ways.
+    Existing crossing/grade solvers still run after this inferred target.
+    """
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.linalg import spsolve
+    bridges=[f for f in features if f['bridge'] and not f['tunnel'] and f['category']!='water' and '_deckMeasured' in f]
+    nodes={};observed=[];fallback=[];connections=[];owners=[];edges={}
+    def identity(feature,index):
+        token=source_topology.sample_identity(feature,index)
+        # An explicit shared OSM node is a topological connection even where a
+        # bridge/stair/approach changes its relative layer tag. Layer numbers
+        # order crossings; they are not disconnected height floors at a shared
+        # source node. Synthetic stations still remain separated by layer.
+        return (feature['category'],'source-node' if isinstance(token,str) and token.startswith('osm:') else feature['layer'],token)
+    def node(feature,index):
+        key=identity(feature,index)
+        if key not in nodes:
+            nodes[key]=len(observed);observed.append([]);fallback.append([]);connections.append(set());owners.append([])
+        at=nodes[key];owners[at].append((feature,index));return at
+    for feature in bridges:
+        ids=[node(feature,i) for i in range(len(feature['stations']))];feature['_deckGraphNodes']=ids
+        measured=np.asarray(feature['_deckMeasured'],dtype=bool)
+        if measured.shape!=feature['heights'].shape:raise ValueError('Bridge deck evidence/sample mismatch')
+        for i,at in enumerate(ids):
+            if measured[i]:observed[at].append(float(feature['heights'][i]))
+        for i in range(1,len(ids)):
+            a,b=ids[i-1:i+1];length=float(feature['stations'][i]-feature['stations'][i-1])
+            if a==b or length<=1e-8:continue
+            connections[a].add(b);connections[b].add(a);key=tuple(sorted((a,b)));edges[key]=max(edges.get(key,0.),1./length)
+    # A real source-node approach may join inside a longer road/rail/path way.
+    # Synthetic/clip samples remain endpoint-only; equal XZ never joins layers.
+    all_ends={}
+    for feature in features:
+        indices={0,len(feature['xy'])-1}
+        if not feature['bridge']:
+            indices.update(i for i in range(len(feature['xy'])) if isinstance(source_topology.sample_identity(feature,i),str) and source_topology.sample_identity(feature,i).startswith('osm:'))
+        for end in indices:all_ends.setdefault(identity(feature,end),[]).append((feature,end))
+    for feature in bridges:
+        for end in (0,-1):
+            at=feature['_deckGraphNodes'][end];key=identity(feature,end)
+            approaches=[(f,i) for f,i in all_ends[key] if not f['bridge']]
+            if approaches:fallback[at].extend(float(f['heights'][i]) for f,i in approaches)
+            # A genuine isolated source-way end can anchor the inferred deck;
+            # an artificial core/halo clip, or an interior split-way node, cannot.
+            elif len(connections[at])==1 and np.linalg.norm(feature['xy'][end]-feature['originalXY'][end])<.05:
+                fallback[at].append(float(feature['heights'][end]))
+    visited=set();reports=[]
+    for seed in range(len(observed)):
+        if seed in visited:continue
+        component=[];pending=[seed];visited.add(seed)
+        while pending:
+            at=pending.pop();component.append(at)
+            for other in connections[at]:
+                if other not in visited:visited.add(other);pending.append(other)
+        missing=[at for at in component if not observed[at]]
+        anchor={at:float(np.median(observed[at] or fallback[at])) for at in component if observed[at] or fallback[at]}
+        if missing and len(anchor)<2:
+            failed=list({id(f):f for at in component for f,i in owners[at]}.values())
+            raise MissingBridgeDeckEvidence(failed,len(anchor))
+        unknown=[at for at in component if at not in anchor]
+        values=dict(anchor)
+        if unknown:
+            lookup={at:i for i,at in enumerate(unknown)};rows=[];columns=[];coefficients=[];rhs=np.zeros(len(unknown))
+            for at,i in lookup.items():
+                total=0.
+                for other in connections[at]:
+                    weight=edges[tuple(sorted((at,other)))];total+=weight
+                    if other in lookup:rows.append(i);columns.append(lookup[other]);coefficients.append(-weight)
+                    else:rhs[i]+=weight*anchor[other]
+                rows.append(i);columns.append(i);coefficients.append(total)
+            solved=spsolve(coo_matrix((coefficients,(rows,columns)),shape=(len(unknown),len(unknown))).tocsr(),rhs)
+            if not np.isfinite(solved).all():raise ValueError('Unresolved inferred bridge deck')
+            values.update(zip(unknown,map(float,solved)))
+        for at in component:
+            if observed[at]:continue
+            for feature,index in owners[at]:feature['heights'][index]=values[at]
+        component_features={id(f):f for at in component for f,i in owners[at]}.values()
+        for feature in component_features:
+            count=int(np.count_nonzero(feature['_deckMeasured']));total=len(feature['heights']);feature['bridgeDeckEvidence']=dict(recipe='measured-or-connected-endpoint-interpolation-v1',measuredSamples=count,inferredSamples=total-count,anchors=len(anchor),quality='measured surface' if count==total else 'inferred between measured deck/source endpoints; not LiDAR')
+        if missing:reports.append(dict(sourceWays=sorted({f['sourceId'] for at in component for f,i in owners[at]}),inferredNodes=len(missing),anchors=len(anchor),minimumMetres=min(values.values()),maximumMetres=max(values.values())))
+    return reports

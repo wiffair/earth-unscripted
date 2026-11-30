@@ -42,7 +42,7 @@ def derive(source,features,transform,origin,bounds,country,layer):
             if status.get('railway') not in ('rail','light_rail','subway','narrow_gauge') or status.get('railway:status') in ('disused','abandoned','dismantled','demolished','proposed','construction'):continue
             if any(str(status.get(key,'no')).lower() not in ('no','false','0','') for key in ('disused','abandoned','dismantled','demolished','proposed','construction')):continue
         y=height(f,p)
-        if not mapped and any(r['line'].distance(p)<r['width']*.5+2 and abs(height(r,p)-y)<3 for r in roads):continue
+        if not mapped and any((road_layout.paved_footprint(r,2).covers(p) if r.get('laneSections') else r['line'].distance(p)<r['width']*.5+2) and abs(height(r,p)-y)<3 for r in roads):continue
         if (round(position[0],3),round(position[1],3)) in seen:continue
         seen.add((round(position[0],3),round(position[1],3)))
         inward=f['line'].interpolate(min(f['line'].length,station+1) if station<f['line'].length*.5 else max(0,station-1));dx,dz=inward.x-p.x,inward.y-p.y;length=math.hypot(dx,dz)
@@ -86,7 +86,7 @@ def derive(source,features,transform,origin,bounds,country,layer):
             if abs(height(f,shape.representative_point())-height(reference,shape.representative_point()))<2.5:shape=shape.difference(f['line'].buffer(vehicle_half,cap_style='flat'))
         for road in roads:
             if shape.is_empty:break
-            if road['line'].distance(shape)<road['width']*.5+.25 and abs(height(road,shape.representative_point())-(height(reference,shape.representative_point())+rise))<3:shape=shape.difference(road['line'].buffer(road['width']*.5+.25,cap_style='flat'))
+            if road['line'].distance(shape)<road['width']*.5+.25 and abs(height(road,shape.representative_point())-(height(reference,shape.representative_point())+rise))<3:shape=shape.difference(road_layout.paved_footprint(road,.25) if road.get('laneSections') else road['line'].buffer(road['width']*.5+.25,cap_style='flat'))
         if shape.is_empty:continue
         pieces=[shape] if shape.geom_type=='Polygon' else [p for p in getattr(shape,'geoms',[]) if p.geom_type=='Polygon']
         for index,part in enumerate(pieces):
@@ -110,7 +110,7 @@ def derive(source,features,transform,origin,bounds,country,layer):
             for road in roads:
                 if merged.is_empty:break
                 probe=merged.representative_point();base=height(reference,probe)+rise;road_y=height(road,probe)
-                if base+1<road_y<base+roof_height+.75 and road['line'].distance(merged)<road['width']*.5+.5:merged=merged.difference(road['line'].buffer(road['width']*.5+.5,cap_style='flat'))
+                if base+1<road_y<base+roof_height+.75 and road['line'].distance(merged)<road['width']*.5+.5:merged=merged.difference(road_layout.paved_footprint(road,.5) if road.get('laneSections') else road['line'].buffer(road['width']*.5+.5,cap_style='flat'))
             for roof_part in ([merged] if merged.geom_type=='Polygon' else getattr(merged,'geoms',[])):roof_triangles.extend(triangles(roof_part,roof_height))
             posts=[];post_support=merged.buffer(.01)
             for ring in [part.exterior,*part.interiors]:

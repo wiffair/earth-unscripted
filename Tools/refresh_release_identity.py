@@ -8,12 +8,28 @@ identity=json.loads((ROOT/'SOURCE_IDENTITY.json').read_text())
 # generator. UI, audio and vehicle changes retain their existing geometry cache.
 geometry_files=sorted((unity/'Assets/AutomaticWorldRuntime').glob('*.cs'))
 geometry_files.append(unity/'Assets/EarthUnscripted/Runtime/Geometry.cs')
+geometry_files.append(unity/'Assets/EarthUnscripted/Runtime/LaneProfile.cs')
+geometry_files.extend(sorted((unity/'Assets/EarthUnscripted/GenerationCore').glob('*.cs')))
 geometry_pins={str(p.relative_to(unity)):hashlib.sha256(p.read_bytes()).hexdigest() for p in geometry_files}
-geometry='earth-geometry3-'+hashlib.sha256(json.dumps(geometry_pins,sort_keys=True,separators=(',',':')).encode()).hexdigest()
+geometry_recipe_pins=dict(geometry_pins)
+compat=json.loads((ROOT/'Tools/runtime_geometry_compatibility.json').read_text())
+for entry in compat['entries']:
+ text=(unity/entry['file']).read_text()
+ fragment=entry.get('runtimeOnlyAddition')
+ if fragment:
+  assert text.count(fragment)==1,'Runtime-only hook changed'
+  text=text.replace(fragment,'')
+ for replacement in entry.get('runtimeOnlyReplacements',[]):
+  assert text.count(replacement['current'])==1,'Runtime-only replacement changed'
+  text=text.replace(replacement['current'],replacement['parent'])
+ canonical=hashlib.sha256(text.encode()).hexdigest()
+ assert canonical==entry['parentFileSha256'],'Additional generator edits require a new geometry identity: '+entry['file']
+ geometry_recipe_pins[entry['file']]=canonical
+geometry='earth-geometry3-'+hashlib.sha256(json.dumps(geometry_recipe_pins,sort_keys=True,separators=(',',':')).encode()).hexdigest()
 (unity/'Assets/EarthUnscripted/Runtime/GeometryCacheVersion.cs').write_text('namespace EarthUnscripted { public static class GeometryCacheVersion { public const string Identity="'+geometry+'"; } }\n')
 worker=json.loads((ROOT/'World/Source/worker-code-identity.json').read_text())
 (unity/'Assets/EarthUnscripted/Runtime/WorkerRecipeVersion.cs').write_text('namespace EarthUnscripted { public static class WorkerRecipeVersion { public const string Identity="'+worker['workerIdentity']+'"; } }\n')
-identity.update(workerIdentity=worker['workerIdentity'],geometryIdentity=geometry,geometrySourcePins=geometry_pins)
+identity.update(workerIdentity=worker['workerIdentity'],geometryIdentity=geometry,geometrySourcePins=geometry_pins,geometryRecipePins=geometry_recipe_pins,runtimePropCompatibility=compat)
 pins={str(p.relative_to(unity)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted((unity/'Assets').rglob('*.cs')) if '/Editor/' not in str(p)}
 shared=hashlib.sha256(json.dumps(pins,sort_keys=True).encode()).hexdigest();identity.update(version=version,sharedSource=shared,sourcePins=pins)
 (ROOT/'SOURCE_IDENTITY.json').write_text(json.dumps(identity,indent=2)+'\n')

@@ -6,7 +6,7 @@
     "dev": "wrangler dev --ip 127.0.0.1",
     "build": "node tools/build.mjs",
     "test": "node --test test/*.test.mjs",
-    "check": "tsc --noEmit",
+    "check": "tsc --noEmit && tsc --noEmit --project tsconfig.map-reports.json",
     "deploy": "wrangler deploy",
     "types": "wrangler types --include-runtime false",
     "verify": "npm run build && node tools/check-site.mjs && npm run check && npm test"

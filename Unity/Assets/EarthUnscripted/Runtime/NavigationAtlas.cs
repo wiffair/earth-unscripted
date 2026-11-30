@@ -19,9 +19,11 @@ namespace EarthUnscripted
         readonly Dictionary<string,Tile> tiles=new Dictionary<string,Tile>();
         readonly List<(string key,int x,int y,int zoom,Rect rect)> visible=new List<(string,int,int,int,Rect)>();
         long age;bool disposed;readonly string cache;
+        public int VisibleReadyCount=>visible.Count(item=>tiles.TryGetValue(item.key,out var tile)&&tile.image);
+        public int VisibleLoadingCount=>visible.Count(item=>tiles.TryGetValue(item.key,out var tile)&&tile.loading!=null);
         public NavigationAtlas()
         {
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("EarthUnscriptedBeta/0.23.0-beta.8 (Blackwood-Games-personal-driving-beta)");
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("EarthUnscripted/"+ProductIdentity.Version+" (+https://earthunscripted.com)");
             cache=Path.Combine(EarthUnscripted.SinglePlayerBeta.ProductRoot,"NavigationTiles-v1");
         }
         static double Latitude(GeoRegion r,double z)=>r.latitude+z/MetresPerDegree;
@@ -90,7 +92,7 @@ namespace EarthUnscripted
             if(coords==null||coords.Count<2||coords.Count>50000)throw new IOException("Route unavailable or too long. Try a closer destination.");
             double cosine=Math.Cos(region.latitude*Math.PI/180);var points=new Vector3[coords.Count];
             for(int i=0;i<points.Length;i++)points[i]=new Vector3((float)((coords[i][0].Value<double>()-region.longitude)*MetresPerDegree*cosine),start.y,(float)((coords[i][1].Value<double>()-region.latitude)*MetresPerDegree));
-            return new NavigationRoute(points);
+            return new NavigationRoute(points,false);
         }
         public void Dispose(){disposed=true;http.Dispose();foreach(var t in tiles.Values)if(t.image)UnityEngine.Object.Destroy(t.image);tiles.Clear();}
     }

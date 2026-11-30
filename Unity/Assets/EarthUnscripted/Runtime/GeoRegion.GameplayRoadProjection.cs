@@ -16,14 +16,15 @@ namespace EarthUnscripted
         public readonly struct VehicleRoadProjection
         {
             public readonly RoadProjection Source;
+            public readonly NewbridgePrototype.NewbridgeWorld.PavingPatch JunctionPaving;
             public readonly float SurfaceHeight, SurfaceHeightGap;
             public GeoRoad Road => Source.Road;
             public float EdgeDistance => Source.EdgeDistance;
             public bool HasPlausibleHeight => Road != null && SurfaceHeightGap <= VehicleRoadHeightToleranceMetres;
-            public bool OnRoad => HasPlausibleHeight && EdgeDistance < 0;
+            public bool OnRoad => HasPlausibleHeight && (EdgeDistance < 0 || JunctionPaving != null);
 
-            internal VehicleRoadProjection(RoadProjection source, float surfaceHeight, float surfaceHeightGap)
-            { Source = source; SurfaceHeight = surfaceHeight; SurfaceHeightGap = surfaceHeightGap; }
+            internal VehicleRoadProjection(RoadProjection source, float surfaceHeight, float surfaceHeightGap,NewbridgePrototype.NewbridgeWorld.PavingPatch junctionPaving=null)
+            { Source = source; SurfaceHeight = surfaceHeight; SurfaceHeightGap = surfaceHeightGap; JunctionPaving=junctionPaving; }
         }
 
         /// <summary>
@@ -32,8 +33,8 @@ namespace EarthUnscripted
         /// by legacy ProjectRoad. SupportHeightY is mean actual grounded tyre Y,
         /// or body Y minus the actual vehicle's loaded rest-root height.
         /// No source/physics state is changed; no route owner or altitude-nearest
-        /// global map query is introduced. Source.Point remains the source-centre
-        /// projection; SurfaceHeight is the named final surface at BODY XZ.
+        /// global map query is introduced. Source.Point remains the source-centre projection for legacy roads,
+        /// and the final paved-centre projection for a source lane profile; SurfaceHeight is the named final surface at BODY XZ.
         /// </summary>
         public VehicleRoadProjection ProjectRoadForVehicle(Vector3 bodyPosition, float supportHeightY)
         {
@@ -48,6 +49,7 @@ namespace EarthUnscripted
             RoadProjection best = none;
             float bestSurface = 0, bestGap = float.MaxValue, bestScore = float.MaxValue;
             bool bestPlausible = false;
+            NewbridgePrototype.NewbridgeWorld.PavingPatch bestPatch=null;
             // Cell memberships preserve source-road insertion order. Several
             // adjacent segments can therefore name the same road. Its final
             // surface at this query's fixed XZ is identical for each occurrence;
@@ -56,6 +58,7 @@ namespace EarthUnscripted
             // cross-road ID reuse, allocation or shared mutable cache.
             GeoRoad heightRoad = null;
             float roadSurface = 0;
+            NewbridgePrototype.NewbridgeWorld.PavingPatch roadPatch=null;
             bool haveRoadSurface = false;
             foreach (var candidate in candidates)
             {
@@ -64,16 +67,26 @@ namespace EarthUnscripted
                 float fraction = Mathf.Clamp01(((bodyPosition.x - candidate.a.x) * delta.x +
                     (bodyPosition.z - candidate.a.z) * delta.z) / Mathf.Max(.001f, horizontalSquare));
                 Vector3 centre = Vector3.Lerp(candidate.a, candidate.b, fraction);
-                float separation = Vector2.Distance(new Vector2(bodyPosition.x, bodyPosition.z), new Vector2(centre.x, centre.z));
                 float sourceDistance = candidate.start + candidate.length * fraction;
+                if(LaneProfile.Has(candidate.road))centre+=Vector3.Cross(Vector3.up,delta).normalized*LaneProfile.At(candidate.road,sourceDistance).PavedCentre;
+                float separation = Vector2.Distance(new Vector2(bodyPosition.x, bodyPosition.z), new Vector2(centre.x, centre.z));
                 float width = EffectiveWidth(candidate.road, sourceDistance);
                 if (!haveRoadSurface || !ReferenceEquals(heightRoad, candidate.road))
                 {
                     heightRoad = candidate.road;
                     roadSurface = RoadSurfaceHeightForRoad(heightRoad, bodyPosition.x, bodyPosition.z);
+                    roadPatch=null;
+                    // This query's XZ, road object and ownership inputs are the
+                    // same throughout its consecutive segment run. Validate the
+                    // owned final patch once alongside that road's height; no
+                    // result survives this query or another road-reference run.
+                    if(NativeWorld&&NativeWorld.TryJunctionPaving(bodyPosition.x,bodyPosition.z,heightRoad.NativeSourceWay,heightRoad.layer,heightRoad.bridge,heightRoad.tunnel,out var ownedPatch,out float ownedHeight)&&
+                        ownedPatch.Ownership.SupportsNodes(heightRoad.NativeSourceWay,heightRoad.layer,heightRoad.bridge,heightRoad.tunnel,heightRoad.sourceNodeIds,heightRoad.points))
+                    {roadPatch=ownedPatch;roadSurface=ownedHeight;}
                     haveRoadSurface = true;
                 }
                 float surface = roadSurface;
+                NewbridgePrototype.NewbridgeWorld.PavingPatch patch=roadPatch;
                 if (!FiniteVehicleCoordinate(surface)) continue;
                 float gap = Mathf.Abs(supportHeightY - surface);
                 bool plausible = gap <= VehicleRoadHeightToleranceMetres;
@@ -81,16 +94,16 @@ namespace EarthUnscripted
                 // vertical distance breaks competing-level ties. A plausible
                 // level always wins over an impossible deck eight metres away,
                 // even if that remote road is exceptionally wide.
-                float score = separation - width * .5f + gap * VehicleRoadVerticalScoreWeight;
+                float score = (patch==null?separation-width*.5f:Mathf.Min(-.001f,separation-width*.5f)) + gap * VehicleRoadVerticalScoreWeight;
                 if (best.Road != null)
                 {
                     if (bestPlausible && !plausible) continue;
                     if (bestPlausible == plausible && score >= bestScore) continue;
                 }
                 best = new RoadProjection(candidate.road, centre, separation, sourceDistance, width);
-                bestSurface = surface; bestGap = gap; bestScore = score; bestPlausible = plausible;
+                bestSurface = surface; bestGap = gap; bestScore = score; bestPlausible = plausible;bestPatch=patch;
             }
-            return new VehicleRoadProjection(best, bestSurface, bestGap);
+            return new VehicleRoadProjection(best, bestSurface, bestGap,bestPatch);
         }
 
         static bool FiniteVehicleCoordinate(float value) => !float.IsNaN(value) && !float.IsInfinity(value);

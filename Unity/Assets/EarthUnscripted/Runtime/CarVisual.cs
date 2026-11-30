@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace EarthUnscripted
 {
-    public sealed class CarVisual : MonoBehaviour
+    public sealed partial class CarVisual : MonoBehaviour
     {
         public int Model {get;private set;}
         public Transform[] Wheels { get; private set; }
@@ -12,7 +12,7 @@ namespace EarthUnscripted
         ImportedCarAppearance imported;SingleSeatCandidate singleSeat;VehiclePackAppearance packAppearance;
         Material customPaint;
         public bool ImportedAppearance=>imported!=null;
-        public string DashboardReadout=>singleSeat!=null?singleSeat.DashboardReadout:imported?.DashboardReadout??"";
+        public string DashboardReadout=>packAppearance?packAppearance.DashboardReadout:singleSeat!=null?singleSeat.DashboardReadout:imported?.DashboardReadout??"";
         public Vector3 CockpitEye=>packAppearance?packAppearance.CockpitEye:singleSeat!=null?transform.InverseTransformPoint(singleSeat.transform.TransformPoint(singleSeat.CockpitEye)):imported!=null?imported.CockpitEye:VehicleAppearanceMetrics.ProceduralPoint(Model,new Vector3(.43f,1.36f,-.34f));
         public float CockpitPitchDegrees=>packAppearance?packAppearance.CockpitPitchDegrees:0;
         float? frontCameraExtent;
@@ -70,7 +70,7 @@ replicaSpin+=speed*Time.unscaledDeltaTime/Core.VehicleDimensions.ForModel(Model)
         public void FollowWheel(int index,float steer){
             using var appearanceWrite = VehiclePopulation.VehiclePopulationHooks.BeforeAppearancePose(transform);
 if(singleSeat!=null)singleSeat.FollowWheel(index,Wheels[index],steer);if(imported!=null)imported.FollowWheel(index,steer,Wheels[index].localPosition);}
-        public void SetSteering(float input){wheelTarget=-Mathf.Clamp(input,-1,1)*450;}
+        public void SetSteering(float input){wheelTarget=-Mathf.Clamp(input,-1,1)*(Core.Formula3Reference.IsModel(Model)?180:450);}
         Material brakeOn, brakeOff,tailOn;bool nightLights,braking;
         Vector3[] originalVertices;
         Mesh bodyMesh;
@@ -88,15 +88,16 @@ if(singleSeat!=null)singleSeat.FollowWheel(index,Wheels[index],steer);if(importe
                 Wheels = packAppearance.Wheels; SteeringWheel = packAppearance.Steering;
                 Body = packAppearance.Body; Headlights = packAppearance.Headlights; Wipers = packAppearance.Wipers.Length>0 ? packAppearance.Wipers : cockpit?WindshieldWipers.Fit(this,new Transform[0]):new Transform[0];
                 brakeLights = null; bodyMesh = null; originalVertices = null;
+                InitializeLighting();
                 if (PresentationHidden) SetPresentationHidden(true);
                 return;
             }
             if(model==3)
             {
-                singleSeat=SingleSeatCandidate.Create(transform);singleSeat.transform.localPosition=Vector3.down*metric.RestRootHeight(Core.GarageRules.Catalogue[model].Mass);singleSeat.Paint(colour,finish);singleSeat.Style(wheelStyle,bodyKit);Body=singleSeat.BodyRenderer;Wheels=new Transform[4];for(int i=0;i<4;i++){Wheels[i]=new GameObject("Physical wheel pose"+i).transform;Wheels[i].SetParent(transform,false);var a=metric.Anchor(i);Wheels[i].localPosition=new Vector3(a.x,metric.RestWheelLocalY(Core.GarageRules.Catalogue[model].Mass),a.z);FollowWheel(i,0);}Headlights=new Light[0];Wipers=new Transform[0];brakeLights=null;bodyMesh=null;originalVertices=null;if(PresentationHidden)SetPresentationHidden(true);return;
+                singleSeat=SingleSeatCandidate.Create(transform);singleSeat.transform.localPosition=Vector3.down*metric.RestRootHeight(Core.GarageRules.Catalogue[model].Mass);singleSeat.Paint(colour,finish);singleSeat.Style(wheelStyle,bodyKit);Body=singleSeat.BodyRenderer;Wheels=new Transform[4];for(int i=0;i<4;i++){Wheels[i]=new GameObject("Physical wheel pose"+i).transform;Wheels[i].SetParent(transform,false);var a=metric.Anchor(i);Wheels[i].localPosition=new Vector3(a.x,metric.RestWheelLocalY(Core.GarageRules.Catalogue[model].Mass),a.z);FollowWheel(i,0);}Headlights=new Light[0];Wipers=new Transform[0];brakeLights=null;bodyMesh=null;originalVertices=null;InitializeLighting();if(PresentationHidden)SetPresentationHidden(true);return;
             }
             if(model==0&&cockpit&&ImportedCarAppearance.TryBuild(transform,colour,wheelStyle,bodyKit,finish,out imported))
-            {Wheels=imported.Wheels;Wipers=WindshieldWipers.Fit(this,imported.Wipers);SteeringWheel=imported.SteeringWheel;Body=imported.Body;Headlights=imported.Headlights;SetAutomaticLights(nightLights);if(PresentationHidden)SetPresentationHidden(true);return;}
+            {Wheels=imported.Wheels;Wipers=WindshieldWipers.Fit(this,imported.Wipers);SteeringWheel=imported.SteeringWheel;Body=imported.Body;Headlights=imported.Headlights;SetAutomaticLights(nightLights);InitializeLighting();if(PresentationHidden)SetPresentationHidden(true);return;}
             var spec=Core.GarageRules.Catalogue[Mathf.Clamp(model,0,2)];
             var paint = Geometry.Material("Paint " + colour+" F"+finish, colour, finish==1?.05f:.62f, finish==1?.18f:finish==2?.9f:.62f);
             var dark = Geometry.Material("Carbon", new Color(.025f, .033f, .043f), .2f, .4f);
@@ -153,15 +154,15 @@ if(singleSeat!=null)singleSeat.FollowWheel(index,Wheels[index],steer);if(importe
                 for(int j=0;j<spokes;j++){float angle=j*Mathf.PI*2/spokes;var spoke=Geometry.Box("Spoke",pivot,new Vector3(s*(metric.TyreWidth*.5f-.009f),-Mathf.Sin(angle)*.11f,Mathf.Cos(angle)*.11f),new Vector3(.025f,.045f,.22f),alloy);spoke.transform.localRotation=Quaternion.Euler(angle*Mathf.Rad2Deg,0,0);}
             }
             Headlights=new Light[2]; brakeLights=new Renderer[2];
-            var white=Geometry.Material("LED white",new Color(.8f,.93f,1),.1f,.6f); white.EnableKeyword("_EMISSION"); white.SetColor("_EmissionColor",new Color(1.5f,2,2.4f));
-            tailOn=Geometry.Material("Night tail red",new Color(.4f,.006f,.012f));tailOn.EnableKeyword("_EMISSION");tailOn.SetColor("_EmissionColor",Color.red*.9f);
-            brakeOff=Geometry.Material("Tail red",new Color(.28f,.005f,.01f)); brakeOn=Geometry.Material("Brake red",Color.red);brakeOn.EnableKeyword("_EMISSION");brakeOn.SetColor("_EmissionColor",Color.red*4);
+            var white=GameGraphics.Create(Geometry.Material("LED white",new Color(.8f,.93f,1),.1f,.6f)); frontLampMaterial=white;
+            tailOn=Geometry.Material("Night tail red",new Color(.4f,.006f,.012f));VehicleLampEmission.Set(tailOn,Color.red*.9f);
+            brakeOff=Geometry.Material("Tail red",new Color(.28f,.005f,.01f)); brakeOn=Geometry.Material("Brake red",Color.red);VehicleLampEmission.Set(brakeOn,Color.red*4);
             for(int i=0;i<2;i++)
             {
                 float x=i==0?-.65f:.65f;
                 Geometry.Box("LED headlamp",transform,new Vector3(x,.8f,2.11f),new Vector3(.48f,.055f,.07f),white);
                 brakeLights[i]=Geometry.Box("Rear lamp",transform,new Vector3(x,.81f,-2.16f),new Vector3(.5f,.065f,.05f),brakeOff).GetComponent<Renderer>();
-                if(cockpit){var lamp=new GameObject("Headlight");lamp.transform.SetParent(transform,false);lamp.transform.localPosition=new Vector3(x,.8f,2.2f);var l=lamp.AddComponent<Light>();HeadlightTuning.Configure(l);lamp.transform.localRotation=Quaternion.Euler(4,0,0);Headlights[i]=l;}
+                {var lamp=new GameObject("Headlight");lamp.transform.SetParent(transform,false);lamp.transform.localPosition=new Vector3(x,.8f,2.2f);var l=lamp.AddComponent<Light>();HeadlightTuning.Configure(l);lamp.transform.localRotation=Quaternion.Euler(HeadlightTuning.DippedPitch,0,0);Headlights[i]=l;}
             }
             if(cockpit)
             {
@@ -190,6 +191,7 @@ if(singleSeat!=null)singleSeat.FollowWheel(index,Wheels[index],steer);if(importe
             VehicleAppearanceMetrics.FitProcedural(transform,model,Body,Wheels,SteeringWheel,Wipers);
             if(cockpit)Wipers=WindshieldWipers.Fit(this,Wipers);
             originalVertices=bodyMesh.vertices;if(PresentationHidden)SetPresentationHidden(true);
+            InitializeLighting();
         }
         public void ApplyPaintJob(Core.OwnedCar owned)
         {
@@ -213,7 +215,7 @@ if(singleSeat!=null)singleSeat.FollowWheel(index,Wheels[index],steer);if(importe
             using var appearanceWrite = VehiclePopulation.VehiclePopulationHooks.BeforeAppearanceContent(transform);
 
             VehiclePopulation.VehiclePopulationHooks.ShapeWillChange(this);
-            imported?.ReleaseMaterials();imported=null;singleSeat=null;packAppearance=null;Geometry.ReleaseMeshes(gameObject);
+            ReleaseLighting();imported?.ReleaseMaterials();imported=null;singleSeat=null;packAppearance=null;Geometry.ReleaseMeshes(gameObject);
             for(int i=transform.childCount-1;i>=0;i--){var child=transform.GetChild(i).gameObject;foreach(var collider in child.GetComponentsInChildren<Collider>(true))collider.enabled=false;child.transform.SetParent(null);if(Application.isPlaying)Destroy(child);else DestroyImmediate(child);}
             if(customPaint){Destroy(customPaint);customPaint=null;}
             attachments.Clear();RecordedDents.Clear();SteeringWheel=null;Wipers=null;wheelAngle=wheelTarget=wiperPhase=0;
@@ -233,8 +235,10 @@ if(singleSeat!=null)singleSeat.FollowWheel(index,Wheels[index],steer);if(importe
         }
         void Update()
         {
+            using var diagnosticTiming=WorkTelemetry.Measure("frame.car-visual",null,8);
             using var appearanceWrite = VehiclePopulation.VehiclePopulationHooks.BeforeAppearancePose(transform);
 
+            TickLighting();
             if(singleSeat!=null){singleSeat.Steering(wheelTarget);var controller=GetComponent<VehicleController>();if(controller)singleSeat.Instruments(controller.AbsoluteSpeed);}
             if(imported!=null){var car=GetComponent<VehicleController>();if(car)imported.Instruments(car.AbsoluteSpeed,car.Reverse);}
             if(SteeringWheel){wheelAngle=Mathf.MoveTowards(wheelAngle,wheelTarget,Time.deltaTime*650);if(imported!=null)imported.Steering(wheelAngle);else SteeringWheel.localRotation=Quaternion.Euler(0,0,wheelAngle);}
@@ -246,16 +250,16 @@ if(singleSeat!=null)singleSeat.FollowWheel(index,Wheels[index],steer);if(importe
         }
         public void SetAutomaticLights(bool on){
             using var appearanceWrite = VehiclePopulation.VehiclePopulationHooks.BeforeAppearancePose(transform);
-nightLights=on;foreach(var l in Headlights)if(l)l.enabled=on&&!PresentationHidden;Brake(braking);}
+nightLights=on;ApplyLighting(Time.time);}
         public void Brake(bool on){
             using var appearanceWrite = VehiclePopulation.VehiclePopulationHooks.BeforeAppearancePose(transform);
-braking=on;if(imported!=null){imported.Lights(nightLights,on);return;}if(brakeLights!=null) foreach(var r in brakeLights)r.sharedMaterial=on?brakeOn:nightLights?tailOn:brakeOff;}
+braking=on;ApplyLighting(Time.time);}
         public void SetRaceWheelsVisible(bool visible){
             using var appearanceWrite = VehiclePopulation.VehiclePopulationHooks.BeforeAppearancePose(transform);
-if(singleSeat!=null)singleSeat.SetWheelsVisible(visible);}
+if(singleSeat!=null)singleSeat.SetWheelsVisible(visible);if(packAppearance)packAppearance.SetWheelsVisible(visible);}
         public void SetRaceCompound(Core.RaceCompound compound){
             using var appearanceWrite = VehiclePopulation.VehiclePopulationHooks.BeforeAppearancePose(transform);
-if(singleSeat!=null)singleSeat.SetCompound(compound);}
+if(singleSeat!=null)singleSeat.SetCompound(compound);if(packAppearance)packAppearance.SetRaceCompound(compound);}
         public void Dent(Vector3 point,float impulse,Vector3? normal=null,bool remember=true)
         {
             using var appearanceWrite = VehiclePopulation.VehiclePopulationHooks.BeforeAppearanceContent(transform);
@@ -264,6 +268,7 @@ if(singleSeat!=null)singleSeat.SetCompound(compound);}
             if(attachments.Count==0)RememberPanels();
             var local=transform.InverseTransformPoint(point);var inward=normal.HasValue?transform.InverseTransformDirection(normal.Value).normalized:(new Vector3(0,.8f,0)-local).normalized;
             if(remember){DamageRevision++;if(RecordedDents.Count>=32)RecordedDents.RemoveAt(0);var stored=VehicleGeometry.ToLegacyDentPoint(Model,local);RecordedDents.Add(new Core.SavedDent{x=stored.x,y=stored.y,z=stored.z,nx=inward.x,ny=inward.y,nz=inward.z,severity=Mathf.Clamp(impulse,0,80)});}
+            DentLampMeshes(local,inward,impulse);
             if(packAppearance){packAppearance.Dent(point,transform.TransformDirection(inward),impulse);return;}if(singleSeat!=null){singleSeat.Dent(point,transform.TransformDirection(inward),impulse);return;}if(imported!=null){imported.Dent(local,inward,impulse);return;}
             using var appearanceMeshWrite = VehiclePopulation.VehiclePopulationHooks.BeforeAppearanceMesh(bodyMesh);
             var v=bodyMesh.vertices;
@@ -275,7 +280,7 @@ if(singleSeat!=null)singleSeat.SetCompound(compound);}
         {
             using var appearanceWrite = VehiclePopulation.VehiclePopulationHooks.BeforeAppearanceContent(transform);
 
-            if(customPaint)Destroy(customPaint);imported?.ReleaseMaterials();Geometry.ReleaseMeshes(gameObject);
+            ReleaseLighting();if(customPaint)Destroy(customPaint);imported?.ReleaseMaterials();Geometry.ReleaseMeshes(gameObject);
         }
         public float DeformationExtent
         {
@@ -283,7 +288,7 @@ if(singleSeat!=null)singleSeat.SetCompound(compound);}
         }
         public void Repair(){
             using var appearanceWrite = VehiclePopulation.VehiclePopulationHooks.BeforeAppearanceContent(transform);
-DamageRevision++;RecordedDents.Clear();if(packAppearance){packAppearance.Repair();return;}if(singleSeat!=null){singleSeat.Repair();return;}if(imported!=null){imported.Repair();return;}using var appearanceMeshWrite = VehiclePopulation.VehiclePopulationHooks.BeforeAppearanceMesh(bodyMesh);
+DamageRevision++;RecordedDents.Clear();RepairLampMeshes();if(packAppearance){packAppearance.Repair();return;}if(singleSeat!=null){singleSeat.Repair();return;}if(imported!=null){imported.Repair();return;}using var appearanceMeshWrite = VehiclePopulation.VehiclePopulationHooks.BeforeAppearanceMesh(bodyMesh);
             bodyMesh.vertices=(Vector3[])originalVertices.Clone();foreach(var p in attachments)if(p.Key)p.Key.position=transform.TransformPoint(p.Value);bodyMesh.RecalculateNormals();bodyMesh.RecalculateBounds();}
     }
 }

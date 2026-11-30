@@ -16,7 +16,7 @@ if __name__=='__main__' and len(sys.argv)>1 and sys.argv[1]=='--profile-solve':
     from profile_solver import main as solve_profile
     solve_profile(sys.argv[2:])
     raise SystemExit(0)
-if hasattr(os,"nice"):
+if os.environ.get("EARTH_UNSCRIPTED_SOURCE_QOS","legacy")=="legacy" and hasattr(os,"nice"):
     try:os.nice(5)
     except OSError:pass
 

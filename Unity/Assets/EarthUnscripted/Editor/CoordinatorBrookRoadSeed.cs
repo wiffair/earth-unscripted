@@ -1,0 +1,193 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using System.Text;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using UnityEditor;
+using UnityEngine;
+using EarthUnscripted.Core;
+using EarthUnscripted.RoadStudy;
+
+namespace EarthUnscripted.Editor
+{
+    // Coordinator-only Editor preparation. No world loading, simulation, driving, career I/O or publication.
+    public static class CoordinatorBrookRoadSeed
+    {
+        const string CheckpointSha = "3334f99ce4e5e64fe3e2f1ed2a9ab4e7b0ca2ef2d8e53a1196461113936fadc0";
+        const string CheckpointChecksum = "2fa56450aa5e99c47c96d09c45ac7d68fd9be7df2a7864dc5d21a542dbc4c696";
+        const string CarId = "formal-road-fully-upgraded-brook-v1";
+        const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+        static readonly UTF8Encoding Utf8 = new UTF8Encoding(false);
+        static int checks;
+        static void Need(bool test, string reason)
+        {
+            if (!test) throw new InvalidDataException("BROOK ROAD SEED: " + reason);
+            checks++;
+        }
+        static string Argument(string name)
+        {
+            var args = Environment.GetCommandLineArgs();
+            int i = Array.IndexOf(args, name);
+            if (i < 0 || i + 1 >= args.Length || string.IsNullOrWhiteSpace(args[i + 1]))
+                throw new ArgumentException("Required argument " + name);
+            return Path.GetFullPath(args[i + 1]);
+        }
+        static JObject Parse(string json)
+        {
+            using (var reader = new JsonTextReader(new StringReader(json)))
+            { reader.DateParseHandling = DateParseHandling.None; return JObject.Load(reader); }
+        }
+        static string Hash(byte[] data) => StigRoadKnowledgeSeed.Hash(data);
+        static void Write(string folder, string name, string text) => File.WriteAllText(Path.Combine(folder, name), text, Utf8);
+        static void Set(object owner, string property, object value) => owner.GetType().GetProperty(property).SetValue(owner, value);
+        static void Refuses(Action action, string reason)
+        {
+            bool refused = false;
+            try { action(); } catch (ArgumentException) { refused = true; }
+            Need(refused, reason);
+        }
+        static void Release(GameObject root)
+        {
+            if (!root) return;
+            Geometry.ReleaseMeshes(root);
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+
+        public static void Run()
+        {
+            string output = null;
+            int exitCode = 0;
+            GameObject carRoot = null, sessionRoot = null;
+            checks = 0;
+            try
+            {
+                Need(!Application.isPlaying && !UnityEngine.Object.FindAnyObjectByType<GameSession>(), "isolated non-playing Editor required");
+                output = Argument("-earthBrookRoadSeedOutput");
+                Need(output.StartsWith("/private/tmp/", StringComparison.Ordinal) && !Directory.Exists(output) && !File.Exists(output), "fresh private/tmp output required");
+                string checkpointPath = Argument("-earthBrookRoadSeedCheckpoint");
+                byte[] checkpointBytes = File.ReadAllBytes(checkpointPath);
+                Need(Hash(checkpointBytes) == CheckpointSha, "exact retained FZ checkpoint bytes");
+                var checkpoint = Parse(Utf8.GetString(checkpointBytes));
+                DriverKnowledgeLibrary.ValidateCheckpoint(checkpoint);
+                Need((string)checkpoint["sha256"] == CheckpointChecksum && (int)checkpoint["completedLearningLaps"] == 67, "unchanged original67 checksum and clean experience");
+                Need((double)checkpoint["profile"]["Skill"] == .9 && (double)checkpoint["profile"]["NaturalAbility"] == .9, "unchanged Stig90 ability");
+                var resource = Resources.Load<TextAsset>("Benchmarks/M4M32Start");
+                Need(resource != null, "actual packaged Magor start resource");
+                var region = Parse(resource.text);
+                string regionId = (string)region["id"], zone = (string)region["timeZone"];
+                Need(!string.IsNullOrEmpty(regionId) && !string.IsNullOrEmpty(zone), "start resource identifies region and timezone");
+
+                var owned = new DeveloperTrackRequest { car = 0, upgraded = true }.Loan();
+                owned.id = CarId;
+                Need(owned.model == 0 && owned.paint == 1 && owned.damage == 0 && owned.physicalState != null, "actual fresh red full Brook loan");
+                for (int i = 0; i < 6; i++) Need(owned.Level(i) == 3, "full mechanical part " + i);
+                var initial = JObject.FromObject(owned.physicalState);
+                var factory = JObject.FromObject(PhysicalVehicleState.Create(false, 3, owned.raceTyres));
+                Need(JToken.DeepEquals(initial, factory), "actual production full-road fresh physical state");
+                var profile = new PlayerProfile {
+                    version = PlayerProfile.CurrentVersion,
+                    region = regionId, regionTimeZone = zone, worldDate = "2026-06-21",
+                    weatherMode = 0, clockMode = 0, fixedHour = 14, quality = 2,
+                    livingScenery = true, detailedPerformanceCapture = true, performanceStats = true,
+                    volume = 0, engineVolume = 0, rumble = 0, engineRumble = 0,
+                    transmissionMode = 0,
+                    garage = new GarageState { activeId = CarId, cars = new List<OwnedCar> { owned } }
+                };
+                string beforeGarage = JsonUtility.ToJson(profile.garage);
+                GarageRules.Validate(profile.garage);
+                Need(JsonUtility.ToJson(profile.garage) == beforeGarage, "garage valid without normalization drift");
+                string profileJson = JsonUtility.ToJson(profile, true);
+                var decoded = JsonUtility.FromJson<PlayerProfile>(profileJson);
+                Need(decoded.version == 10 && decoded.garage.cars.Count == 1 && decoded.garage.activeId == CarId && decoded.garage.Active.id == CarId, "one-car version10 whole-profile roundtrip");
+                Need(JsonUtility.ToJson(decoded) == JsonUtility.ToJson(profile), "whole profile roundtrip unchanged");
+
+                // Same ordinary fixture recipe already used by GroundedInitialPlacementVerification.
+                carRoot = new GameObject("Coordinator owned Brook seed fixture");
+                carRoot.layer = 8;
+                var box = carRoot.AddComponent<BoxCollider>();
+                box.center = new Vector3(0, .86f, 0); box.size = new Vector3(1.95f, .85f, 4.15f);
+                var visual = carRoot.AddComponent<CarVisual>(); visual.Build(Color.red, true, 0);
+                var car = carRoot.AddComponent<VehicleController>();
+                typeof(VehicleController).GetMethod("Awake", Private).Invoke(car, null);
+                car.Visual = visual; car.NetworkDriven = true; car.NetworkHandbrake = 1;
+                car.ApplyTuning(owned); car.UseAutomaticTransmissionForDriver();
+                Need(car.PhysicalModelActive && car.Body.mass == 1350 && car.Body.automaticInertiaTensor, "actual Brook1350kg automatic-inertia production body");
+                Need(car.PhysicalAutomatic && car.PhysicalClutchAssistance && !car.PhysicalRequestedShiftAssistance, "ordinary AI automatic transmission context");
+                string identity = car.PhysicalSetupIdentity;
+                Need(!string.IsNullOrEmpty(identity), "actual production setup identity");
+                Need(JToken.DeepEquals(initial, JObject.FromObject(car.SnapshotPhysicalState())), "production tuning preserves exact fresh physical state");
+
+                // Inactive stub prevents GameSession/Environment Start, world loading and weather I/O.
+                sessionRoot = new GameObject("Coordinator inactive weather context"); sessionRoot.SetActive(false);
+                var session = sessionRoot.AddComponent<GameSession>();
+                var conditions = sessionRoot.AddComponent<EnvironmentController>();
+                Set(session, "Profile", profile); Set(session, "Car", car); Set(session, "Conditions", conditions);
+                session.Weather = profile.weatherMode; conditions.Session = session;
+                conditions.ApplySurface(car);
+                string weather = StigRoadDriverV2.WeatherIdentity(session);
+                Need(weather == "0|12|0|0|0|0", "ordinary clear weather yields12C dry surface");
+                Need(identity == car.PhysicalSetupIdentity, "weather application preserves declared hardware setup");
+                Need(JToken.DeepEquals(initial, JObject.FromObject(car.SnapshotPhysicalState())), "no weather tick or physical integration mutates fresh state");
+                string stateSha = StigRoadKnowledgeSeed.CanonicalHash(initial);
+                var envelope = new JObject {
+                    ["schema"] = 1, ["kind"] = "same-car-general-feel-road-seed",
+                    ["vehicleSetupIdentity"] = identity, ["weatherIdentity"] = weather,
+                    ["initialPhysicalState"] = initial.DeepClone(), ["initialPhysicalStateSha256"] = stateSha,
+                    ["checkpoint"] = checkpoint.DeepClone()
+                };
+                string knowledgeJson = envelope.ToString(Formatting.Indented);
+                byte[] knowledgeBytes = Utf8.GetBytes(knowledgeJson); string knowledgeSha = Hash(knowledgeBytes);
+                var strict = new StigRoadKnowledgeSeed(knowledgeBytes, knowledgeSha, identity, weather);
+                Need(strict.KnowledgeChecksum == CheckpointChecksum && strict.InitialPhysicalStateSha256 == stateSha, "strict formal seed constructor accepts exact actual full setup");
+                Refuses(() => new StigRoadKnowledgeSeed(knowledgeBytes, knowledgeSha, identity + "-wrong", weather), "strict constructor rejects mismatched car");
+                Refuses(() => new StigRoadKnowledgeSeed(knowledgeBytes, knowledgeSha, identity, weather + "-wrong"), "strict constructor rejects mismatched weather");
+                var bad = (JObject)envelope.DeepClone(); bad["initialPhysicalStateSha256"] = new string('0', 64);
+                byte[] badBytes = Utf8.GetBytes(bad.ToString());
+                Refuses(() => new StigRoadKnowledgeSeed(badBytes, Hash(badBytes), identity, weather), "strict constructor rejects corrupted condition identity");
+                Need(JToken.DeepEquals(Parse(knowledgeJson)["checkpoint"], checkpoint), "entire original retained checkpoint unchanged in envelope");
+                Need(Hash(File.ReadAllBytes(checkpointPath)) == CheckpointSha, "retained checkpoint file unchanged");
+                Need(JsonUtility.ToJson(profile) == JsonUtility.ToJson(decoded), "fixture preserves full serialized one-car profile");
+
+                Directory.CreateDirectory(output);
+                Write(output, "profile-seed.json", profileJson);
+                Write(output, "knowledge.json", knowledgeJson);
+                object config = typeof(VehicleController).GetField("physicalConfig", Private).GetValue(car);
+                var receipt = new JObject {
+                    ["schema"] = 1, ["status"] = "editor-seed-preparation-only", ["checks"] = checks,
+                    ["vehicleSpecification"] = "fully-upgraded-brook-v1", ["projectAssets"] = Application.dataPath,
+                    ["profileFile"] = "profile-seed.json", ["profileSha256"] = Hash(File.ReadAllBytes(Path.Combine(output, "profile-seed.json"))),
+                    ["knowledgeFile"] = "knowledge.json", ["knowledgeSha256"] = knowledgeSha,
+                    ["checkpointFile"] = checkpointPath, ["checkpointFileSha256"] = CheckpointSha,
+                    ["checkpointInternalChecksum"] = CheckpointChecksum, ["completedLearningLaps"] = 67,
+                    ["initialPhysicalStateSha256"] = stateSha, ["initialPhysicalState"] = initial.DeepClone(),
+                    ["vehicleSetupIdentity"] = identity, ["weatherIdentity"] = weather,
+                    ["startResource"] = "Benchmarks/M4M32Start", ["startResourceUtf8Sha256"] = Hash(Utf8.GetBytes(resource.text)),
+                    ["region"] = regionId, ["regionTimeZone"] = zone,
+                    ["carSpec"] = new JObject {
+                        ["owned"] = JObject.FromObject(owned), ["actualMassKg"] = car.Body.mass,
+                        ["actualAutomaticInertiaTensor"] = car.Body.automaticInertiaTensor,
+                        ["actualCenterOfMass"] = new JArray(car.Body.centerOfMass.x, car.Body.centerOfMass.y, car.Body.centerOfMass.z),
+                        ["actualPowertrainConfig"] = JObject.FromObject(config),
+                        ["brakeFactor"] = car.BrakeFactor, ["springFactor"] = car.SpringFactor, ["damperFactor"] = car.DamperFactor
+                    },
+                    ["weatherBasis"] = "Profile clear0, fixed14, date2026-06-21. Production EnvironmentController.SurfaceTemperature returns12C for clear weather; ApplySurface on inactive no-tick dry context and StigRoadDriverV2.WeatherIdentity produce the declared identity.12C is model input, not measured road weather.",
+                    ["limitations"] = "Editor construction/serialization/strict-admission checks only. No physics simulation, native boot, road completion, performance or driving acceptance. Actual native ComparableRoadStudy must recheck full setup, weather and initial physical state. General response transfer retains original full67 track knowledge and unchanged ability; no new learning claim. No owner profile/cache accessed. Powertrain values are model definitions, not measured calibration."
+                };
+                string sourceIdentity = Path.GetFullPath(Path.Combine(Application.dataPath, "../../SOURCE_IDENTITY.json"));
+                if (File.Exists(sourceIdentity)) { receipt["sourceIdentityFile"] = sourceIdentity; receipt["sourceIdentityFileSha256"] = Hash(File.ReadAllBytes(sourceIdentity)); receipt["sourceIdentity"] = Parse(File.ReadAllText(sourceIdentity)); }
+                Write(output, "receipt.json", receipt.ToString(Formatting.Indented));
+                Debug.Log("BROOK ROAD SEED PREPARED " + output + " checks=" + checks);
+            }
+            catch (Exception error)
+            {
+                exitCode = 1; Debug.LogException(error);
+                // Only an output directory created by this invocation may receive a failure receipt.
+                if (output != null && Directory.Exists(output)) Debug.LogError("BROOK ROAD SEED FAILED; do not use partial output " + output);
+            }
+            finally { Release(carRoot); if (sessionRoot) UnityEngine.Object.DestroyImmediate(sessionRoot); }
+            EditorApplication.Exit(exitCode);
+        }
+    }
+}

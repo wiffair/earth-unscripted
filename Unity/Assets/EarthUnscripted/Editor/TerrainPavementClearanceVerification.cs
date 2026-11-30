@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -87,7 +88,7 @@ namespace EarthUnscripted.Editor
                     var rows=(IEnumerable<bool>)type.GetMethod("RoadRibbonRows",flags).Invoke(world,new object[]{batch,feature,feature.points[0],feature.points[1],Vector3.forward,Vector3.forward,2f});foreach(bool row in rows){}return batch;
                 }
                 var tunnelBatch=Render(true,false);var tunnelTops=(IReadOnlyList<NewbridgeWorld.PavementTriangleRef>)batchType.GetProperty("TerrainRoads").GetValue(tunnelBatch);
-                Check(tunnelTops.Count==0,"Real tunnel road emission never registers a roof-cutting footprint");
+                Check(tunnelTops.Count==2&&tunnelTops.All(top=>!top.clearsTerrain&&top.provenance.HasPassage),"Real tunnel road emission retains passage-only refs without roof-cutting authority");
                 var tunnelResult=NewbridgeWorld.ConstrainTerrainPavement(empty.terrain,empty.indices,(IReadOnlyList<Vector3>)batchType.GetProperty("Vertices").GetValue(tunnelBatch),tunnelTops);Check(tunnelResult.changedTriangles==0,"Actual emitted tunnel floor preserves the complete terrain roof");
                 var bridgeTops=(IReadOnlyList<NewbridgeWorld.PavementTriangleRef>)batchType.GetProperty("TerrainRoads").GetValue(Render(false,true));Check(bridgeTops.Count==2&&!bridgeTops[0].ground,"Bridge asphalt participates but never claims soil above a lower road");
                 var groundTops=(IReadOnlyList<NewbridgeWorld.PavementTriangleRef>)batchType.GetProperty("TerrainRoads").GetValue(Render(false,false));Check(groundTops.Count==2&&groundTops[0].ground,"Ground-road asphalt carries explicit upper-level support authority");

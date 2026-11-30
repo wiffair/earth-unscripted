@@ -1,0 +1,10 @@
+{
+  "name": "EarthUnscripted.GenerationCore",
+  "rootNamespace": "EarthUnscripted.Generation",
+  "references": [],
+  "overrideReferences": true,
+  "precompiledReferences": ["Newtonsoft.Json.dll"],
+  "autoReferenced": true,
+  "allowUnsafeCode": false,
+  "noEngineReferences": true
+}

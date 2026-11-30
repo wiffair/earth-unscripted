@@ -58,6 +58,7 @@ namespace EarthUnscripted.NewbridgePrototype
         static void BuildLegend(Legend legend)
         {
             if(legend.words.All(char.IsDigit)){BuildNumbers(legend);return;}
+            if(EarthUnscripted.TrafficSignVectorLegend.Supports(legend.words)){EarthUnscripted.TrafficSignVectorLegend.Build(legend.mesh,legend.words,legend.size);return;}
             EnsureLettering();
             var vertices=new List<Vector3>();var uv=new List<Vector2>();var triangles=new List<int>();
             float y=0;foreach(string line in legend.words.Split('\n'))
@@ -125,7 +126,7 @@ namespace EarthUnscripted.NewbridgePrototype
             var legend=new Legend{mesh=new Mesh{name="Shared sign legend "+words.Replace('\n',' ')},words=words,size=new Vector2(width,height)};
             BuildLegend(legend);legends.Add(legend);
             var o=new GameObject("Front legend",typeof(MeshFilter),typeof(MeshRenderer));o.transform.SetParent(face,false);o.transform.localPosition=new Vector3(0,y,.045f);o.transform.localRotation=Quaternion.Euler(0,180,0);
-            o.GetComponent<MeshFilter>().sharedMesh=legend.mesh;o.GetComponent<MeshRenderer>().sharedMaterial=words.All(char.IsDigit)?TrafficControlVisual.Mat(light?Color.white:Color.black):light?white:black;
+            o.GetComponent<MeshFilter>().sharedMesh=legend.mesh;o.GetComponent<MeshRenderer>().sharedMaterial=(words.All(char.IsDigit)||EarthUnscripted.TrafficSignVectorLegend.Supports(words))?TrafficControlVisual.Mat(light?Color.white:Color.black):light?white:black;
         }
         static void Disc(Transform face,int sides,float radius,Color color,float angle=0)
         {

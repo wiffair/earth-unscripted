@@ -28,6 +28,15 @@ namespace EarthUnscripted
         public static bool TryRoadStart(GeoRegion region,Vector3 requested,out Vector3 point)
         {
             point=requested;float best=float.PositiveInfinity;bool found=false;
+            if(region.terrainOnly)
+            {
+                if(float.IsNaN(requested.x)||float.IsInfinity(requested.x)||float.IsNaN(requested.z)||float.IsInfinity(requested.z))return false;
+                if(region.heights==null||region.nx<2||region.nz<2||region.heights.Length!=region.nx*region.nz)return false;
+                point.x=Mathf.Clamp(requested.x,region.minX+4,region.minX+region.width-4);
+                point.z=Mathf.Clamp(requested.z,region.minZ+4,region.minZ+region.depth-4);
+                point.y=region.RawHeight(point.x,point.z);
+                return !float.IsNaN(point.y)&&!float.IsInfinity(point.y);
+            }
             foreach(var road in region.roads)
             {
                 if(road.tunnel||road.points==null)continue;
@@ -148,7 +157,7 @@ namespace EarthUnscripted
                     float x=map.x+(start.x-shown.minX)/shown.width*map.width,y=map.y+(1-(start.z-shown.minZ)/shown.depth)*map.height;GUI.color=Color.yellow;GUI.DrawTexture(new Rect(x-4,y-4,8,8),Texture2D.whiteTexture);GUI.color=Color.white;
                 }
             }
-            Text(795,675,270,48,(shown?.name??name)+"\n"+(CanDrive?"Ready · click a road, or stick + A.":"Preview · prepare before driving."),small);
+            Text(795,675,270,48,(shown?.name??name)+"\n"+(CanDrive?(shown.terrainOnly?"Ready · no mapped roads; choose terrain.":"Ready · click a road, or stick + A."):"Preview · prepare before driving."),small);
             GUI.enabled=enabled&&shown!=null&&!service.Busy;
             if(ControllerMenuGUI.Button(new Rect(1080,690,255,30),BetaPlaceHistory.IsFavourite(shown==null?null:Place())?"REMOVE FAVOURITE":"SAVE FAVOURITE",toolbar))
             {if(!BetaPlaceHistory.ToggleFavourite(shown==null?null:Place()))service.Status="Select a place first, or remove an existing favourite (maximum 64).";}

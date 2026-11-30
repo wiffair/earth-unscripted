@@ -12,9 +12,9 @@ def expanded(elements):
     additions=[];members=set()
     for element in elements:
         tags=element.get('tags',{})
-        if element.get('type')!='relation' or not (tags.get('building') or tags.get('railway')=='platform' or tags.get('public_transport')=='platform' or tags.get('natural') in ('water','wood') or tags.get('landuse')=='forest' or tags.get('waterway')=='riverbank'):continue
+        if element.get('type')!='relation' or not (tags.get('building') or tags.get('amenity')=='parking' or tags.get('railway')=='platform' or tags.get('public_transport')=='platform' or tags.get('natural') in ('water','wood') or tags.get('landuse')=='forest' or tags.get('waterway')=='riverbank'):continue
         if tags.get('type') not in ('multipolygon','boundary',None):continue
-        platform=tags.get('railway')=='platform' or tags.get('public_transport')=='platform'
+        platform=tags.get('railway')=='platform' or tags.get('public_transport')=='platform' or tags.get('amenity')=='parking'
         outer=[];inner=[];outer_ids=[]
         for member in element.get('members',[]):
             if member.get('type')!='way':continue

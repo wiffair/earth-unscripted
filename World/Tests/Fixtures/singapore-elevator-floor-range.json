@@ -1,0 +1,109 @@
+{
+  "node": {
+    "changeset": 167158806,
+    "id": 12885535201,
+    "lat": 1.2979091,
+    "lon": 103.8526025,
+    "tags": {
+      "access": "permissive",
+      "highway": "elevator",
+      "level": "-1;0-20",
+      "wheelchair": "yes"
+    },
+    "timestamp": "2025-06-04T03:54:24Z",
+    "type": "node",
+    "version": 1
+  },
+  "ways": [
+    {
+      "type": "way",
+      "id": 1391987155,
+      "nodes": [
+        12885557489,
+        12885535201
+      ],
+      "tags": {
+        "covered": "yes",
+        "highway": "footway",
+        "level": "0",
+        "lit": "yes",
+        "surface": "paving_stones"
+      },
+      "geometry": [
+        {
+          "lon": 103.8526113,
+          "lat": 1.2979753
+        },
+        {
+          "lon": 103.8526025,
+          "lat": 1.2979091
+        }
+      ]
+    },
+    {
+      "type": "way",
+      "id": 1391987156,
+      "nodes": [
+        12885522700,
+        12885557495,
+        12885557485,
+        12885535201
+      ],
+      "tags": {
+        "highway": "footway",
+        "level": "2",
+        "lit": "yes",
+        "surface": "paving_stones"
+      },
+      "geometry": [
+        {
+          "lon": 103.8525726,
+          "lat": 1.2979413
+        },
+        {
+          "lon": 103.8525894,
+          "lat": 1.2979565
+        },
+        {
+          "lon": 103.8526223,
+          "lat": 1.297935
+        },
+        {
+          "lon": 103.8526025,
+          "lat": 1.2979091
+        }
+      ]
+    },
+    {
+      "type": "way",
+      "id": 1392281420,
+      "nodes": [
+        12885535201,
+        12888169165,
+        12885522700
+      ],
+      "tags": {
+        "highway": "footway",
+        "level": "-1",
+        "lit": "yes",
+        "surface": "paving_stones"
+      },
+      "geometry": [
+        {
+          "lon": 103.8526025,
+          "lat": 1.2979091
+        },
+        {
+          "lon": 103.8526226,
+          "lat": 1.2979465
+        },
+        {
+          "lon": 103.8525726,
+          "lat": 1.2979413
+        }
+      ]
+    }
+  ],
+  "officialSyntax": "https://wiki.openstreetmap.org/wiki/Key:level",
+  "scope": "Actual retained source tags/geometry; contributor account fields omitted; no measured elevation"
+}

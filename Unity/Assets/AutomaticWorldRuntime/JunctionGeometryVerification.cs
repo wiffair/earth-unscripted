@@ -7,11 +7,23 @@ namespace EarthUnscripted.NewbridgePrototype
 {
     public sealed partial class NewbridgeWorld
     {
+        // Match ProfileRoadSectionRows at the same local XZ/source station.
+        // Legacy roads deliberately keep their exact scalar arithmetic.
+        static float JunctionRoadProbeOffset(Feature feature,float localStation,float fraction)
+        {
+            if(!LaneProfile.Has(feature))return feature.width*.5f*fraction+feature.roadCentreOffset;
+            var section=LaneProfile.AtLocal(feature,localStation);
+            return section.PavedWidth*.5f*fraction+section.PavedCentre;
+        }
+
         [Serializable] public sealed class JunctionGeometryEvidence
         {
+            public int unpublishedRoadProducerSamples;
+            public string roadPublicationDefinition="Both sample chunk and actual centreline producer (or source-core borrowed ribbon producer) must be active; absent producers are excluded, published producer holes remain failures.";
             public int roadColliderSamples,groundSupportSamples,paintVertices,junctions,pavingSamples,islandSamples,unpublishedRoadSamples,unpublishedPavingSamples,unpublishedPaintVertices;
             public float maximumRoadErrorMetres,maximumGroundGapMetres;
             public List<string> failures=new List<string>();
+            public List<string> failedRoadSampleDiagnostics=new List<string>();
         }
 
         /// <summary>
@@ -22,12 +34,50 @@ namespace EarthUnscripted.NewbridgePrototype
         public JunctionGeometryEvidence InspectJunctionGeometry(Vector3 centre,float radius,bool junctionMouthsOnly=false)
         {
             var evidence=new JunctionGeometryEvidence();
+            var stages=InspectJunctionGeometryStages(centre,radius,evidence,junctionMouthsOnly);
+            while(stages.MoveNext()){}
+            return evidence;
+        }
+
+        // Same complete QA census, cooperatively scheduled by native harnesses.
+        // The synchronous entry point remains for offline/editor verification.
+        public System.Collections.IEnumerator InspectJunctionGeometryStages(Vector3 centre,float radius,JunctionGeometryEvidence evidence,bool junctionMouthsOnly=false)
+        {
+            double slice=Time.realtimeSinceStartupAsDouble;
             bool Published(Vector3 point)=>chunks.TryGetValue(ChunkKey(point),out var published)&&published&&published.activeInHierarchy;
+            bool ProducerPublished(Feature feature,Vector3 a,Vector3 b,Vector3 point)
+            {
+                var middle=(a+b)*.5f;
+                var centreSource=AreaAt(middle.x,middle.z)??workingMap;
+                if(Published(middle)&&centreSource!=null&&(!HasCore(centreSource)||InCore(centreSource,point)))return true;
+                // A source-core edge can legitimately borrow a halo ribbon into
+                // the point's own published chunk. Use the producer's exact
+                // exterior-interval predicate, rather than requiring a distant
+                // centreline chunk for those independently published strips.
+                var pointSource=AreaAt(point.x,point.z)??workingMap;
+                if(pointSource==null||!HasCore(pointSource)||!InCore(pointSource,point))return false;
+                var key=ChunkKey(point);var ranges=SourceEdgeRanges(pointSource,feature,a,b,key.x*ChunkSize,key.y*ChunkSize);
+                for(int range=ranges.ownedCount;range<ranges.count;range++)
+                {var span=ranges.At(range);if(span.x<=.5f&&span.y>=.5f)return true;}
+                return false;
+            }
+            string ChunkState(Vector3 point)
+            {
+                var key=ChunkKey(point);bool registered=chunks.TryGetValue(key,out var root);
+                return key+" registered="+registered+" object="+(root?root.GetEntityId().ToString():"none")+" active="+(root&&root.activeInHierarchy);
+            }
+            string HitState(RaycastHit hit,Vector3 expected)
+            {
+                var node=hit.collider.transform;string owner="none";
+                for(int depth=0;node&&depth<16;depth++,node=node.parent)
+                    if(node.name.StartsWith("Generated chunk ",StringComparison.Ordinal)){owner=node.name+" object="+node.gameObject.GetEntityId()+" active="+node.gameObject.activeInHierarchy;break;}
+                return hit.collider.name+" owner="+owner+" worldChild="+hit.collider.transform.IsChildOf(transform)+" point="+hit.point.ToString("F5")+" deltaY="+(hit.point.y-expected.y).ToString("R")+" rayDistance="+hit.distance.ToString("R");
+            }
             // Numeric context intentionally extends past rendered coverage. Only
             // active, atomically published chunks promise physical support.
             // Keep every excluded sample visible in the evidence counters.
             var source=AreaAt(centre.x,centre.z)??workingMap;
-            if(source==null){evidence.failures.Add("No owned map");return evidence;}
+            if(source==null){evidence.failures.Add("No owned map");yield break;}
             var emptyRoad=new Batch("QA asphalt",asphalt,false);
             var emptyVerge=new Batch("QA verge",gravel,false);
             foreach(var feature in source.features)
@@ -50,11 +100,14 @@ namespace EarthUnscripted.NewbridgePrototype
                         var right=(rightA+rightB)*.5f;
                         foreach(float fraction in new[]{-.7f,0,.7f})
                         {
-                            var point=RoadSurfacePoint(feature,midpoint+right*(feature.width*.5f*fraction+feature.roadCentreOffset));
+                            float appliedOffset=JunctionRoadProbeOffset(feature,station+length*.5f,fraction);
+                            var point=RoadSurfacePoint(feature,midpoint+right*appliedOffset);
                             if(!Published(point)){evidence.unpublishedRoadSamples++;continue;}
+                            if(!ProducerPublished(feature,a,b,point)){evidence.unpublishedRoadSamples++;evidence.unpublishedRoadProducerSamples++;continue;}
                             bool supported=false,ground=false;
                             float roadError=float.MaxValue,groundGap=float.MaxValue;
-                            foreach(var hit in Physics.RaycastAll(point+Vector3.up*1.5f,Vector3.down,4))
+                            var roadHits=Physics.RaycastAll(point+Vector3.up*1.5f,Vector3.down,4);
+                            foreach(var hit in roadHits)
                             {
                                 if(!hit.collider.transform.IsChildOf(transform))continue;
                                 if(hit.collider.name=="Road asphalt")
@@ -71,6 +124,22 @@ namespace EarthUnscripted.NewbridgePrototype
                             evidence.roadColliderSamples++;
                             if(roadError<float.MaxValue)evidence.maximumRoadErrorMetres=Mathf.Max(evidence.maximumRoadErrorMetres,roadError);
                             if(!supported && evidence.failures.Count<80)evidence.failures.Add("Road support "+feature.sourceId+" at "+point+" error "+roadError);
+                            if(!supported && evidence.failedRoadSampleDiagnostics.Count<30)
+                            {
+                                // Failed probes only; acceptance and publication predicates stay unchanged.
+                                string profile="scalar width="+feature.width.ToString("R")+" travel="+feature.travelWidth.ToString("R")+" centre="+feature.roadCentreOffset.ToString("R");
+                                if(LaneProfile.Has(feature))
+                                {
+                                    var section=LaneProfile.AtLocal(feature,station+length*.5f);
+                                    profile="profile sourceStation="+LaneProfile.SourceStation(feature,station+length*.5f).ToString("R")+" pavedLeft="+section.PavedLeft.ToString("R")+" pavedRight="+section.PavedRight.ToString("R")+" lanes="+section.Lanes+" scalarWidth="+feature.width.ToString("R")+" scalarCentre="+feature.roadCentreOffset.ToString("R");
+                                }
+                                var diagnostic="road="+feature.sourceId+" segmentEndIndex="+index+" localStation="+station.ToString("R")+" length="+length.ToString("R")+" interpolation=0.5 fraction="+fraction.ToString("R")+" appliedOffset="+appliedOffset.ToString("R")+
+                                    " point="+point.ToString("F5")+" pointChunk="+ChunkState(point)+" centrelineMidpoint="+midpoint.ToString("F5")+" centrelineChunk="+ChunkState(midpoint)+" a="+a.ToString("F5")+" b="+b.ToString("F5")+" right="+right.ToString("F5")+
+                                    " sourceCore=["+source.coreMinX+","+source.coreMinZ+","+source.coreMaxX+","+source.coreMaxZ+"] "+profile+" rayOrigin="+(point+Vector3.up*1.5f).ToString("F5")+" rayLength=4 hitCount="+roadHits.Length;
+                                for(int hitIndex=0;hitIndex<Mathf.Min(roadHits.Length,24);hitIndex++)diagnostic+=" | hit["+hitIndex+"] "+HitState(roadHits[hitIndex],point);
+                                if(roadHits.Length>24)diagnostic+=" | remainingHits="+(roadHits.Length-24);
+                                evidence.failedRoadSampleDiagnostics.Add(diagnostic);
+                            }
                             if(!feature.bridge&&!feature.tunnel)
                             {
                                 evidence.groundSupportSamples++;
@@ -81,6 +150,7 @@ namespace EarthUnscripted.NewbridgePrototype
                         }
                     }
                     station+=length;
+                    if(Time.realtimeSinceStartupAsDouble-slice>=.003){yield return null;slice=Time.realtimeSinceStartupAsDouble;}
                 }
                 if(!inspected)continue;
                 evidence.junctions+=feature.junctions?.Length??0;
@@ -90,6 +160,7 @@ namespace EarthUnscripted.NewbridgePrototype
                 {
                     if(!Published(point)){evidence.unpublishedPaintVertices++;continue;}
                     evidence.paintVertices++;
+                    if(Time.realtimeSinceStartupAsDouble-slice>=.003){yield return null;slice=Time.realtimeSinceStartupAsDouble;}
                     if(feature.junctions==null)continue;
                     foreach(var join in feature.junctions)
                     {
@@ -120,10 +191,10 @@ namespace EarthUnscripted.NewbridgePrototype
                         if(hit.collider.name=="Terrain"&&hit.point.y>point.y+.015f)obstructed=true;
                     }
                     evidence.pavingSamples++;if(island)evidence.islandSamples++;
+                    if(Time.realtimeSinceStartupAsDouble-slice>=.003){yield return null;slice=Time.realtimeSinceStartupAsDouble;}
                     if((!supported||obstructed)&&evidence.failures.Count<80)evidence.failures.Add("Published paving support/terrain at "+point+" supported="+supported+" grass="+obstructed);
                 }
             }
-            return evidence;
         }
     }
 }

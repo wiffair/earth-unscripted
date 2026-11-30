@@ -54,7 +54,18 @@ namespace EarthUnscripted.Editor
                             double ms=data.GetSampleTimeMs(i);if(ms<2)continue;
                             samples.Add(new JObject{{"index",i},{"name",data.GetSampleName(i)},{"milliseconds",ms},{"children",data.GetSampleChildrenCount(i)}});
                         }
-                        rows.Add(new JObject{{"frame",frame.Item1},{"milliseconds",frame.Item2},{"elapsedSeconds",(frame.Item3-first)/1000},{"samples",samples}});
+                        // Repeated short queries can dominate a frame without any one
+                        // invocation passing the per-sample threshold above. These
+                        // inclusive totals overlap by nesting and must not be summed.
+                        var repeated=new Dictionary<string,Tuple<int,double,double>>();
+                        for(int i=0;i<data.sampleCount;i++)
+                        {
+                            string name=data.GetSampleName(i);double ms=data.GetSampleTimeMs(i);
+                            repeated.TryGetValue(name,out var prior);
+                            repeated[name]=Tuple.Create((prior?.Item1??0)+1,(prior?.Item2??0)+ms,Math.Max(prior?.Item3??0,ms));
+                        }
+                        var totals=new JArray(repeated.OrderByDescending(row=>row.Value.Item2).Take(40).Select(row=>new JObject{{"name",row.Key},{"count",row.Value.Item1},{"inclusiveTotalMilliseconds",row.Value.Item2},{"maximumMilliseconds",row.Value.Item3}}));
+                        rows.Add(new JObject{{"frame",frame.Item1},{"milliseconds",frame.Item2},{"elapsedSeconds",(frame.Item3-first)/1000},{"samples",samples},{"repeatedSamplesInclusiveNotAdditive",totals}});
                     }
                 var report=new JObject{{"firstFrame",ProfilerDriver.firstFrameIndex},{"lastFrame",ProfilerDriver.lastFrameIndex},{"validFrames",frames.Count},{"requestedHistoryFrames",historyFrames},{"coastalRefreshCpu",new JObject{{"stepsAtLeast0_01ms",coastSteps},{"maximumMilliseconds",coastMaximumMs},{"maximumFrame",coastMaximumFrame},{"totalMilliseconds",coastTotalMs}}},{"skipSeconds",skipSeconds},{"loadedWindowSeconds",(frames.Max(f=>f.Item3)-first)/1000},{"worstFrames",rows}};
                 File.WriteAllText(output,report.ToString());Debug.Log("PROFILER READBACK PASS "+frames.Count+" frames");EditorApplication.Exit(0);

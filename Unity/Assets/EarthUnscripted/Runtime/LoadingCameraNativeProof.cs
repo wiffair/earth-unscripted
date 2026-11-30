@@ -13,7 +13,7 @@ namespace EarthUnscripted
     /// <summary>
     /// Opt-in isolated QA observer for actual GameSession boot and LocationLoading
     /// retry. It never invokes CameraRendered/Camera.Render, assigns readiness,
-    /// substitutes factories or drives a car. Rendering must happen in real URP.
+    /// substitutes factories or drives a car. Rendering must happen in the actual configured pipeline.
     /// The separate QA product and external owned-process/privacy guard are mandatory.
     /// </summary>
     public sealed class LoadingCameraNativeProof : MonoBehaviour
@@ -46,23 +46,31 @@ namespace EarthUnscripted
         {
             public string name, status, bootStatus;
             public int clearingRenders, driveRenders, firstClearFrame = -1, firstDriveFrame = -1;
-            public int generationBeforeCancel, generationAfterCancel;
+            public int generationBeforeCancel, generationAfterCancel, secondDriveFrame=-1;
+            public bool immediateResumeGated, directMenuGated, hotloadContinuationGated,deferredResumeExecuted;
+            public double presentationStartupSeconds;
             public bool clearerBeforeFirstYield, ready, failed, handoff, oldSessionDestroyed;
         }
         [Serializable] sealed class EventRow
         {
-            public string kind, caseName, cameraName, bootStatus;
+            public string kind, caseName, cameraName, bootStatus, presentationDiagnostic;
             public int frame, traffic, police;
             public bool ready, failed, clearPresent, handoff;
-            public double realtimeSeconds;
+            public double realtimeSeconds, presentationStartupSeconds, presentationHandoffSeconds, firstSubmissionSeconds, secondSubmissionSeconds;
+            public int presentationSubmissions;
+            public bool presentationReady;
         }
         [Serializable] sealed class Report
         {
             public string recipe = Recipe, status, error, buildGUID, bindingSHA256, eventsSHA256;
+            public string graphicsMode, graphicsDevice;
+            public string deferredProfileBeforeSHA256, deferredProfileAfterSHA256;
+            public string deferredProfileContract="A separate fresh disposable driving profile permits normal autosave; cancellation and refusal input files remain byte-unchanged.";
+            public string errorDefinition="Unexpected runtime errors only; the single intentional future-schema refusal is matched by case, type, message, FailBoot stack, exact isolated path and file SHA, and counted separately.";
             public string scope = "Actual default-world GameSession boot/render lifecycle only; no physics, scenery or full-area acceptance.";
             public bool isolatedProfileUnchanged, refusedProfileUnchanged, noOrphanCameras,
                 noOrphanListeners, noOrphanLoadingOwners, bootstrapSuppressed;
-            public int runtimeErrors, sceneReloads, totalClearRenders, totalDriveRenders;
+            public int runtimeErrors, expectedProfileRefusalExceptions, sceneReloads, totalClearRenders, totalDriveRenders;
             public string[] captures;
             public FilePin[] captureFiles;
             public CaseResult[] cases;
@@ -77,9 +85,9 @@ namespace EarthUnscripted
         Camera currentClear;
         GameSession previousSession;
         StreamWriter events;
-        string validProfile, validProfileSHA, refusedProfile, refusedProfileSHA, nextCase;
+        string validProfile, validProfileSHA, refusedProfile, refusedProfileSHA, deferredProfile, nextCase;
         bool retryExpected, done;
-        int runtimeErrors, eventRows;
+        int runtimeErrors, expectedProfileRefusalExceptions, eventRows;
         double deadline;
 
         static void Require(bool condition, string reason)
@@ -157,8 +165,13 @@ namespace EarthUnscripted
         }
         void Logged(string message, string stack, LogType type)
         {
-            if (type == LogType.Error || type == LogType.Exception || type == LogType.Assert)
-                runtimeErrors++;
+            if (type != LogType.Error && type != LogType.Exception && type != LogType.Assert)return;
+            string expected="This career uses a newer schema ("+UnsupportedProfileSchemaVersion+"). Open it with a compatible build; this build will not save it.";
+            bool intentional=type==LogType.Exception&&expectedProfileRefusalExceptions==0&&current?.name=="profile-read-refusal"&&
+                (message==expected||message=="InvalidOperationException: "+expected)&&stack!=null&&stack.Contains("GameSession")&&stack.Contains("FailBoot")&&
+                refusedProfile!=null&&PlayerProfile.StoragePath==refusedProfile&&File.Exists(refusedProfile)&&Hash(refusedProfile)==refusedProfileSHA;
+            if(intentional){expectedProfileRefusalExceptions++;Record("expected-isolated-future-profile-refusal");return;}
+            runtimeErrors++;
         }
         void Update()
         {
@@ -178,6 +191,13 @@ namespace EarthUnscripted
                 handoff = session && session.BootDriveCameraRenderConfirmed,
                 traffic = session ? session.BootTrafficPrepared : 0,
                 police = session ? session.BootPatrolPrepared : 0,
+                presentationReady=session&&session.DrivePresentationReady,
+                presentationSubmissions=session?session.DrivePresentationSubmissions:0,
+                presentationStartupSeconds=session?session.DrivePresentationStartupSeconds:-1,
+                presentationHandoffSeconds=session?session.DrivePresentationReadySeconds:-1,
+                firstSubmissionSeconds=session?session.DrivePresentationFirstSubmissionSeconds:-1,
+                secondSubmissionSeconds=session?session.DrivePresentationSecondSubmissionSeconds:-1,
+                presentationDiagnostic=session?session.DrivePresentationDiagnostic:"",
                 bootStatus = session ? session.BootStatus : ""
             }));
             events.Flush();
@@ -187,6 +207,22 @@ namespace EarthUnscripted
             if (done || current == null || !session) return;
             if (camera == currentClear)
             {
+                if(session.BootReady&&!session.World.IsCircuit&&!current.immediateResumeGated)
+                {
+                    Require(session.PreparingDrivePresentation&&!session.DrivePresentationReady&&session.Menu&&!session.Started,
+                        "fresh actual Ready remains paused before its first current View draw");
+                    session.ResumeDrive();current.immediateResumeGated=session.Menu&&!session.Started&&!session.PreparingStart;
+                    session.SetMenu(false);current.directMenuGated=session.Menu&&!session.Started;
+                    session.SendMessage("FinishResumeDrive",SendMessageOptions.RequireReceiver);
+                    current.hotloadContinuationGated=session.Menu&&!session.Started&&!session.PreparingStart;
+                    Require(current.immediateResumeGated&&current.directMenuGated&&current.hotloadContinuationGated,
+                        "immediate Resume/direct menu/hotload continuation stay paused before real render");
+                    if(current.name!="deferred-resume")session.CancelDrivePresentationResume();
+                    // The separate deferred case retains the genuine continuation
+                    // through actual reload + render callbacks; no rendered state
+                    // or factory readiness is assigned by the verifier.
+                    Record("actual-presentation-entry-paths-gated");
+                }
                 if (current.firstClearFrame < 0) current.firstClearFrame = Time.frameCount;
                 current.clearingRenders++; report.totalClearRenders++;
                 // Record first clear and sparse follow-up, keeping traces bounded.
@@ -197,6 +233,9 @@ namespace EarthUnscripted
             {
                 if (current.firstDriveFrame < 0) current.firstDriveFrame = Time.frameCount;
                 current.driveRenders++; report.totalDriveRenders++;
+                if(current.driveRenders==2)current.secondDriveFrame=Time.frameCount;
+                if(current.driveRenders<=2&&!session.World.IsCircuit)
+                    Require(!session.DrivePresentationReady&&session.Menu,"actual first two render callbacks stay covered and paused");
                 if (current.driveRenders <= 2) Record("actual-drive-render", camera);
             }
         }
@@ -227,6 +266,7 @@ namespace EarthUnscripted
             {
                 Require(!previousSession, "Prior session really destroyed by scene reload");
                 report.sceneReloads++;
+                if(nextCase=="destroy-during-prepare")PlayerProfile.StorageOverride=validProfile;
                 CreateActualSession(nextCase);
                 current.oldSessionDestroyed = true;
             }
@@ -340,7 +380,12 @@ namespace EarthUnscripted
             Require(session.BootReady && !session.BootFailed, "Real default world reaches Ready");
             yield return WaitUntilActual(() => session.BootDriveCameraRenderConfirmed && current.driveRenders > 0,
                 "Actual current driving-camera render handoff");
-            yield return TwoFrames();
+            yield return WaitUntilActual(()=>session.DrivePresentationReady,"two actual current View submissions plus later Update");
+            Require(current.immediateResumeGated&&current.directMenuGated&&current.hotloadContinuationGated&&
+                session.DrivePresentationSubmissions>=2&&Time.frameCount>current.secondDriveFrame&&session.Menu,
+                "presentation readiness follows distinct actual callbacks and later Update");
+            current.presentationStartupSeconds=session.DrivePresentationStartupSeconds;
+            Record("actual-presentation-ready-after-update");
             Require(!session.BootClearingCameraPresent && !currentClear && All<Camera>().Length == 1 &&
                 All<Camera>().Count(camera => camera.isActiveAndEnabled && camera.CompareTag("MainCamera")) == 1 &&
                 All<AudioListener>().Count(listener => listener.isActiveAndEnabled) == 1,
@@ -350,6 +395,23 @@ namespace EarthUnscripted
             current.ready = true; current.handoff = true; current.status = "PASS_ACTUAL_HANDOFF";
             Record("actual-current-render-handoff-confirmed");
             yield return Capture("successful-normal-menu");
+
+            Require(Hash(validProfile)==validProfileSHA,"Cancellation and paused handoff preserve their input profile");
+            deferredProfile=Path.Combine(output,"deferred-drive-profile.json");
+            File.Copy(validProfile,deferredProfile);
+            report.deferredProfileBeforeSHA256=Hash(deferredProfile);
+            PlayerProfile.StorageOverride=deferredProfile;
+            RetryActualLocation("deferred-resume");
+            yield return WaitUntilActual(()=>!retryExpected&&session&&session!=previousSession&&session.DrivePresentationReady&&session.Started&&!session.Menu,
+                "Actual deferred FinishResumeDrive executes after submissions, later Update and loader completion");
+            Require(current.immediateResumeGated&&current.directMenuGated&&current.hotloadContinuationGated&&session.DrivePresentationSubmissions>=2&&Time.frameCount>current.secondDriveFrame,
+                "Deferred continuation never entered drive before actual current-view handoff");
+            current.deferredResumeExecuted=true;current.ready=true;current.handoff=true;current.presentationStartupSeconds=session.DrivePresentationStartupSeconds;
+            current.status="PASS_ACTUAL_DEFERRED_RESUME_DEFAULT_WORLD";Record("actual-deferred-continuation-executed");
+            // Ready actors belong to the scene after the atomic commit. Retry
+            // reloads that scene and checks the previous session was destroyed.
+            // Destroying only the Ready session is not the scene-cleanup contract;
+            // SetMenu(true) would also save this intentionally unchanged fixture.
 
             RetryActualLocation("destroy-during-prepare");
             yield return WaitUntilActual(() => !retryExpected && session && session != previousSession &&
@@ -376,6 +438,7 @@ namespace EarthUnscripted
                 current.clearingRenders > 0 && All<Camera>().Length == 1 && All<AudioListener>().Length == 0 &&
                 All<VehicleController>().Length == 0, "Actual read refusal retains rendered existing error UI");
             Require(Hash(refusedProfile) == refusedProfileSHA, "Refused isolated file was not rewritten");
+            Require(expectedProfileRefusalExceptions==1,"Exactly one explicitly injected future-schema refusal was observed; all other errors remain failures");
             current.failed = true; current.bootStatus = session.BootStatus;
             current.status = "PASS_ACTUAL_PROFILE_REFUSAL";
             yield return Capture("profile-read-refusal-error-ui");
@@ -396,16 +459,21 @@ namespace EarthUnscripted
             SceneManager.sceneLoaded -= Reloaded;
             events?.Flush(); events?.Dispose(); events = null;
             report.status = pass ? "PASS_ACTUAL_LOADING_LIFECYCLE_ONLY" : "FAIL";
-            report.error = error; report.runtimeErrors = runtimeErrors;
+            report.error = error; report.runtimeErrors = runtimeErrors;report.expectedProfileRefusalExceptions=expectedProfileRefusalExceptions;report.graphicsMode=GameGraphics.Name;report.graphicsDevice=SystemInfo.graphicsDeviceType.ToString();
             report.buildGUID = Application.buildGUID; report.bindingSHA256 = bindingSHA;
             report.eventsSHA256 = ownsOutput ? Hash(Path.Combine(output, "render-events.jsonl")) : "missing";
             report.isolatedProfileUnchanged = validProfile != null && Hash(validProfile) == validProfileSHA;
+            report.deferredProfileAfterSHA256=deferredProfile!=null?Hash(deferredProfile):"not-run";
             report.refusedProfileUnchanged = refusedProfile != null && Hash(refusedProfile) == refusedProfileSHA;
             report.bootstrapSuppressed = GameSession.SuppressAutomaticLaunch;
             report.cases = cases.ToArray(); report.captures = captures.ToArray();
             report.captureFiles = capturePins.ToArray();
             if (runtimeErrors != 0 || !report.isolatedProfileUnchanged || !report.refusedProfileUnchanged ||
-                !report.bootstrapSuppressed) report.status = "FAIL";
+                !report.bootstrapSuppressed)
+            {
+                report.status = "FAIL";
+                if(string.IsNullOrEmpty(report.error))report.error="Unexpected errors or isolated input preservation/bootstrap suppression check failed; inspect individual receipt fields.";
+            }
             if (ownsOutput) File.WriteAllText(Path.Combine(output, "receipt.json"), JsonUtility.ToJson(report, true));
             Application.Quit(report.status == "PASS_ACTUAL_LOADING_LIFECYCLE_ONLY" ? 0 : 1);
         }

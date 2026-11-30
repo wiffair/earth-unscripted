@@ -119,7 +119,7 @@ namespace EarthUnscripted.NewbridgePrototype
                 var timing=new ChunkTiming();
                 foreach(var batch in new[]{walls,roofs})
                 {
-                    var watch=Stopwatch.StartNew();batch.PublishVisual(scenery.transform,timing);RecordGenerationSlice("Deferred building mesh publication",watch.Elapsed.TotalMilliseconds);yield return null;
+                    yield return batch.PublishSliced(scenery.transform,timing,false,(stage,ms)=>RecordGenerationSlice("Deferred building "+stage,ms));yield return null;
                 }
                 if(!work.Root)yield break;
                 scenery.SetActive(true);published=true;

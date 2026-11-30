@@ -5,6 +5,10 @@
 #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/LitData.hlsl"
 #undef GetSurfaceAndBuiltinData
 #undef ApplyVertexModification
+// Private Beta33 diagnostic only; zero is the ordinary game path.
+// Global rather than material property: the explicit private helper saves/restores it.
+float _EarthUnscriptedQATransparentBakedGI;
+float _EarthUnscriptedCoveredAmbientSuppression;
 TEXTURE2D(_BaseMap);SAMPLER(sampler_BaseMap);
 TEXTURE2D(_BumpMap);SAMPLER(sampler_BumpMap);
 TEXTURE2D(_AlphaMap);SAMPLER(sampler_AlphaMap);
@@ -54,6 +58,11 @@ void ApplyVertexModification(AttributesMesh input,float3 normalWS,inout float3 p
 void GetSurfaceAndBuiltinData(FragInputs input,float3 V,inout PositionInputs posInput,out SurfaceData surfaceData,out BuiltinData builtinData)
 {
     EUDefaultSurface(input,V,posInput,surfaceData,builtinData);
+#if defined(_SURFACE_TYPE_TRANSPARENT)
+    float qaBakedGiWeight=1-saturate(max(_EarthUnscriptedQATransparentBakedGI,_EarthUnscriptedCoveredAmbientSuppression));
+    builtinData.bakeDiffuseLighting*=qaBakedGiWeight;
+    builtinData.backBakeDiffuseLighting*=qaBakedGiWeight;
+#endif
     float3 world=GetAbsolutePositionWS(input.positionRWS);
     float3 normal=normalize(input.tangentToWorld[2]);
     float2 uv=input.texCoord0.xy*_BaseMap_ST.xy+_BaseMap_ST.zw;

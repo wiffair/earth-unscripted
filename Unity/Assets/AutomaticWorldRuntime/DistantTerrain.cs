@@ -143,7 +143,7 @@ namespace EarthUnscripted.NewbridgePrototype
                 }
                 if(!view){yield return null;continue;}
                 if(coastalVisualSuppressionPending){yield return null;continue;}
-                int revision=fineTerrainVisibilityRevision+roadWaterSourceRevision+coastalRevision+farPatchRevision;
+                int revision=fineTerrainVisibilityRevision+roadWaterSourceRevision+coastalRevision+farPatchRevision+landCoverRevision;
                 if(farPatch!=null && (revision!=lastRevision || Vector3.Distance(view.transform.position,lastEye)>64))
                 {
                     lastRevision=revision;lastEye=view.transform.position;
@@ -259,10 +259,21 @@ namespace EarthUnscripted.NewbridgePrototype
             // Do not publish a mesh mixing pre-coast and carved elevations.
             if(coastAtStart!=coastalRevision||!ReferenceEquals(patch,farPatch))yield break;
             DistantTerrainBuildPhase="publication";slice.Restart();
-            var mesh=new Mesh{name="Visible distant terrain",indexFormat=IndexFormat.UInt32};mesh.SetVertices(vertices);mesh.SetTriangles(triangles,0);mesh.RecalculateNormals();mesh.RecalculateBounds();
-            var root=new GameObject("Distant terrain — visual only");root.AddComponent<MeshFilter>().sharedMesh=mesh;root.AddComponent<EarthUnscripted.GeneratedMeshOwner>().Mesh=mesh;
-            var renderer=root.AddComponent<MeshRenderer>();renderer.sharedMaterial=grass;renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;
-            if(farRoot){ownedRoots.Remove(farRoot);DestroyChunk(farRoot);}farRoot=root;publishedFarFallback=residentFallback;publishedCoastRevision=coastAtStart;ownedRoots.Add(root);
+            var root=new GameObject("Distant terrain — visual only");root.SetActive(false);ownedRoots.Add(root);
+            var groups=new Dictionary<int,List<int>>();
+            for(int i=0;i<triangles.Count;i+=3)
+            {
+                if(i%384==0&&slice.Elapsed.TotalMilliseconds>2){yield return null;if(coastAtStart!=coastalRevision||!ReferenceEquals(patch,farPatch))yield break;slice.Restart();}
+                var centre=(vertices[triangles[i]]+vertices[triangles[i+1]]+vertices[triangles[i+2]])/3;
+                int code=ApproximateGroundClassAt(centre.x,centre.z);
+                if(!groups.TryGetValue(code,out var indices))groups[code]=indices=new List<int>();
+                indices.Add(triangles[i]);indices.Add(triangles[i+1]);indices.Add(triangles[i+2]);
+            }
+            foreach(var pair in groups)
+            {var batch=new Batch("Visible distant terrain "+pair.Key,GroundMaterial(pair.Key),vertices,pair.Value);yield return batch.PublishSliced(root.transform,new ChunkTiming(),false,(stage,ms)=>RecordGenerationSlice("Distant terrain "+stage,ms));}
+            if(coastAtStart!=coastalRevision||!ReferenceEquals(patch,farPatch)){ownedRoots.Remove(root);DestroyChunk(root);yield break;}
+            foreach(var renderer in root.GetComponentsInChildren<MeshRenderer>(true)){renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;}root.SetActive(true);
+            if(farRoot){ownedRoots.Remove(farRoot);DestroyChunk(farRoot);}farRoot=root;publishedFarFallback=residentFallback;publishedCoastRevision=coastAtStart;
             publishedGroundVertices=vertices;publishedGroundTriangles=triangles;publishedGroundCells=groundCells;publishedGroundGrid=patch;
             sceneryGroundRevision++;
             RecordGenerationSlice("Distant mesh publication",slice.Elapsed.TotalMilliseconds);

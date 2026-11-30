@@ -13,26 +13,29 @@ namespace EarthUnscripted
         void FixedUpdate()
         {
             if(!Car||Car.StartLocked||Time.timeScale==0)return;
+            Car.BindEngineer(Session,true,Car==Session.Car);
+            if(Car.Engineering.TryPitDrive(Route,out var pitCommand)){Car.NetworkSteer=pitCommand.Steer;Car.NetworkThrottle=pitCommand.Throttle;Car.NetworkBrake=pitCommand.Brake;Car.NetworkHandbrake=pitCommand.Handbrake;return;}
             float dt=Time.fixedDeltaTime;float d=Route.Closest(Car.Body.position,out float lateral,out float separation);float width=Route.Width(d);
             // Authored pavement, including pit aprons, determines surface grip.
             // Route width remains a navigation hint, not a replacement collider.
             var authored=Session.World.Route.Region?.CircuitRoadSurfaces;
             bool onRoad=authored!=null?authored.TryHeight(Car.Body.position.x,Car.Body.position.z,out _):separation<width*.5f+2;
-            var surfaceWeather=Session.Conditions.ApplySurface(Car);Car.Grip=(onRoad?1:.65f)*WeatherSurfaceRules.Grip(surfaceWeather,Car.Metrics.Model==3)*Car.TyreFactor;Car.RoadSurface=onRoad;
-            Car.Visual.WiperRain=Session.Conditions.RainAt(Car.Body.position);Car.Visual.SetAutomaticLights(Session.Conditions.Daylight<.55f||Session.Conditions.Rain>.2f);
-            float speed=Car.AbsoluteSpeed,maxSpeed=Car.SpeedLimit*(Difficulty==0?.65f:Difficulty==2?.86f:.78f);float target=maxSpeed,curvature=0;
+            var surfaceWeather=Session.Conditions.ApplySurface(Car);Car.Grip=(onRoad?1:Car.PhysicalModelActive?Car.OffroadGripFactor:.65f)*WeatherSurfaceRules.Grip(surfaceWeather,Car.IsRacingHardware,onRoad)*Car.TyreFactor;Car.RoadSurface=onRoad;
+            Car.Visual.WiperRain=Session.Conditions.RainAt(Car.Body.position);Car.Visual.SetAutomaticLights(Session.Conditions.Daylight<.55f||Session.Conditions.Rain>.2f||(Session.Conditions.Shelter?.Index?.Probe(Car.Body.position).Covered??false));
+            var physical=Car.PhysicalModelActive?Car.CapturePhysicalCapability():null;float effectiveGrip=physical!=null?physical.GripMultiplier:Car.Grip;float previewDeceleration=physical!=null?Mathf.Max(.05f,Mathf.Min(physical.BrakeForcePerUnitNewtons/Car.Body.mass,1.05f*effectiveGrip*9.81f)*.75f):7*Car.BrakeFactor;
+            float speed=Car.AbsoluteSpeed,maxSpeed=Car.SpeedLimit*(Difficulty==0?.65f:Difficulty==2?.86f:.78f);float target=Mathf.Min(maxSpeed,Car.Engineering.PitApproachSpeedCap(Route)),curvature=0;
             foreach(float look in new[]{0f,12f,25f,45f,70f})
             {
                 float k=Vector3.Angle(Route.Forward(d+look-6),Route.Forward(d+look+6))*Mathf.Deg2Rad/12;curvature=Mathf.Max(curvature,k);
-                float corner=Mathf.Sqrt(9.81f*Mathf.Max(.3f,Car.Grip)/Mathf.Max(.001f,k))*(Difficulty==0?.72f:Difficulty==2?.93f:.82f);
-                target=Mathf.Min(target,Mathf.Sqrt(corner*corner+2*7*Car.BrakeFactor*Mathf.Max(0,look-5)));
+                float corner=Mathf.Sqrt(9.81f*Mathf.Max(physical!=null?.0001f:.3f,effectiveGrip)/Mathf.Max(.001f,k))*(Difficulty==0?.72f:Difficulty==2?.93f:.82f);
+                target=Mathf.Min(target,Mathf.Sqrt(corner*corner+2*previewDeceleration*Mathf.Max(0,look-5)));
             }
             float raceFriction=0,raceAero=0,raceCurvature=0;
-            if(Car.Metrics.Model==3)
+            if(Car.IsRacingHardware)
             {
-                raceFriction=Mathf.Max(.1f,Car.Grip*Car.RaceTyres.Grip(Car.SurfaceWetness)*(1-Car.Damage*.002f));
+                raceFriction=physical!=null?Mathf.Max(.0001f,1.05f*physical.GripMultiplier):Mathf.Max(.1f,Car.Grip*Car.RaceTyres.Grip(Car.SurfaceWetness)*(1-Car.Damage*.002f));
                 raceAero=(1.8f+Car.RaceSetup.frontWing+Car.RaceSetup.rearWing)/Car.Body.mass;
-                float deceleration=Mathf.Min(7*Car.BrakeFactor,raceFriction*9.81f*.7f);
+                float deceleration=Mathf.Min(previewDeceleration,raceFriction*9.81f*.7f);
                 float preview=Core.RaceDrivingRules.PreviewMetres(speed,deceleration);target=Mathf.Min(target,Core.RaceDrivingRules.VisibleStoppingSpeed(deceleration));
                 // Short source segments can have sharper curvature than a12m mean.
                 // Bounded257samples cover actual stopping distance without changing route data.
@@ -71,7 +74,7 @@ namespace EarthUnscripted
             float steering=Mathf.Atan2(2*2.72f*Car.WheelbaseScale*local.x,Mathf.Max(1,local.x*local.x+local.z*local.z))*Mathf.Rad2Deg;
             float limit=Mathf.Lerp(30,10,Mathf.Clamp01(Mathf.Abs(Car.Speed)/48));Car.NetworkSteer=Mathf.Clamp(steering/limit,-1,1);
             Car.NetworkThrottle=Mathf.Clamp01((target-Car.Speed)*.18f)*(Mathf.Abs(Car.NetworkSteer)>.15f?.48f:.85f);
-            if(Car.Metrics.Model==3)Car.NetworkThrottle=Mathf.Min(Car.NetworkThrottle,Core.RaceDrivingRules.RearThrottleBudget(speed,raceCurvature,raceFriction,raceAero,Car.Body.mass,Car.PowerFactor*Car.RaceSetup.finalDrive,Mathf.Abs(Car.Slip),Mathf.Max(0,Car.RearPowerSlip)));
+            if(Car.IsRacingHardware)Car.NetworkThrottle=Mathf.Min(Car.NetworkThrottle,Core.RaceDrivingRules.RearThrottleBudget(speed,raceCurvature,raceFriction,raceAero,Car.Body.mass,(physical!=null?Mathf.Max(.0001f,physical.DriveForceNewtons(speed)/8600):Car.PowerFactor*Car.RaceSetup.finalDrive),Mathf.Abs(Car.Slip),Mathf.Max(0,Car.RearPowerSlip)));
             Car.NetworkBrake=Mathf.Clamp01((Car.Speed-target)*.35f);Car.NetworkHandbrake=target<.5f&&speed<1?1:0;
             if(speed<2.5f&&target>4)stuck+=dt;else stuck=Mathf.Max(0,stuck-dt*2);
             if(stuck>2&&stuck<4){Car.NetworkThrottle=0;Car.NetworkBrake=.6f;Car.NetworkHandbrake=0;Car.NetworkSteer=-Mathf.Sign(lateral)*.65f;}

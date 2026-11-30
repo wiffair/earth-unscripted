@@ -41,6 +41,13 @@ namespace EarthUnscripted.Core
         public float Brake { get; private set; }
         float stoppedHold;
         public void Reset(){Reverse=false;Power=Brake=stoppedHold=0;}
+        // Explicit gears: brake stays brake, including at a standstill. Both
+        // pedals may be used together for manual heel-and-toe operation.
+        public void TickExplicit(float throttle,float brake,bool reverse)
+        {
+            if(float.IsNaN(throttle)||float.IsInfinity(throttle)||float.IsNaN(brake)||float.IsInfinity(brake))throw new ArgumentOutOfRangeException("explicit pedal input");
+            Reverse=reverse;Power=(reverse?-1:1)*DrivingMath.Clamp(throttle,0,1);Brake=DrivingMath.Clamp(brake,0,1);stoppedHold=0;
+        }
         public void Tick(float throttle,float brake,float speed,float dt,bool handbrake)
         {
             Power=Brake=0;

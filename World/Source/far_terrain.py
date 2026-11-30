@@ -158,7 +158,7 @@ def coastal_geometry(elements, frame, bounds):
 
 
 def prepare_coast(self,request):
-    import urllib.parse
+    from osm_sources import acquire
     from area_pipeline import fetch,atomic_json
     cx=round(request['x']/4096)*4096;cz=round(request['z']/4096)*4096
     target=self.root/f'coast-{cx}-{cz}-v1.json'
@@ -166,12 +166,12 @@ def prepare_coast(self,request):
     bounds=[cx-16000,cz-16000,cx+16000,cz+16000]
     west,south,east,north=self.frame.geographic_bounds(bounds);bbox=f'{south},{west},{north},{east}'
     query=f'[out:json][timeout:35];(way[natural=coastline]({bbox});way[natural=beach]({bbox});relation[natural=beach]({bbox}););out body geom;'
-    raw=self.raw/f'coast-{cx}-{cz}-v1-osm.json';errors=[]
-    for endpoint in ['https://overpass.atownsend.org.uk/api/interpreter','https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter']:
-        try:
-            fetch(raw,endpoint,self.event,urllib.parse.urlencode({'data':query}).encode());break
-        except Exception as error:errors.append(str(error))
-    else:raise RuntimeError('Coastline source unavailable:'+str(errors))
+    raw=self.raw/f'coast-{cx}-{cz}-v1-osm.json'
+    # An inland window legitimately has no coastline or mapped beaches. Only
+    # this optional feature query accepts an empty, complete OSM response;
+    # fetch still rejects remarks and incomplete geometry. Share the scoped
+    # mirrors/cache/outage handling used for other world map acquisition.
+    acquire(raw,self.frame,query,fetch,self.event,(south,west,north,east),allow_empty_osm=True)
     result=coastal_geometry(json.loads(raw.read_text())['elements'],self.frame,bounds)
     result.update(centreX=cx,centreZ=cz,radius=16000,seaLevel=.18-self.frame.height_origin,attribution='©OpenStreetMap contributors;coastline and mapped beach surfaces')
     atomic_json(target,result)

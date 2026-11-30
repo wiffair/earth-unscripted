@@ -12,7 +12,7 @@ namespace EarthUnscripted
         GeoRoad NextPatrolRoad(GeoRegion region,GeoRoad from,int travel,out int nextTravel)
         {
             var key=(from.id,travel);if(patrolChoices.TryGetValue(key,out var chosen)){nextTravel=chosen.direction;return chosen.road;}
-            nextTravel=travel;var next=region.Next(from,ref nextTravel,networkRandom);if(next==from)next=null;
+            nextTravel=travel;if(signalStopDiagnostics)signalRouteSelectionRequests++;var next=region.Next(from,ref nextTravel,networkRandom);if(next==from)next=null;
             if(next!=null)
             {var end=region.RoadPoint(from,travel>0?from.length:0,out _);var begin=region.RoadPoint(next,nextTravel>0?0:next.length,out _);if(Vector3.Distance(end,begin)>1)next=null;}
             if(patrolChoices.Count>=64)return null;patrolChoices.Add(key,(next,nextTravel));return next;

@@ -17,6 +17,99 @@ namespace EarthUnscripted
         internal static void RestoreDrivingRendering()=>OnDemandRendering.renderFrameInterval=1;
         SessionBootClearingCamera bootClearingCamera;
         bool bootCameraOwnerDisposed;
+        readonly DrivePresentationState drivePresentation = new DrivePresentationState();
+        int pendingPresentationResume, pendingPresentationGeneration;
+        bool presentationRearm,presentationSubscribed;
+        void SubscribeDrivePresentation()
+        {
+            if(presentationSubscribed||bootCameraOwnerDisposed||!isActiveAndEnabled)return;
+            RenderPipelineManager.endCameraRendering+=DrivePresentationRendered;presentationSubscribed=true;
+        }
+        void UnsubscribeDrivePresentation()
+        {
+            if(!presentationSubscribed)return;
+            RenderPipelineManager.endCameraRendering-=DrivePresentationRendered;presentationSubscribed=false;
+        }
+        void DrivePresentationRendered(ScriptableRenderContext context,Camera rendered)=>ObserveDrivePresentationRender(rendered);
+        public bool DrivePresentationReady => drivePresentation.Ready;
+        public bool PreparingDrivePresentation => BootReady && drivePresentation.Waiting;
+        public bool DrivePresentationFailed => BootReady && !drivePresentation.Waiting && !drivePresentation.Ready;
+        public string DrivePresentationIssue => DrivePresentationFailed?"Could not prepare the driving view. Try again.":drivePresentation.Issue;
+        public string DrivePresentationDiagnostic => drivePresentation.Issue;
+        public int DrivePresentationSubmissions => drivePresentation.Submissions;
+        public double DrivePresentationFirstSubmissionSeconds => drivePresentation.Submissions>0?drivePresentation.FirstSubmission-drivePresentation.Began:-1;
+        public double DrivePresentationSecondSubmissionSeconds => drivePresentation.Submissions>1?drivePresentation.SecondSubmission-drivePresentation.Began:-1;
+        public double DrivePresentationReadySeconds => drivePresentation.Ready?drivePresentation.Completed-drivePresentation.Began:-1;
+
+        public double DrivePresentationStartupSeconds => drivePresentation.Ready?drivePresentation.Completed-bootBegan:-1;
+
+        bool HoldForDrivePresentation(int intent=1)
+        {
+            if(DrivePresentationReady)return false;
+            if(drivePresentation.Waiting){pendingPresentationResume=intent;pendingPresentationGeneration=bootGeneration;}
+            return true;
+        }
+        public void RetryDrivePresentation()
+        {
+            if(!BootReady||!Menu||!isActiveAndEnabled||bootCameraOwnerDisposed)return;
+            pendingPresentationResume=0;
+            drivePresentation.Begin(bootGeneration,Time.realtimeSinceStartupAsDouble);
+        }
+        public void CancelDrivePresentationResume()=>pendingPresentationResume=0;
+        void ArmDrivePresentation(int generation)
+        {
+            drivePresentation.Begin(generation,Time.realtimeSinceStartupAsDouble);
+            SubscribeDrivePresentation();
+            if(World&&World.IsCircuit)drivePresentation.Bypass(generation,Time.realtimeSinceStartupAsDouble,"Circuit presentation gate bypass");
+            else if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)
+                drivePresentation.Bypass(generation,Time.realtimeSinceStartupAsDouble,"Headless null graphics bypass; no render confirmed");
+        }
+        void PauseForPresentation()
+        {
+            bool transition=!Menu;
+            Menu=true;Time.timeScale=0;Input.ParkingInputAllowed=false;Feedback.Driving=false;
+            if(transition){GetComponent<Radio.CarRadio>()?.SynchronizeMenuPause();Feedback.StopAll();}
+        }
+        void AdvanceDrivePresentation()
+        {
+            if(!BootReady||bootCameraOwnerDisposed)return;
+            if(presentationRearm){presentationRearm=false;ArmDrivePresentation(bootGeneration);}
+            var camera=View?View.GetComponent<Camera>():null;
+            Camera identity=camera&&camera.isActiveAndEnabled&&!camera.targetTexture?camera:null;
+            // Replacing/disabling a previously warmed View requires fresh submissions.
+            if(drivePresentation.Ready&&drivePresentation.Camera!=null&&!ReferenceEquals(identity,drivePresentation.Camera))
+                drivePresentation.Begin(bootGeneration,Time.realtimeSinceStartupAsDouble);
+            drivePresentation.Observe(bootGeneration,identity);
+            bool wasWaiting=drivePresentation.Waiting;
+            drivePresentation.Advance(bootGeneration,Time.frameCount,Time.realtimeSinceStartupAsDouble);
+            if(wasWaiting&&!drivePresentation.Waiting)
+                Debug.Log($"Driving presentation {(drivePresentation.Ready?"CPU submissions ready":"failed")}: submissions={drivePresentation.Submissions}, startupSeconds={DrivePresentationStartupSeconds:F3}, issue={drivePresentation.Issue}");
+            if(drivePresentation.Waiting||DrivePresentationFailed)PauseForPresentation();
+            if(DrivePresentationFailed)pendingPresentationResume=0;
+            if(drivePresentation.Ready&&pendingPresentationResume!=0&&!LocationLoading.Busy)
+            {
+                int intent=pendingPresentationResume;pendingPresentationResume=0;
+                if(pendingPresentationGeneration!=bootGeneration)return;
+                if(intent==2)FinishResumeDrive();else if(intent==3)SetMenu(false);else ResumeDrive();
+            }
+        }
+        internal void ObserveDrivePresentationRender(Camera rendered)
+        {
+            if(!isActiveAndEnabled||!BootReady||!View||rendered!=View.GetComponent<Camera>()||
+                !rendered||!rendered.isActiveAndEnabled||rendered.targetTexture)return;
+            // Reacquire in the callback too: Update may precede camera replacement.
+            var identity=rendered;
+            if(drivePresentation.Ready&&drivePresentation.Camera!=null&&!ReferenceEquals(identity,drivePresentation.Camera))
+            {drivePresentation.Begin(bootGeneration,Time.realtimeSinceStartupAsDouble);PauseForPresentation();}
+            drivePresentation.Observe(bootGeneration,identity);
+            drivePresentation.Render(bootGeneration,identity,Time.frameCount,Time.realtimeSinceStartupAsDouble);
+        }
+        void OnDisable()
+        {
+            pendingPresentationResume=0;presentationRearm=true;drivePresentation.Suspend();UnsubscribeDrivePresentation();
+            if(BootReady)PauseForPresentation();
+        }
+
         string bootCameraIssue = "";
 
         /// <summary>Render diagnostics only, never boot/world readiness authority.</summary>
@@ -43,6 +136,7 @@ namespace EarthUnscripted
 
         void BeginBootClearingCamera(int generation)
         {
+            pendingPresentationResume=0;drivePresentation.Suspend();
             EnsureBootClearingCamera();
             if (!bootClearingCamera) return;
             try { bootClearingCamera.Begin(generation); }
@@ -64,6 +158,7 @@ namespace EarthUnscripted
         /// <summary>Called inside the no-yield Ready commit, after actor activation.</summary>
         void ObserveReadyBootDriveCamera(int generation)
         {
+            ArmDrivePresentation(generation);
             if (bootCameraOwnerDisposed || !bootClearingCamera || !BootReady || !View) return;
             var actualCamera = View.GetComponent<Camera>();
             if (!bootClearingCamera.ObserveReadyDrive(generation, actualCamera))
@@ -74,6 +169,7 @@ namespace EarthUnscripted
         {
             // Set first: CancelBootWorker during OnDestroy must not create a new child.
             bootCameraOwnerDisposed = true;
+            pendingPresentationResume=0;drivePresentation.Dispose();UnsubscribeDrivePresentation();
             if (bootClearingCamera) bootClearingCamera.DisposeOwned();
             bootClearingCamera = null;
         }
@@ -177,6 +273,9 @@ namespace EarthUnscripted
 
         void CameraRendered(ScriptableRenderContext context, Camera rendered)
         {
+            if(state.Waiting&&owner&&owner.BootReady&&owner.View&&rendered&&
+                rendered==owner.View.GetComponent<Camera>()&&rendered!=expectedDrive)
+                ObserveReadyDrive(expectedGeneration,rendered);
             if (rendered == clearing) ClearingRenderCount++;
             if (!owner || !owner.isActiveAndEnabled || !owner.BootReady || !owner.View ||
                 rendered != expectedDrive || rendered != owner.View.GetComponent<Camera>() ||
@@ -191,6 +290,8 @@ namespace EarthUnscripted
                 clearing = null;
             }
             expectedDrive = null;
+            // Presentation observation has its own session-owned subscription;
+            // failure to allocate this optional clearer cannot strand that gate.
             Unsubscribe();
         }
 

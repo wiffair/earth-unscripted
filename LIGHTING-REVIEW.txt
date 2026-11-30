@@ -1,0 +1,14 @@
+ROAD CAR LIGHTS AND BODY FIT — 28 NOVEMBER 2026
+
+Mac HD road-lamp revision: 50628 channel/emission/mount-face/damage-repair checks across six included appearances, player compilation and24native captures. Human render review recorded in visual-review.json. Windows/Linux not native-tested.
+
+Brook player and traffic appearances, Meridian GT, Summit RS, Hekla Formula Offroad and VW Splittie checked.
+Additional lenses are clipped from finished body triangles with a3mm visual skin clearance; front/rear crease edges retained; overlapping hidden surfaces removed. Spatial XY buckets keep geometry queries at build time. Original floating procedural boxes are disabled. Front mounting includes the visible grille fascia so the trim cannot cover headlamp lenses. The main head lens supplies the dim side-light state; separate side fittings are created only for explicit pack anchors. Brook original rear turn-signal triangles are split into left/right independently controlled materials, preserving their actual mounted geometry. Reverse lenses join its rear cluster. Splittie original head, front indicator and rear red lenses, plus Hekla original competition headlights, are connected by explicit source part name; only their missing channels use fitted lenses. HD lamp materials compensate for camera pre-exposure using the shader's display-relative emission setting; spot beam range/intensity is unchanged. Added lens meshes share the shell's local dent field and exact repair originals.
+
+Checks cover off/automatic day/night/side/dipped/high, actual left/right signal materials and flash phases, hazards, brake brighter than tail, selected reverse, hidden presentation, every fitted vertex and triangle centre, and exact post-dent repair.
+Early failures are retained: a regular lens grid bridged bumper creases, overlapping skins needed visible boundary clipping, and the first showroom captures were too dark. Final renders have visible red/amber/white lenses and body fit human-reviewed. Pixel visibility guard detects missing red rear lenses; it does not establish photometric calibration.
+
+Current local33f launcher updated. No ordinary game session started by this change. Real save hash unchanged by the disposable native proof; world/worker/geometry source matches parent, so existing cache and driver learning retain compatibility. Public release, whole-map driving/performance and Windows/Linux native qualification are outside this patch.
+
+Evidence: /local-archive/Documents/Codex/Car Game/EarthUnscripted/QAReports/Engine33fRoadLampFit-20261128
+Parent: /local-archive/Documents/Codex/Car Game/EarthUnscripted/Engine33f/Revisions/TrafficBoundedArc-20261128

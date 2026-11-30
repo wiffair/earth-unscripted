@@ -28,7 +28,13 @@ namespace EarthUnscripted
         public WeatherSurfaceState SurfaceAt(Vector3 point)=>WeatherSurfaceRules.Sheltered(new WeatherSurfaceState(Wetness,Ice,Frost,Snow,Snowfall),Shelter?.Index?.Probe(point)??default,SurfaceTemperature);
         public float RainAt(Vector3 point){var e=Shelter?.Index?.Probe(point)??default;return Rain*(e.Covered?e.Rain:1);}
         public WeatherSurfaceState ApplySurface(VehicleController car)
-        {var state=SurfaceAt(car.Body.position);car.SurfaceWetness=state.Wet;car.SurfaceSnow=state.Snow;car.SurfaceIce=state.Ice;car.SurfaceFrost=state.Frost;return state;}
+        {var state=SurfaceAt(car.Body.position);car.SurfaceWetness=state.Wet;car.SurfaceSnow=state.Snow;car.SurfaceIce=state.Ice;car.SurfaceFrost=state.Frost;car.PhysicalAmbientTemperatureC=SurfaceTemperature;
+            for(int i=0;i<4;i++)
+            {
+                var point=car.WheelGrounded[i]?car.ContactPoints[i]:car.Body.position;
+                var local=SurfaceAt(point);car.SetPhysicalWheelWeather(i,local.Wet,local.Ice,local.Frost,local.Snow);
+            }
+            return state;}
         bool surfaceInitialized;int surfaceMode=-1;
         public float Fog=>RenderSettings.fogDensity;public int WeatherRequests {get;private set;}
         public void NetworkConditions(float hour,float rain,float wetness,float clouds,float wind,float fog=.0007f){NetworkOverride=true;networkHour=Mathf.Repeat(hour,24);networkRain=Mathf.Clamp01(rain);networkWetness=Mathf.Clamp01(wetness);networkClouds=Mathf.Clamp01(clouds);networkWind=Mathf.Clamp(wind,0,300);networkFog=Mathf.Clamp(fog,0,.03f);Hour=networkHour;Rain=networkRain;Wetness=networkWetness;Clouds=networkClouds;Wind=networkWind;RenderSettings.fogDensity=networkFog;}

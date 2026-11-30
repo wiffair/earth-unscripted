@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "earth-unscripted-map-reports",
+  "main": "src/map-reports.ts",
+  "compatibility_date": "2026-11-29",
+  "compatibility_flags": ["nodejs_compat"],
+  "upload_source_maps": true,
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{"pattern":"earthunscripted.com/report-map*","zone_name":"earthunscripted.com"}],
+  "assets": {"directory":"./dist-map-reports","binding":"ASSETS","run_worker_first":true,"html_handling":"none"},
+  "build": {"command":"node tools/build-map-reports.mjs"},
+  "observability": {"enabled":true,"head_sampling_rate":1}
+}

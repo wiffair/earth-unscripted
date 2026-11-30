@@ -1,134 +1,35 @@
-# Earth Unscripted Beta 29
+# Earth Unscripted Beta 34 — worldwide loading
 
-Version **0.24.0-beta.29** brings the locally tested Beta 12–29 changes to the [Mac and Windows downloads](https://earthunscripted.com/download), with Standard and HD graphics.
+Version **0.24.1-beta.34**, published candidate derived from worldwide-loading candidate 57. Both Standard (SD) and HD are included in each Mac and Windows download.
 
-The update includes the split-screen camper interior, floor joins and steering correction; cockpit rain and wipers; graphics presets; sparse patrols; location recovery, recent searches and favourites; diagnostic export; railway furniture; background audio preparation; and road/scenery caching and preparation improvements. The existing VW Splittie 2.0.0 pack gains its improved cockpit through this game update. Its pack archive is unchanged. The private truck pack and recordings are excluded.
+## Global repairs
 
-Stats now appear at the top right. Worded signs retain their lettering when the font texture changes. Original and prepared data caches remain usable; changed generated geometry rebuilds under its new identity.
+- Terrain acquisition encloses downstream road widths, interpolation, tunnel probes and transformed sample bounds. Missing coverage still fails validation.
+- Structural contact ownership, walking lifts, optional parking, ambiguous topology and road/tunnel preparation have focused regressions. An unavailable lift or optional parking section does not abort the surrounding map.
+- Bounded, reported road closures allow the remaining certified geometry to load. A short, source-connected service connector is tried before closing the whole conflict witness; all remaining roads are regenerated and refitted. No location ID exception, flat-terrain substitute or silent validation bypass.
+- Empty road coverage can start on valid terrain. Coarse desert/snow materials and terrain navigation support off-road exploration; these are approximations, not surveyed surface classifications or physical sand simulation.
+- Provider provenance, quality, coordinate systems, nodata and source identities remain explicit. NSW stereo terrain is photogrammetric, not LiDAR or measured road decks. Player and worker provider catalogues now match.
 
-**Known issues:** a driver can remain blocked in the Brooklyn–Battery Tunnel despite zero queued road jobs ([#55](https://github.com/wiffair/earth-unscripted/issues/55)). Intermittent frame hitches ([#18](https://github.com/wiffair/earth-unscripted/issues/18)) and broader high-speed streaming acceptance ([#21](https://github.com/wiffair/earth-unscripted/issues/21)) remain open. Rendered Windows driving and physical-controller acceptance require Windows hardware. This release does not claim to eliminate every streaming delay.
+## Monaco evidence and remaining incidents
 
-See [Beta 27 verification](BETA27_VERIFICATION.md), [Beta 28–29 verification](BETA29_VERIFICATION.md), and the [release](https://github.com/wiffair/earth-unscripted/releases/tag/v0.24.0-beta.29).
+Two full production areas now close the 6.799 m service connector instead of the connected descent. Other independent conflicts still close additional roads: this is not a claim that Monaco has only one closure. The main ring/join/descent roads remain.
 
----
+Candidate 57 passed fresh startup (293.655 s) and cached startup (42.008/42.898 s), using the normal profile, Fred selected, top-spec Brook and traffic off. Manual driving crossed the approach, underground ring and mapped ramp join and covered almost all of the 152.181 m descent. The final 4.2 m exit was not verified continuously. The final rolling buffer contained 96.025 m of motion; 97 moving samples had four contacts, 53 on asphalt at all four wheels. Other samples included wall/shoulder/terrain contacts.
 
-# Earth Unscripted Beta 11
+- [Worldwide loading and reported closures #98](https://github.com/wiffair/earth-unscripted/issues/98).
+- [Saved position changes branch #99](https://github.com/wiffair/earth-unscripted/issues/99).
+- [Fred auto-drive stops early #100](https://github.com/wiffair/earth-unscripted/issues/100).
+- [Tunnel/terrain distortion and daylight bloom #101](https://github.com/wiffair/earth-unscripted/issues/101).
+- Original New York tunnel-fit [#57](https://github.com/wiffair/earth-unscripted/issues/57) and Brooklyn–Battery coverage [#55](https://github.com/wiffair/earth-unscripted/issues/55) remain open. Monaco results do not resolve these other locations.
 
-Version **0.24.0-beta.11** is available for [Mac and Windows](https://earthunscripted.com/download), with Standard and HD graphics. It includes the Beta 8–11 location-loading, traffic, road, scenery, radio, menu and controller fixes.
+Background acquisition of unvisited surrounds still encountered provider outages/bounded query limits. No unrestricted worldwide streaming, full city fidelity or automatic Monaco through-route pass is claimed.
 
-Mac acceptance includes seven final native scenarios and installed-player checks. Windows packaged checks pass for both headless players, worker authentication and recovery, GIS/provider resolution, native haptics and the graphics chooser. Rendered Windows driving and physical-controller checks still need Windows hardware.
+## Verification and packaging
 
-Occasional brief frame hitches and some narrow-junction traffic stand-offs remain under investigation. See [Beta 10 verification](BETA10_VERIFICATION.md), [Beta 11 verification](BETA11_VERIFICATION.md) and the [GitHub release](https://github.com/wiffair/earth-unscripted/releases/tag/v0.24.0-beta.11).
+Candidate logic: 68 focused Python regressions; Unity 883 physical-support, 296 pedal and six tunnel-wall checks. Two production Monaco tiles passed (218.929 s/3653 features and 322.777 s/3828 features). The [location matrix](WORLDWIDE_LOADING_MATRIX.md) records earlier native checks separately from this publication build.
 
-## Beta 8
+Release versioning and public metadata paths differ from the private candidate. Metadata-only path redaction rebinds exact fixture hashes; source geometry and raster hashes are unchanged. Original private evidence is retained. Runtime source identity: `d284ee5b43589ad04dbd443daea12b4bfe81be0a74b908d615118fa015ecf11a`. Worker identity: `b77656c796aabbbede41cf685c17342bd985933d50335860b1ef45e5575e7f0a`. Packaged platform checks are recorded in the release verification asset. Rendered Windows driving requires Windows hardware.
 
-Version **0.24.0-beta.8** fixes traffic resuming from an obsolete route position after a collision, which could launch the camper off the fallback county oval. Nearby traffic now remains physical until safely separated, and resumes from its actual road position.
+## Reporting
 
-Location selection updates the map immediately. Overseas downloads select services with suitable geographic coverage and retry backups. Enter or Return submits the place search. The geographic route planner handles the procedural county safely, and coastal sign-rule boundary intersections no longer abort world loading. Speed-sign digits are larger and use a separate, immutable lettering atlas.
-
-Prepared road geometry remains reusable. Both graphics options contain the same gameplay changes. See [the verification record](BETA8_VERIFICATION.md) for test scope and remaining checks.
-
-## Earlier releases
-
-### Beta 6
-
-Version **0.24.0-beta.6** fixes UTC parsing under regional settings, including UK
-English, with live engine checks in seven cultures. It adds signed game updates, background pack downloads and
-radio updates that preserve the playing song. Settings offers update now,
-install at close and automatic downloads. Both graphics players are updated as
-one package. The VW Splittie pack is included in fresh downloads.
-
-Native updater tests pass on Mac and Windows, including signature rejection,
-archive guards, installation and rollback after a failed launcher probe. The
-playlist-only delta proof reconstructs the exact pack while reusing 98,008,697
-bytes of compressed audio. Release verification files record the packaged tests.
-
-See [Updates](UPDATES.md) for operation, trust and recovery details. Windows
-rendered driving and physical-controller checks still need Windows hardware.
-
-## Beta 2 terrain and kerb fix
-
-Version **0.24.0-beta.2** separates ground paths and elevated paths into their
-own collision meshes. The original 8.7 m support failure measured a cycle bridge
-against lower terrain. The generated ground pavement itself stays supported.
-
-The original scene regression now passes 512 path samples across seven paths,
-with a maximum terrain-support gap of 0.300011 m. The full native extended
-vehicle/terrain suite passes all 164 checks.
-
-The new production regression checks sample 216 emitted ground-path triangles
-on uneven terrain and beside a road, with an independent bridge crossing above.
-The maximum support gap is 0.30001 m. An additional audit of 34,641 triangles
-from generated scene caches measures the same maximum within floating-point
-precision. Kerbs retain solid sides and stand 10 cm above the adjacent asphalt.
-
-Finished-geometry caches have a new identity and regenerate automatically. Careers
-and prepared source areas stay compatible. The beta 1 details below describe
-the original release and its investigation.
-
-## Beta 1 baseline
-
-Version **0.24.0-beta.1** completes the project and pack rebrand. The
-[release page](https://github.com/wiffair/earth-unscripted/releases/tag/v0.24.0-beta.1)
-holds complete Mac and Windows downloads, each with Standard and HD graphics.
-This release starts a fresh Earth Unscripted profile.
-
-The Mac download targets Apple silicon with macOS 15 or newer. Windows targets
-x64 Windows 10/11. The Mac app is ad-hoc signed; publisher signing and notarization
-remain release work for wider distribution.
-
-## Source and content checks
-
-- Both platform builds pass production policies covering graphics, controllers,
-  radio, roads, railway clearance, tunnels, buildings and traffic.
-- Standard and HD gameplay assemblies match within each platform. Source,
-  geometry and geography-worker identities are recorded in `SOURCE_IDENTITY.json`.
-- All 1,200 retained Unity asset metadata files keep their GUIDs after the moves.
-  Old shader-state recordings were retired with the shader rename.
-- The source audit passes. SceneryCore 2.0.0, RadioRuntime 3.0.0 and
-  ValidationFixtures 2.0.0 restore successfully into an empty checkout.
-- Radio policy validation passes 72 checks for two stations and twelve songs.
-  The converted music uses the previously verified metadata copies; decoded
-  recordings match their originals and approved speech bytes are unchanged.
-- Provider unit tests pass 41 cases; one skips because its separate online
-  fixture is absent. External provider availability varies.
-- The Mac haptics library loads with the renamed native entry points. Windows
-  haptics is rebuilt for the same ABI; its packaged check also loads that DLL.
-
-## Mac player checks
-
-Both graphics choices launch through the packaged chooser with a disposable new
-profile. Standard passes 13 checks and HD passes 17, including generated-road
-driving, renderer selection, shaders and pedestrian heads. HD also verifies the
-same car, credits and radio choice saved by Standard.
-
-The first cold Standard attempt reached the world but failed its five-second
-movement assertion. The repeat, with the window foregrounded and area cached,
-passes. This leaves cold-start timing and independent installation testing worth
-checking on other machines.
-
-The converted vehicles pass 41 import, purchase, save/load, livery, suspension,
-impact and related feature checks. The extended suite then fails its separate
-terrain-supported-kerb assertion near the starting area. That scenery check
-remains outstanding; the vehicle importer and both converted packs load.
-
-## Windows player checks
-
-The Windows archive includes both players, the native graphics chooser and the
-pinned embedded geography worker. The packaged Windows Actions workflow checks
-worker imports, coordinate transforms, provider selection, file integrity, the
-renamed native plugin ABI, chooser identities and both headless Unity startups.
-Rendered driving and physical controllers still need a Windows test machine.
-The workflow's result and verification files accompany the release.
-
-## Distribution and licences
-
-The repository and downloads are public. Original code/docs use
-MIT; original artwork and supplied radio music use CC BY-SA 4.0. Third-party
-models, audio, geographic data and Unity retain their own terms. Notices in
-`Provenance` and `LICENSES` accompany the player packages.
-
-The VW camper was excluded from the initial player archives while its provenance
-was reviewed. That review is now complete; the [pack and editable source](../ContentSources/VW-Splittie/README.md)
-are available separately, and future source builds include it. Existing beta 2
-players can import the pack. The original player ZIPs remain unchanged.
+[Report a map issue](https://earthunscripted.com/report-map) accepts a locally exported report. It shows the bounded road/lift/parking details for review, then opens a prefilled GitHub issue. The user submits it. The reporting worker does not receive the local JSON or automatically file an incident.

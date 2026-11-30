@@ -60,6 +60,10 @@ namespace EarthUnscripted
             exhaust = mechanical = null; exhaustClip = mechanicalClip = null;
             specification = null; exhaustVirtualSeconds = mechanicalVirtualSeconds = 0;
         }
+        public void SetSpatial(bool spatial)
+        {
+            DrivingAudio.ConfigureSpatial(exhaust,spatial);DrivingAudio.ConfigureSpatial(mechanical,spatial);
+        }
         void OnDestroy() { AudioSettings.OnAudioConfigurationChanged -= ConfigurationChanged; Clear(); }
         void OnDisable() { Pause(); }
         void Pause()

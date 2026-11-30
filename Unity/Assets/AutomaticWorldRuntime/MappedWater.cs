@@ -46,7 +46,8 @@ namespace EarthUnscripted.NewbridgePrototype
                         if(watch.Elapsed.TotalMilliseconds>1.5){yield return null;watch.Restart();}
                     }
                     if(!spatialByMap.ContainsKey(map)){ownedRoots.Remove(root);DestroyChunk(root);continue;}
-                    batch.Publish(root.transform,new ChunkTiming());
+                    yield return batch.PublishSliced(root.transform,new ChunkTiming(),false,(stage,ms)=>RecordGenerationSlice("Mapped water "+stage,ms));
+                    if(!spatialByMap.ContainsKey(map)){ownedRoots.Remove(root);DestroyChunk(root);continue;}
                     foreach(var renderer in root.GetComponentsInChildren<MeshRenderer>())renderer.shadowCastingMode=ShadowCastingMode.Off;
                     root.SetActive(true);mappedWaterRoots[map]=root;
                     yield return null;

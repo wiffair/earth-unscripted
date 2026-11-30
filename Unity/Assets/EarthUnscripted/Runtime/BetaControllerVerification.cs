@@ -32,12 +32,21 @@ namespace EarthUnscripted
         IEnumerator Start()
         {
             string failure=null;var stack=new Stack<IEnumerator>();stack.Push(Exercise());
-            while(stack.Count>0)
+            try
             {
-                bool more=false;object current=null;
-                try{more=stack.Peek().MoveNext();if(more)current=stack.Peek().Current;}catch(Exception error){failure=error.ToString();}
-                if(failure!=null)break;if(!more){stack.Pop();continue;}if(current is IEnumerator nested){stack.Push(nested);continue;}yield return current;
+                while(stack.Count>0)
+                {
+                    bool more=false;object current=null;
+                    try{more=stack.Peek().MoveNext();if(more)current=stack.Peek().Current;}catch(Exception error){failure=error.ToString();}
+                    if(failure!=null)break;if(!more){stack.Pop();continue;}if(current is IEnumerator nested){stack.Push(nested);continue;}yield return current;
+                }
             }
+            finally
+            {
+                // Release held virtual controls even when a nested acceptance check fails.
+                if(pad!=null&&pad.added)InputSystem.QueueStateEvent(pad,new GamepadState());
+            }
+            yield return null;yield return new WaitForEndOfFrame();
             bool passed=failure==null&&errors.Count==0;
             File.WriteAllText(Path.Combine(Output,"result.json"),new JObject{["passed"]=passed,["failure"]=failure,["checks"]=new JArray(checks),["errors"]=new JArray(errors),["menusChecked"]=menusChecked,["version"]=Application.version,["scope"]="Virtual gamepad through actual native IMGUI menus, save/owned-car switching and motor-output values. Physical controller sensation still needs user testing."}.ToString());
             Application.Quit(passed?0:1);
@@ -113,8 +122,8 @@ namespace EarthUnscripted
             foreach(var device in InputSystem.devices.ToArray())
                 if(device is Gamepad||device is Keyboard||device is Mouse)InputSystem.DisableDevice(device);
             double deadline=Time.realtimeSinceStartupAsDouble+600;
-            while(!(session=FindFirstObjectByType<GameSession>())||!session.BootReady)
-            {if(session&&session.BootFailed)throw new IOException(session.BootStatus);if(Time.realtimeSinceStartupAsDouble>deadline)throw new TimeoutException("Controller proof startup");yield return null;}
+            while(!(session=FindFirstObjectByType<GameSession>())||!session.BootReady||!session.DrivePresentationReady)
+            {if(session&&session.BootFailed)throw new IOException(session.BootStatus);if(session&&session.DrivePresentationFailed)throw new IOException(session.DrivePresentationIssue);if(Time.realtimeSinceStartupAsDouble>deadline)throw new TimeoutException("Controller proof startup");yield return null;}
             ui=FindFirstObjectByType<DrivingUI>();session.SetMenu(true);session.Input.enabled=false;
             pad=InputSystem.AddDevice<Gamepad>("EarthUnscriptedControllerProof");pad.MakeCurrent();session.Profile.rumble=1;
             yield return null;yield return new WaitForEndOfFrame();CheckMenu();
@@ -175,6 +184,39 @@ namespace EarthUnscripted
             for(int frame=0;frame<8;frame++)yield return null;
             InputSystem.QueueStateEvent(pad,new GamepadState());yield return null;
             Check(ui.Navigation.ViewCentre.x>centre.x,"Controller stick pans the large map");
+            var navigation=ui.Navigation;float initialSpan=navigation.ViewSpan;
+            var mapCentre=navigation.ViewCentre;int mapFocus=ui.ControllerMenus.Focused.Id;
+            var mapCar=session.Car;var carPosition=mapCar.Body.position;var carRotation=mapCar.Body.rotation;
+            string mapCarId=session.Profile.garage.activeId;
+            var currentRoute=navigation.Current;var previewRoute=navigation.Preview;
+            Check(initialSpan<DrivingNavigation.OverviewSpan,"Controller map zoom starts below overview threshold");
+            try
+            {
+                // ControllerMenuNavigation maps LT - RT to zoom: LT expands, RT contracts.
+                // Wait on observed GUI span using realtime, not a fixed number of frames.
+                pad.MakeCurrent();InputSystem.QueueStateEvent(pad,new GamepadState{leftTrigger=1});
+                double zoomDeadline=Time.realtimeSinceStartupAsDouble+4;
+                while(navigation.ViewSpan<=DrivingNavigation.OverviewSpan&&Time.realtimeSinceStartupAsDouble<zoomDeadline)
+                {yield return null;yield return new WaitForEndOfFrame();}
+                InputSystem.QueueStateEvent(pad,new GamepadState());yield return null;yield return new WaitForEndOfFrame();
+                float overviewSpan=navigation.ViewSpan;
+                Check(overviewSpan>DrivingNavigation.OverviewSpan,"Virtual controller LT zooms out through native map GUI into overview within four seconds");
+                Check(navigation.IsOpen&&ui.ControllerMenus.Focused?.Id==mapFocus,"Map retains controller focus after LT overview zoom");
+                Check(session.Car==mapCar&&mapCar.Body.position==carPosition&&mapCar.Body.rotation==carRotation&&session.Profile.garage.activeId==mapCarId&&ReferenceEquals(navigation.Current,currentRoute)&&ReferenceEquals(navigation.Preview,previewRoute),"LT overview zoom preserves car pose, active car and current/preview routes");
+                InputSystem.QueueStateEvent(pad,new GamepadState{rightTrigger=1});
+                zoomDeadline=Time.realtimeSinceStartupAsDouble+4;
+                while(navigation.ViewSpan>=initialSpan&&Time.realtimeSinceStartupAsDouble<zoomDeadline)
+                {yield return null;yield return new WaitForEndOfFrame();}
+                InputSystem.QueueStateEvent(pad,new GamepadState());yield return null;yield return new WaitForEndOfFrame();
+                Check(navigation.ViewSpan<initialSpan&&navigation.ViewSpan<overviewSpan,"Virtual controller RT zooms in through native map GUI below initial span within four seconds");
+                Check(navigation.IsOpen&&ui.ControllerMenus.Focused?.Id==mapFocus,"Map retains controller focus after RT zoom in");
+                Check(navigation.ViewCentre==mapCentre&&session.Car==mapCar&&mapCar.Body.position==carPosition&&mapCar.Body.rotation==carRotation&&session.Profile.garage.activeId==mapCarId&&ReferenceEquals(navigation.Current,currentRoute)&&ReferenceEquals(navigation.Preview,previewRoute),"Trigger zoom preserves map centre, car pose, active car and current/preview routes");
+                Check(pad.leftTrigger.ReadValue()==0&&pad.rightTrigger.ReadValue()==0,"Virtual controller triggers return to neutral after map zoom");
+            }
+            finally
+            {
+                if(pad!=null&&pad.added)InputSystem.QueueStateEvent(pad,new GamepadState());
+            }
             yield return Back();Check(!ui.Navigation.IsOpen,"B closes navigation map");session.SetMenu(true);yield return null;yield return new WaitForEndOfFrame();
             yield return Back();yield return Select("CARS & GARAGE");CheckMenu();
             yield return Select("PAINT JOBS & FINISH");CheckMenu();yield return Back();

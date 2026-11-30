@@ -1,0 +1,2143 @@
+{
+  "format": "EarthUnscriptedDeveloperCircuitCatalogue1",
+  "entries": [
+    {
+      "id": "gu-hockenheim-pre2002-historic-source1-1340904d49",
+      "name": "hockenheim-pre2002-historic-source1 UNADMITTED DSM CONTEXT",
+      "kind": "geo-region",
+      "payload": "gu-hockenheim-pre2002-historic-source1-1340904d490f.json",
+      "sha256": "1340904d490f3dbd5a018d08885be7c75a75ccce07322bca6dfe0354c65d756e",
+      "regionId": "hockenheim-pre2002-historic-source1-modern-dsm-context-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/Alternatives/RuntimeGeoCandidates/hockenheim-pre2002-historic-source1.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/Alternatives/RuntimeGeoCandidates/hockenheim-pre2002-historic-source1-manifest.json",
+      "sourceManifestSha256": "4cdd2eeccee5cf0fdf4189301001b053c13619cd62cfcaf7baed8c93008d1bf4",
+      "lengthMetres": 6873.377144896009,
+      "sourceWidthMetres": [
+        12.0
+      ],
+      "decodedWidthMetres": [
+        16.200000000000003
+      ],
+      "widthQualification": "inherited unverified main circuit candidate hint, not alternative survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 49.328,
+        "longitude": 8.565,
+        "datum": 85,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1719,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/source accuracy/direction/start and timing",
+        "period road-specific elevation, banks/camber; modern DSM is insufficient",
+        "explicit separate heights for crossing/covered roads",
+        "pit/service entry/exit and clearance",
+        "period/source-specific widths, kerbs, runoff and scenery",
+        "licence and attribution review",
+        "coordinated native physics/limits/reset/laps and performance"
+      ],
+      "licenceAttribution": "Source geometry: see manifest source graph credits. Copernicus DEM context. Modern DSM context does not reconstruct historical road level, forest clearance, banking, structures or scenery."
+    },
+    {
+      "id": "gu-monza-junior-modern-source1-b45bde6e97",
+      "name": "monza-junior-modern-source1 UNADMITTED DSM CONTEXT",
+      "kind": "geo-region",
+      "payload": "gu-monza-junior-modern-source1-b45bde6e978d.json",
+      "sha256": "b45bde6e978da4747967233cf28166b95106d6dcaf7a8b94d8a016be801431d1",
+      "regionId": "monza-junior-modern-source1-modern-dsm-context-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/Alternatives/RuntimeGeoCandidates/monza-junior-modern-source1.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/Alternatives/RuntimeGeoCandidates/monza-junior-modern-source1-manifest.json",
+      "sourceManifestSha256": "135d57ff7c0ff24ee3efbdfb21dcdb50a2f85230bcd13ce77336d6d71bff2a4e",
+      "lengthMetres": 2416.730688250565,
+      "sourceWidthMetres": [
+        12.0
+      ],
+      "decodedWidthMetres": [
+        16.200000000000003
+      ],
+      "widthQualification": "inherited unverified main circuit candidate hint, not alternative survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 45.618,
+        "longitude": 9.282,
+        "datum": 166,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 605,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/source accuracy/direction/start and timing",
+        "period road-specific elevation, banks/camber; modern DSM is insufficient",
+        "explicit separate heights for crossing/covered roads",
+        "pit/service entry/exit and clearance",
+        "period/source-specific widths, kerbs, runoff and scenery",
+        "licence and attribution review",
+        "coordinated native physics/limits/reset/laps and performance"
+      ],
+      "licenceAttribution": "Source geometry: see manifest source graph credits. Copernicus DEM context. Modern DSM includes buildings and trees, not surveyed road height. Configuration, timing and source direction remain unadmitted."
+    },
+    {
+      "id": "gu-nurburgring-nordschleife-modern-source1-42aff410b3",
+      "name": "nurburgring-nordschleife-modern-source1 UNADMITTED DSM CONTEXT",
+      "kind": "geo-region",
+      "payload": "gu-nurburgring-nordschleife-modern-source1-42aff410b376.json",
+      "sha256": "42aff410b376c092ba3278a09fce5baba188b12f788f68a9b02a641ba6c4667f",
+      "regionId": "nurburgring-nordschleife-modern-source1-modern-dsm-context-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/Alternatives/RuntimeGeoCandidates/nurburgring-nordschleife-modern-source1.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/Alternatives/RuntimeGeoCandidates/nurburgring-nordschleife-modern-source1-manifest.json",
+      "sourceManifestSha256": "950a4ed6391fa2a807eee4896ca0811bba174fdb71e60bc5ae3a542a85f32d3a",
+      "lengthMetres": 20817.84699783023,
+      "sourceWidthMetres": [
+        12.0
+      ],
+      "decodedWidthMetres": [
+        16.200000000000003
+      ],
+      "widthQualification": "inherited unverified main circuit candidate hint, not alternative survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 50.335,
+        "longitude": 6.947,
+        "datum": 290,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 3464,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/source accuracy/direction/start and timing",
+        "period road-specific elevation, banks/camber; modern DSM is insufficient",
+        "explicit separate heights for crossing/covered roads",
+        "pit/service entry/exit and clearance",
+        "period/source-specific widths, kerbs, runoff and scenery",
+        "licence and attribution review",
+        "coordinated native physics/limits/reset/laps and performance"
+      ],
+      "licenceAttribution": "Source geometry: see manifest source graph credits. Copernicus DEM context. Modern DSM includes buildings and trees, not surveyed road height. Configuration, timing and source direction remain unadmitted."
+    },
+    {
+      "id": "gu-silverstone-international-modern-source1-b99521a06b",
+      "name": "silverstone-international-modern-source1 UNADMITTED DSM CONTEXT",
+      "kind": "geo-region",
+      "payload": "gu-silverstone-international-modern-source1-b99521a06b42.json",
+      "sha256": "b99521a06b426d13a282d60ec6411660bc8f1d78de2aca9705822e06996f9195",
+      "regionId": "silverstone-international-modern-source1-modern-dsm-context-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/Alternatives/RuntimeGeoCandidates/silverstone-international-modern-source1.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/Alternatives/RuntimeGeoCandidates/silverstone-international-modern-source1-manifest.json",
+      "sourceManifestSha256": "c5da938244aaeba07a18b4e0bdc31e1d756d813944e33c3e1f5f57c60c190dd5",
+      "lengthMetres": 2978.8916438493693,
+      "sourceWidthMetres": [
+        14.0
+      ],
+      "decodedWidthMetres": [
+        18.900000000000002
+      ],
+      "widthQualification": "inherited unverified main circuit candidate hint, not alternative survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 52.073,
+        "longitude": -1.015,
+        "datum": 116,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 746,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "Known source configuration/direction issue: WRONG_DIRECTION",
+        "official configuration/source accuracy/direction/start and timing",
+        "period road-specific elevation, banks/camber; modern DSM is insufficient",
+        "explicit separate heights for crossing/covered roads",
+        "pit/service entry/exit and clearance",
+        "period/source-specific widths, kerbs, runoff and scenery",
+        "licence and attribution review",
+        "coordinated native physics/limits/reset/laps and performance"
+      ],
+      "licenceAttribution": "Source geometry: see manifest source graph credits. Copernicus DEM context. Modern DSM includes buildings and trees, not surveyed road height. Configuration, timing and source direction remain unadmitted."
+    },
+    {
+      "id": "gu-silverstone-national-modern-source1-9220946022",
+      "name": "silverstone-national-modern-source1 UNADMITTED DSM CONTEXT",
+      "kind": "geo-region",
+      "payload": "gu-silverstone-national-modern-source1-92209460220b.json",
+      "sha256": "92209460220bda68e07423bf612935af8b42f77d9a943be56bed901a55bea7ec",
+      "regionId": "silverstone-national-modern-source1-modern-dsm-context-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/Alternatives/RuntimeGeoCandidates/silverstone-national-modern-source1.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/Alternatives/RuntimeGeoCandidates/silverstone-national-modern-source1-manifest.json",
+      "sourceManifestSha256": "c81800f66ed5179686ecf63eb853cdb355d848333653424ce8da6de1f8031d30",
+      "lengthMetres": 2638.2644431872595,
+      "sourceWidthMetres": [
+        14.0
+      ],
+      "decodedWidthMetres": [
+        18.900000000000002
+      ],
+      "widthQualification": "inherited unverified main circuit candidate hint, not alternative survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 52.073,
+        "longitude": -1.015,
+        "datum": 130,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 661,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "Known source configuration/direction issue: WRONG_DIRECTION",
+        "official configuration/source accuracy/direction/start and timing",
+        "period road-specific elevation, banks/camber; modern DSM is insufficient",
+        "explicit separate heights for crossing/covered roads",
+        "pit/service entry/exit and clearance",
+        "period/source-specific widths, kerbs, runoff and scenery",
+        "licence and attribution review",
+        "coordinated native physics/limits/reset/laps and performance"
+      ],
+      "licenceAttribution": "Source geometry: see manifest source graph credits. Copernicus DEM context. Modern DSM includes buildings and trees, not surveyed road height. Configuration, timing and source direction remain unadmitted."
+    },
+    {
+      "id": "gu-spa-endurance-modern-source1-ebb579c766",
+      "name": "spa-endurance-modern-source1 UNADMITTED DSM CONTEXT",
+      "kind": "geo-region",
+      "payload": "gu-spa-endurance-modern-source1-ebb579c766cd.json",
+      "sha256": "ebb579c766cd3dbab61cf4d553bce440d63ac0d68d1aa105310560a20aa9fb19",
+      "regionId": "spa-endurance-modern-source1-modern-dsm-context-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/Alternatives/RuntimeGeoCandidates/spa-endurance-modern-source1.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/Alternatives/RuntimeGeoCandidates/spa-endurance-modern-source1-manifest.json",
+      "sourceManifestSha256": "b1c369888d349384716a03983c4f287b033b276b4b41b71f12dd03bd2e09aae0",
+      "lengthMetres": 7012.751318233781,
+      "sourceWidthMetres": [
+        12.5
+      ],
+      "decodedWidthMetres": [
+        16.875
+      ],
+      "widthQualification": "inherited unverified main circuit candidate hint, not alternative survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 50.437,
+        "longitude": 5.975,
+        "datum": 341,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1752,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/source accuracy/direction/start and timing",
+        "period road-specific elevation, banks/camber; modern DSM is insufficient",
+        "explicit separate heights for crossing/covered roads",
+        "pit/service entry/exit and clearance",
+        "period/source-specific widths, kerbs, runoff and scenery",
+        "licence and attribution review",
+        "coordinated native physics/limits/reset/laps and performance"
+      ],
+      "licenceAttribution": "Source geometry: see manifest source graph credits. Copernicus DEM context. Modern DSM includes buildings and trees, not surveyed road height. Configuration, timing and source direction remain unadmitted."
+    },
+    {
+      "id": "gu-spa-pre1979-historic-source1-c75c914a39",
+      "name": "spa-pre1979-historic-source1 UNADMITTED DSM CONTEXT",
+      "kind": "geo-region",
+      "payload": "gu-spa-pre1979-historic-source1-c75c914a3936.json",
+      "sha256": "c75c914a393658433b64be700e1bf6aefbd416b052db61e43dbf2893ff639e02",
+      "regionId": "spa-pre1979-historic-source1-modern-dsm-context-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/Alternatives/RuntimeGeoCandidates/spa-pre1979-historic-source1.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/Alternatives/RuntimeGeoCandidates/spa-pre1979-historic-source1-manifest.json",
+      "sourceManifestSha256": "7bd78c9ea69e161fa2960cbc49ca5a268282b1d7d3438d89c2deed911a6936c4",
+      "lengthMetres": 14280.404843143066,
+      "sourceWidthMetres": [
+        12.5
+      ],
+      "decodedWidthMetres": [
+        16.875
+      ],
+      "widthQualification": "inherited unverified main circuit candidate hint, not alternative survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 50.437,
+        "longitude": 5.975,
+        "datum": 279,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 3564,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/source accuracy/direction/start and timing",
+        "period road-specific elevation, banks/camber; modern DSM is insufficient",
+        "explicit separate heights for crossing/covered roads",
+        "pit/service entry/exit and clearance",
+        "period/source-specific widths, kerbs, runoff and scenery",
+        "licence and attribution review",
+        "coordinated native physics/limits/reset/laps and performance"
+      ],
+      "licenceAttribution": "Source geometry: see manifest source graph credits. Copernicus DEM context. Modern DSM context does not reconstruct historical road level, forest clearance, banking, structures or scenery."
+    },
+    {
+      "id": "gu-spielberg-short-modern-source1-d7316b6187",
+      "name": "spielberg-short-modern-source1 UNADMITTED DSM CONTEXT",
+      "kind": "geo-region",
+      "payload": "gu-spielberg-short-modern-source1-d7316b618729.json",
+      "sha256": "d7316b6187295a467064c4e143dbc701f32187a68d5386a4f15cb458d575f5d4",
+      "regionId": "spielberg-short-modern-source1-modern-dsm-context-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/Alternatives/RuntimeGeoCandidates/spielberg-short-modern-source1.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/Alternatives/RuntimeGeoCandidates/spielberg-short-modern-source1-manifest.json",
+      "sourceManifestSha256": "1512e8c8e01c0959bdab65e659d3d998a623a8bf3275c8c083938443b682f680",
+      "lengthMetres": 2334.024733408711,
+      "sourceWidthMetres": [
+        12.0
+      ],
+      "decodedWidthMetres": [
+        16.200000000000003
+      ],
+      "widthQualification": "inherited unverified main circuit candidate hint, not alternative survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 47.22,
+        "longitude": 14.764,
+        "datum": 658,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 585,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/source accuracy/direction/start and timing",
+        "period road-specific elevation, banks/camber; modern DSM is insufficient",
+        "explicit separate heights for crossing/covered roads",
+        "pit/service entry/exit and clearance",
+        "period/source-specific widths, kerbs, runoff and scenery",
+        "licence and attribution review",
+        "coordinated native physics/limits/reset/laps and performance"
+      ],
+      "licenceAttribution": "Source geometry: see manifest source graph credits. Copernicus DEM context. Modern DSM includes buildings and trees, not surveyed road height. Configuration, timing and source direction remain unadmitted."
+    },
+    {
+      "id": "gu-suzuka-east-modern-source1-a89332332f",
+      "name": "suzuka-east-modern-source1 UNADMITTED DSM CONTEXT",
+      "kind": "geo-region",
+      "payload": "gu-suzuka-east-modern-source1-a89332332f66.json",
+      "sha256": "a89332332f66ed0bbda1a7b80bf590d5a350193372dc42ec755cd9553bae79d3",
+      "regionId": "suzuka-east-modern-source1-modern-dsm-context-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/Alternatives/RuntimeGeoCandidates/suzuka-east-modern-source1.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/Alternatives/RuntimeGeoCandidates/suzuka-east-modern-source1-manifest.json",
+      "sourceManifestSha256": "35cc6745b9947728d2250c551c41536ee21c2cdc5da418935327739699294905",
+      "lengthMetres": 2245.2969382755973,
+      "sourceWidthMetres": [
+        12.0
+      ],
+      "decodedWidthMetres": [
+        16.200000000000003
+      ],
+      "widthQualification": "inherited unverified main circuit candidate hint, not alternative survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 34.844,
+        "longitude": 136.531,
+        "datum": -5,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 562,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/source accuracy/direction/start and timing",
+        "period road-specific elevation, banks/camber; modern DSM is insufficient",
+        "explicit separate heights for crossing/covered roads",
+        "pit/service entry/exit and clearance",
+        "period/source-specific widths, kerbs, runoff and scenery",
+        "licence and attribution review",
+        "coordinated native physics/limits/reset/laps and performance"
+      ],
+      "licenceAttribution": "Source geometry: see manifest source graph credits. Copernicus DEM context. Modern DSM includes buildings and trees, not surveyed road height. Configuration, timing and source direction remain unadmitted."
+    },
+    {
+      "id": "gu-suzuka-west-modern-source1-a03a32c654",
+      "name": "suzuka-west-modern-source1 UNADMITTED DSM CONTEXT",
+      "kind": "geo-region",
+      "payload": "gu-suzuka-west-modern-source1-a03a32c6547d.json",
+      "sha256": "a03a32c6547d3ec4a0d796b465f06ad3f49835eacf6a9bb47c78bcdd3b59e594",
+      "regionId": "suzuka-west-modern-source1-modern-dsm-context-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/Alternatives/RuntimeGeoCandidates/suzuka-west-modern-source1.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/Alternatives/RuntimeGeoCandidates/suzuka-west-modern-source1-manifest.json",
+      "sourceManifestSha256": "cd90b1f02d71fceed7cc0e8126af1ab34a7a2c421fbdc4c5fa102ea959070935",
+      "lengthMetres": 3482.32427294179,
+      "sourceWidthMetres": [
+        12.0
+      ],
+      "decodedWidthMetres": [
+        16.200000000000003
+      ],
+      "widthQualification": "inherited unverified main circuit candidate hint, not alternative survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 34.844,
+        "longitude": 136.531,
+        "datum": 10,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 872,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/source accuracy/direction/start and timing",
+        "period road-specific elevation, banks/camber; modern DSM is insufficient",
+        "explicit separate heights for crossing/covered roads",
+        "pit/service entry/exit and clearance",
+        "period/source-specific widths, kerbs, runoff and scenery",
+        "licence and attribution review",
+        "coordinated native physics/limits/reset/laps and performance"
+      ],
+      "licenceAttribution": "Source geometry: see manifest source graph credits. Copernicus DEM context. Modern DSM includes buildings and trees, not surveyed road height. Configuration, timing and source direction remain unadmitted."
+    },
+    {
+      "id": "gu-silverstone-gp-fia2026-clockwise-review2-8593bbe550",
+      "name": "Silverstone official-flow direction REVIEW; timing unaccepted",
+      "kind": "geo-region",
+      "payload": "gu-silverstone-8593bbe550f6.json",
+      "sha256": "8593bbe550f63f4bb1f69fa7b573e3fbca13b2b362d4333612603d9ff86eaccd",
+      "regionId": "silverstone-gp-fia2026-clockwise-review2",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/DirectionRevisions/SilverstoneFIA2026/silverstone.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/DirectionRevisions/SilverstoneFIA2026/silverstone-manifest.json",
+      "sourceManifestSha256": "31df1e13df6fac6ad389144c0039d0d7df8b6c6dfb8d9d1a965d2fb092031c83",
+      "lengthMetres": 5886.870667976996,
+      "sourceWidthMetres": [
+        14.0
+      ],
+      "decodedWidthMetres": [
+        18.900000000000002
+      ],
+      "widthQualification": "{\"isSourceMeasured\": false, \"retainedWidthMetres\": 14}",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 52.073,
+        "longitude": -1.015,
+        "datum": 115,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1473,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "Exact official timingcontrol/gridstart georeferencing; routezero remains Becketts/Chapel seed",
+        "Wing/bridge/pitwidth/serviceaccess and all frozen service-lane physical refusals unchanged",
+        "Source estimated Abbey/Farm/Village/Loop alignment, road heights/camber/width authority",
+        "Owner-reviewed direction/layout identity/cache/results/LAN compatibility and native geometry/lap validation"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-singapore-gp-fia2026-official-flow-review1-79302316c5",
+      "name": "Singapore FIA2026 direction REVIEW; timing and reference unaccepted",
+      "kind": "geo-region",
+      "payload": "gu-singapore-79302316c557.json",
+      "sha256": "79302316c557e849f38c3155008ac68fba258ce627d073c5e0c0a06edbb77b2c",
+      "regionId": "singapore-gp-fia2026-official-flow-review1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/DirectionRevisions/SingaporeFIA2026/singapore.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/DirectionRevisions/SingaporeFIA2026/singapore-manifest.json",
+      "sourceManifestSha256": "6313af88b89e39b8f622cf545c6e160c873b14c3334ad39db80014a0e8ab0b1a",
+      "lengthMetres": 4976.494798094889,
+      "sourceWidthMetres": [
+        12.0
+      ],
+      "decodedWidthMetres": [
+        16.200000000000003
+      ],
+      "widthQualification": "{\"retainedCandidateWidthMetres\": 12, \"sourceMeasured\": false}",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 1.292,
+        "longitude": 103.864,
+        "datum": -17,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1245,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "Official current4927m reference differs from retained4940m; source4972.0688m remains unscaled",
+        "Direction-only revision requires source-role/newidentity/cache/results/native review; current typed helper admits Silverstone only",
+        "Exact official timing/control/gridstart and pit/width/road/bridge survey remain unknown",
+        "Seven original relation direction roles still conflict with official-flow source walk; preserve source tags and review explicitly"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-barcelona-527fbe5d08",
+      "name": "Barcelona no-chicane raw ICGC ground CANDIDATE",
+      "kind": "geo-region",
+      "payload": "gu-barcelona-527fbe5d086f.json",
+      "sha256": "527fbe5d086f72b7ba7448dbf761d697cd06cdaaae5722c42d16b69d60b3fd9d",
+      "regionId": "barcelona-f1-no-chicane-icgc-egm08d595-candidate2",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/ElevationCandidates/AdmissionEvidence/BarcelonaICGC/barcelona.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/ElevationCandidates/AdmissionEvidence/BarcelonaICGC/barcelona-manifest.json",
+      "sourceManifestSha256": "645097c02effe8622cd5dd24e8ef5601ff554daf3d57b3081ffd74cd8e506d81",
+      "lengthMetres": 4666.97654510722,
+      "sourceWidthMetres": [
+        13.0
+      ],
+      "decodedWidthMetres": [
+        17.55
+      ],
+      "widthQualification": "{\"officialCurrentLocalMainTrackWidthRangeMetres\": null, \"retainedCandidateWidthMetres\": 13, \"scope\": \"Genericwidthproxy retained; Rallycross width10\\u201312.5m/14.5mstart concerns a different configuration and is not reused. DatedFIAreferencewidth11m is not section-specific survey.\", \"sourceMeasured\": false}",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 41.57,
+        "longitude": 2.261,
+        "datum": 72,
+        "verticalReference": {
+          "verticalCrs": null,
+          "verticalReference": "EGM08D595 orthometric metres",
+          "verticalReferenceType": "named local geoid defined by ICGC",
+          "units": "metres",
+          "sceneY": "height(EGM08D595)-datum",
+          "datumMetres": 72
+        }
+      },
+      "routePoints": 1168,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "Independent official cornerorder/source alignment/timing and selectedcurrentF1configuration review",
+        "NamedlocalEGM08D595height contract is unrecognized until evidence-reviewed; do not relabel to GHA/globalEGM2008",
+        "Sourceepoch2021\u20132023 spans2023configurationworks; exactlocalflightday andcurrentpavement/camber/curbs unknown",
+        "Localmaintrack/pit widths, overhead/underpass clearance, servicebay/mechanics positions",
+        "Coordinated nativegeometry, dynamicphysics, reset/limits and validfreepractice laps",
+        "Mixedsource licence/attribution packaging review",
+        "Existingoriginalparentselectedwrongwith-chicaneconfiguration; retain explicit WRONG_CONFIGURATION status until separately replaced.",
+        "Rawmaximumgrade is not clamped or normalized; old/newgrades are not pointwisecomparable because routes differ."
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors ODbL1.0 \u00b7 ICGC2021\u20132023 CC BY4.0 \u00b7 localEGM08D595 orthometric metres \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-cota-b0c6f71bd6",
+      "name": "COTA raw USGS2017 ground candidate / NAVD88",
+      "kind": "geo-region",
+      "payload": "gu-cota-b0c6f71bd6e1.json",
+      "sha256": "b0c6f71bd6e12da2818e5103bd5ffca66337c388b5172afc362e95194b0ad979",
+      "regionId": "cota-gp-usgs2017-navd88-ground-candidate2",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/ElevationCandidates/AdmissionEvidence/Cota3DEP/cota.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/ElevationCandidates/AdmissionEvidence/Cota3DEP/cota-manifest.json",
+      "sourceManifestSha256": "a4fae8c925fc818a4f3a600ce62be26adc4d7d0e40ea84e1fd133cbc0121fc17",
+      "lengthMetres": 5509.935309910673,
+      "sourceWidthMetres": [
+        14.0
+      ],
+      "decodedWidthMetres": [
+        18.900000000000002
+      ],
+      "widthQualification": "{\"authority\": \"Retained constant proxy, within operator overallrange but not a local width reconstruction.\", \"sourceMeasured\": false, \"valueMetres\": 14}",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 30.133,
+        "longitude": -97.641,
+        "datum": 133,
+        "verticalReference": {
+          "verticalCrs": "EPSG:5703",
+          "verticalReference": "NAVD88 height metres",
+          "units": "metres",
+          "sceneY": "height(EPSG:5703)-datum",
+          "datumMetres": 133
+        }
+      },
+      "routePoints": 1379,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "2017terrain source predates2022repaving and later works; current road profile/camber and source alignment",
+        "Section-specific widths/curbs/runoff and pit lane dimensions, not just published overallrange",
+        "Pedestrian/service bridges over/under raceway require source-specific clearance; none assumed",
+        "Pit vertical profile, timing/speed lines, service positions, free-use mechanics/reset",
+        "Explicit typed NAVD88 recognition required by future native harness revision; currentGHA5778-only V2 contract must reject this tuple",
+        "Coordinated static/dynamic physics and multiple valid free laps",
+        "Source/attribution packaging review",
+        "No averaging/smoothing/grade clamp; raw local grades retained.",
+        "Raw route range30.827m differs from published operator130ft/39.624m overview; definition/sourceepoch/alignment discrepancy remains unresolved. Do not normalize.",
+        "Local WGS84->NAD83UTM14 horizontal transform does not establish survey-grade alignment.",
+        "No NAVD88->EGM2008 conversion or arbitrary height alignment."
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors ODbL1.0 \u00b7 USGS3DEP TX_Central_B1_2017 public domain \u00b7 NAVD88 metres \u00b7 unofficial unadmitted derived candidate"
+    },
+    {
+      "id": "gu-spielberg-46dd9a8c7c",
+      "name": "Spielberg GP raw ALS ground candidate / GHA height",
+      "kind": "geo-region",
+      "payload": "gu-spielberg-46dd9a8c7c54.json",
+      "sha256": "46dd9a8c7c54671a40b3accc146ae2c742b49164a5dc66d6e6b9fbf8398a5a59",
+      "regionId": "spielberg-gp-2026-styria-als2022-2023-gha-candidate2",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/ElevationCandidates/AdmissionEvidence/SpielbergALS2023/spielberg.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/ElevationCandidates/AdmissionEvidence/SpielbergALS2023/spielberg-manifest.json",
+      "sourceManifestSha256": "b97d851f0e114c735cd7c8ae1b29bdce0de4f033310a1a237c5870782080736e",
+      "lengthMetres": 4325.862713895732,
+      "sourceWidthMetres": [
+        12.0
+      ],
+      "decodedWidthMetres": [
+        16.200000000000003
+      ],
+      "widthQualification": "{\"authorityType\": \"unverified constant candidate proxy\", \"candidateWidthMetres\": 12, \"isSourceMeasured\": false, \"publishedRangeScope\": \"2020pre-chicane common layout, not a2026station width survey\", \"stillRequired\": \"current section-specific mainlane/pitlane dimensions; no adjustment claims\", \"supportingEvidence\": \"../official-evidence.json#spielberg-operator-pre-chicane\", \"supportingPublishedOperatorRangeMetres\": [12, 13]}",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 47.22,
+        "longitude": 14.764,
+        "datum": 658,
+        "verticalReference": {
+          "verticalCrs": "EPSG:5778",
+          "verticalReference": "GHA height metres",
+          "units": "metres",
+          "sceneY": "height(EPSG:5778)-datum",
+          "datumMetres": 658
+        }
+      },
+      "routePoints": 1082,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "independent vertical datum/campaign/file mapping review",
+        "exact source centerline vs paved-road alignment and curbs/runoff",
+        "current local widths/bank/camber and resurfacing after source flight",
+        "pedestrian/service overhead structures and collider clearance",
+        "source pit geometry vertical/entry/exit/service positions",
+        "native geometry QA, reset/limits and multiple valid free laps",
+        "licence packaging review before distribution",
+        "Raw ALS ground data is not a surveyed racing surface; sourceXZmightfalloffpavedcarriageway.",
+        "12mroadwidth remains a proxy; operator published12\u201313mrange does not locate width transitions.",
+        "Raw maximum ascent12.279%/descent9.352% approximately supports olderoperator12%/9.3%facts; no normalization tothosefigures."
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors, ODbL1.0 \u00b7 \u00a9 GIS-Steiermark2026, Land Steiermark CC BY4.0 \u00b7 Austrian Gebrauchsh\u00f6hen EPSG5778 \u00b7 unadmitted candidate"
+    },
+    {
+      "id": "gu-albert-park-f375cbd537",
+      "name": "Albert-Park GP DSM CANDIDATE \u2014 unverified",
+      "kind": "geo-region",
+      "payload": "gu-albert-park-f375cbd53729.json",
+      "sha256": "f375cbd5372957ba7669434a26fc1577ee9ee916ed5dc6867ef8c0070109b3db",
+      "regionId": "albert-park-gp-2026-osmrelation280443-v60-candidate1-dsm-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/albert-park.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/albert-park-manifest.json",
+      "sourceManifestSha256": "86f4043e258920a87ba6d782c08888bf36b1ef8c3c4c73caf8be6dd8b06afdb5",
+      "lengthMetres": 5314.60790452301,
+      "sourceWidthMetres": [
+        15.0
+      ],
+      "decodedWidthMetres": [
+        20.25
+      ],
+      "widthQualification": "unverified candidate hint, not survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": -37.8497,
+        "longitude": 144.968,
+        "datum": -10,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1330,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "Source surface range includes possible vegetation/building contamination; not road survey"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-baku-68bb64a2fa",
+      "name": "Baku GP DSM CANDIDATE \u2014 unverified",
+      "kind": "geo-region",
+      "payload": "gu-baku-68bb64a2faac.json",
+      "sha256": "68bb64a2faac6ed253475d380fb57658ce1079c05d888858ab204ba5f9a677d3",
+      "regionId": "baku-gp-2026-source1-dsm-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/baku.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/baku-manifest.json",
+      "sourceManifestSha256": "7c66489e647b55ee6596f602c8be46fa9ffab153862566ef5aa33a0c0ea1ab57",
+      "lengthMetres": 5977.418756197192,
+      "sourceWidthMetres": [
+        12.0
+      ],
+      "decodedWidthMetres": [
+        16.200000000000003
+      ],
+      "widthQualification": "unverified candidate hint, not survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 40.373,
+        "longitude": 49.853,
+        "datum": -42,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1495,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "Source surface range includes possible vegetation/building contamination; not road survey"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-estoril-b62b2d33a0",
+      "name": "Estoril GP DSM CANDIDATE \u2014 unverified",
+      "kind": "geo-region",
+      "payload": "gu-estoril-b62b2d33a074.json",
+      "sha256": "b62b2d33a074411915d5754582137f032c379f607d94a6928533a361df567c88",
+      "regionId": "estoril-gp-modern-source1-dsm-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/estoril.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/estoril-manifest.json",
+      "sourceManifestSha256": "a7ba2e7166c28d8ad5be5d6bcb236b6cc12a9b7ea47cfccd3ebd48752b0db928",
+      "lengthMetres": 4197.0069702599185,
+      "sourceWidthMetres": [
+        12.0
+      ],
+      "decodedWidthMetres": [
+        16.200000000000003
+      ],
+      "widthQualification": "unverified candidate hint, not survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 38.75,
+        "longitude": -9.393,
+        "datum": 85,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1050,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "Source surface range includes possible vegetation/building contamination; not road survey"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-gilles-villeneuve-1d90cbf2dd",
+      "name": "Gilles-Villeneuve GP DSM CANDIDATE \u2014 unverified",
+      "kind": "geo-region",
+      "payload": "gu-gilles-villeneuve-1d90cbf2dd89.json",
+      "sha256": "1d90cbf2dd89c2ef7a178f1b3fb2481898a720b9d38f498bc2a0102207f41f4e",
+      "regionId": "gilles-villeneuve-gp-2026-source1-dsm-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/gilles-villeneuve.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/gilles-villeneuve-manifest.json",
+      "sourceManifestSha256": "a9a4eb1942dcf9d5727434be332a22b2824481391160ff27ac542a4e78805c65",
+      "lengthMetres": 4368.287546083013,
+      "sourceWidthMetres": [
+        12.0
+      ],
+      "decodedWidthMetres": [
+        16.200000000000003
+      ],
+      "widthQualification": "unverified candidate hint, not survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 45.501,
+        "longitude": -73.522,
+        "datum": -7,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1093,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "Source surface range includes possible vegetation/building contamination; not road survey"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-hermanos-rodriguez-9d80d77723",
+      "name": "Hermanos-Rodriguez GP DSM CANDIDATE \u2014 unverified",
+      "kind": "geo-region",
+      "payload": "gu-hermanos-rodriguez-9d80d77723d4.json",
+      "sha256": "9d80d77723d44c663341c3ab72196799d84efccaf19b9185c7688d1cc95239d2",
+      "regionId": "hermanos-rodriguez-gp-2026-source1-dsm-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/hermanos-rodriguez.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/hermanos-rodriguez-manifest.json",
+      "sourceManifestSha256": "6f38177a5d41f9549aecd90aeb9e582dfd00b96c80aa17eeb85f3531f1b70d2b",
+      "lengthMetres": 4315.517917528927,
+      "sourceWidthMetres": [
+        13.0
+      ],
+      "decodedWidthMetres": [
+        17.55
+      ],
+      "widthQualification": "unverified candidate hint, not survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 19.404,
+        "longitude": -99.091,
+        "datum": 2216,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1081,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "Source surface range includes possible vegetation/building contamination; not road survey"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-hockenheim-bd35ed44e5",
+      "name": "Hockenheim GP DSM CANDIDATE \u2014 unverified",
+      "kind": "geo-region",
+      "payload": "gu-hockenheim-bd35ed44e5d8.json",
+      "sha256": "bd35ed44e5d84a2a334af7c599e759ab7bfd35a36a4cf7364c6fb120ec21b9b1",
+      "regionId": "hockenheim-gp-modern-source1-dsm-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/hockenheim.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/hockenheim-manifest.json",
+      "sourceManifestSha256": "d1f33671ab8e9b976e90cba38a5b6ac0150c38a61b253fa3d452e7dd026980a2",
+      "lengthMetres": 4569.7686209726835,
+      "sourceWidthMetres": [
+        12.0
+      ],
+      "decodedWidthMetres": [
+        16.200000000000003
+      ],
+      "widthQualification": "unverified candidate hint, not survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 49.328,
+        "longitude": 8.565,
+        "datum": 83,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1144,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "Source surface range includes possible vegetation/building contamination; not road survey"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-hungaroring-4a67160fde",
+      "name": "Hungaroring GP DSM CANDIDATE \u2014 unverified",
+      "kind": "geo-region",
+      "payload": "gu-hungaroring-4a67160fde89.json",
+      "sha256": "4a67160fde89bb57e31d0a6cc753e3304fa81f3da11d8d8dd38bcc80ebb31e2b",
+      "regionId": "hungaroring-gp-2026-source1-dsm-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/hungaroring.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/hungaroring-manifest.json",
+      "sourceManifestSha256": "c2577b669d4385be3e363f7c040f9835c53cd7e3227ba4d5f69846a00dd8260c",
+      "lengthMetres": 4373.161998123652,
+      "sourceWidthMetres": [
+        12.0
+      ],
+      "decodedWidthMetres": [
+        16.200000000000003
+      ],
+      "widthQualification": "unverified candidate hint, not survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 47.58,
+        "longitude": 19.25,
+        "datum": 166,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1094,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "Source surface range includes possible vegetation/building contamination; not road survey"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-imola-0d703ffabd",
+      "name": "Imola GP DSM CANDIDATE \u2014 unverified",
+      "kind": "geo-region",
+      "payload": "gu-imola-0d703ffabdd0.json",
+      "sha256": "0d703ffabdd0e8b0982795d439dd158e954d836344b2419e742417b050c20b4f",
+      "regionId": "imola-gp-modern-source1-dsm-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/imola.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/imola-manifest.json",
+      "sourceManifestSha256": "e96d4188627eef37af63c52815f0c63204b98503d32c24e683eca2e7f82c0c47",
+      "lengthMetres": 4913.122530653714,
+      "sourceWidthMetres": [
+        12.0
+      ],
+      "decodedWidthMetres": [
+        16.200000000000003
+      ],
+      "widthQualification": "unverified candidate hint, not survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 44.344,
+        "longitude": 11.717,
+        "datum": 23,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1229,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "Source surface range includes possible vegetation/building contamination; not road survey"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-interlagos-2311c0a716",
+      "name": "Interlagos GP DSM CANDIDATE \u2014 unverified",
+      "kind": "geo-region",
+      "payload": "gu-interlagos-2311c0a71662.json",
+      "sha256": "2311c0a7166239bea9dde39280993bd54d594b9d21eeba5c91bfd2ac3f866233",
+      "regionId": "interlagos-gp-2026-source1-dsm-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/interlagos.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/interlagos-manifest.json",
+      "sourceManifestSha256": "0445b9b16de6eb243bf7f2e5698b3cc5f5f02c4dfffbb3318dd7e3d1606c7c6a",
+      "lengthMetres": 4318.129632446412,
+      "sourceWidthMetres": [
+        12.0
+      ],
+      "decodedWidthMetres": [
+        16.200000000000003
+      ],
+      "widthQualification": "unverified candidate hint, not survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": -23.701,
+        "longitude": -46.697,
+        "datum": 709,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1080,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "DSM candidate grade exceeds18%; no grade clamp applied",
+        "Source surface range includes possible vegetation/building contamination; not road survey"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-istanbul-7984588a89",
+      "name": "Istanbul GP DSM CANDIDATE \u2014 unverified",
+      "kind": "geo-region",
+      "payload": "gu-istanbul-7984588a8978.json",
+      "sha256": "7984588a897856ddf41f4577c39fba82f1f47f85e7f8b478f4a440a1e5543ed4",
+      "regionId": "istanbul-gp-modern-source1-dsm-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/istanbul.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/istanbul-manifest.json",
+      "sourceManifestSha256": "cc41225a7317796d093c1b2d3bd699dfb8457bfbb1c0118586c911bbf8f4f64f",
+      "lengthMetres": 5355.802104217551,
+      "sourceWidthMetres": [
+        14.0
+      ],
+      "decodedWidthMetres": [
+        18.900000000000002
+      ],
+      "widthQualification": "unverified candidate hint, not survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 40.952,
+        "longitude": 29.405,
+        "datum": 94,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1339,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "Source surface range includes possible vegetation/building contamination; not road survey"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-jeddah-774ec5e573",
+      "name": "Jeddah GP DSM CANDIDATE \u2014 unverified",
+      "kind": "geo-region",
+      "payload": "gu-jeddah-774ec5e57387.json",
+      "sha256": "774ec5e57387b18f7df1faebbf7413ff68a8f8f23aea8e91f2a190d992eca761",
+      "regionId": "jeddah-gp-original-2026-source1-dsm-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/jeddah.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/jeddah-manifest.json",
+      "sourceManifestSha256": "810bd0d607a92ac7d78521b7cabc760343ddd7116d73433b0dae0a6c1f5cc3a7",
+      "lengthMetres": 6172.68291303128,
+      "sourceWidthMetres": [
+        12.0
+      ],
+      "decodedWidthMetres": [
+        16.200000000000003
+      ],
+      "widthQualification": "unverified candidate hint, not survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 21.631,
+        "longitude": 39.104,
+        "datum": -14,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1545,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "Source surface range includes possible vegetation/building contamination; not road survey"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-kyalami-76bf329b78",
+      "name": "Kyalami GP DSM CANDIDATE \u2014 unverified",
+      "kind": "geo-region",
+      "payload": "gu-kyalami-76bf329b7806.json",
+      "sha256": "76bf329b7806623667c75b527e4309ded77f3041ee14a8e9d844aab32308c4bc",
+      "regionId": "kyalami-gp-modern-source1-dsm-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/kyalami.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/kyalami-manifest.json",
+      "sourceManifestSha256": "cf139f2eaf351a9ec49e22a952655dd7af56e2d6d3d7e8ce464abb4c28d48e08",
+      "lengthMetres": 4533.088938697662,
+      "sourceWidthMetres": [
+        12.0
+      ],
+      "decodedWidthMetres": [
+        16.200000000000003
+      ],
+      "widthQualification": "unverified candidate hint, not survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": -25.998,
+        "longitude": 28.068,
+        "datum": 1403,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1134,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "Source surface range includes possible vegetation/building contamination; not road survey"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-las-vegas-f8beb91576",
+      "name": "Las-Vegas GP DSM CANDIDATE \u2014 unverified",
+      "kind": "geo-region",
+      "payload": "gu-las-vegas-f8beb9157668.json",
+      "sha256": "f8beb9157668b79f703cd0eb78f3a15566e0fc7ef23a250418bd18e781b9713c",
+      "regionId": "las-vegas-gp-2026-source1-dsm-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/las-vegas.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/las-vegas-manifest.json",
+      "sourceManifestSha256": "74ed9df86d6059920200d6579c24048a1376209fe02c12e88e1a12056926b598",
+      "lengthMetres": 6220.145355543343,
+      "sourceWidthMetres": [
+        13.0
+      ],
+      "decodedWidthMetres": [
+        17.55
+      ],
+      "widthQualification": "unverified candidate hint, not survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 36.115,
+        "longitude": -115.171,
+        "datum": 610,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1556,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "DSM candidate grade exceeds18%; no grade clamp applied",
+        "Source surface range includes possible vegetation/building contamination; not road survey"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-lusail-95ddbbceeb",
+      "name": "Lusail GP DSM CANDIDATE \u2014 unverified",
+      "kind": "geo-region",
+      "payload": "gu-lusail-95ddbbceeb8b.json",
+      "sha256": "95ddbbceeb8bd33a6fd173a472bf556512c21f5cef26cee824e8edf82d3549f4",
+      "regionId": "lusail-gp-2026-source1-dsm-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/lusail.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/lusail-manifest.json",
+      "sourceManifestSha256": "ad64ad2a750abb40093dd1cd953bcf4d5feb993d5c53d07f014b2a897282c02d",
+      "lengthMetres": 5407.308168510685,
+      "sourceWidthMetres": [
+        12.0
+      ],
+      "decodedWidthMetres": [
+        16.200000000000003
+      ],
+      "widthQualification": "unverified candidate hint, not survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 25.49,
+        "longitude": 51.454,
+        "datum": -8,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1354,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "Source surface range includes possible vegetation/building contamination; not road survey"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-madrid-bffaaf9164",
+      "name": "Madrid GP DSM CANDIDATE \u2014 unverified",
+      "kind": "geo-region",
+      "payload": "gu-madrid-bffaaf916484.json",
+      "sha256": "bffaaf916484fdacf3fea94443f9a3253de254241edd1218475c5d09311819df",
+      "regionId": "madrid-gp-2026-source1-dsm-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/madrid.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/madrid-manifest.json",
+      "sourceManifestSha256": "cf50383c6df6b80176a99782eb9a3a2b21092189a3e6f3516db9345946fd4838",
+      "lengthMetres": 5453.804300783242,
+      "sourceWidthMetres": [
+        12.0
+      ],
+      "decodedWidthMetres": [
+        16.200000000000003
+      ],
+      "widthQualification": "unverified candidate hint, not survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 40.474,
+        "longitude": -3.619,
+        "datum": 631,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1364,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "DSM candidate grade exceeds18%; no grade clamp applied",
+        "Source surface range includes possible vegetation/building contamination; not road survey"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-miami-431f9d1a53",
+      "name": "Miami GP DSM CANDIDATE \u2014 unverified",
+      "kind": "geo-region",
+      "payload": "gu-miami-431f9d1a532d.json",
+      "sha256": "431f9d1a532db1b5a8fdc65633b76277f21a9028f8b0b6090b95de434e491818",
+      "regionId": "miami-gp-2026-source1-dsm-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/miami.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/miami-manifest.json",
+      "sourceManifestSha256": "8b0ab899cb464caf314bf3f5c8e983957e191d2664e4f8a758f9bd5c87bfccb1",
+      "lengthMetres": 5415.0791438757715,
+      "sourceWidthMetres": [
+        13.0
+      ],
+      "decodedWidthMetres": [
+        17.55
+      ],
+      "widthQualification": "unverified candidate hint, not survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 25.958,
+        "longitude": -80.239,
+        "datum": -15,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1355,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "Source surface range includes possible vegetation/building contamination; not road survey"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-monaco-4fecc0f259",
+      "name": "Monaco GP DSM CANDIDATE \u2014 unverified",
+      "kind": "geo-region",
+      "payload": "gu-monaco-4fecc0f259f3.json",
+      "sha256": "4fecc0f259f39769d74ab43537f27bea660b6f13c5cae2765c3e47d797a2333d",
+      "regionId": "monaco-gp-2026-source1-dsm-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/monaco.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/monaco-manifest.json",
+      "sourceManifestSha256": "6f1f979e03de7f5f0d1d4a70aae82fa19438aa65a9f58f395f978fce1a915a60",
+      "lengthMetres": 3341.89497648117,
+      "sourceWidthMetres": [
+        10.0
+      ],
+      "decodedWidthMetres": [
+        13.5
+      ],
+      "widthQualification": "unverified candidate hint, not survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 43.735,
+        "longitude": 7.422,
+        "datum": -11,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 834,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "DSM candidate grade exceeds18%; no grade clamp applied",
+        "Source surface range includes possible vegetation/building contamination; not road survey"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-monza-f935bc5eae",
+      "name": "Monza GP DSM CANDIDATE \u2014 unverified",
+      "kind": "geo-region",
+      "payload": "gu-monza-f935bc5eae4c.json",
+      "sha256": "f935bc5eae4c45ebb264bdd6b993f8b70a42fae783815de159c8e9169c58e15f",
+      "regionId": "monza-gp-2026-source1-dsm-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/monza.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/monza-manifest.json",
+      "sourceManifestSha256": "e2cf78a9fc02b5e431ca2c7db9ca6b91c4fc2d67122f871d5ce2fac0f078305d",
+      "lengthMetres": 5806.186831850014,
+      "sourceWidthMetres": [
+        12.0
+      ],
+      "decodedWidthMetres": [
+        16.200000000000003
+      ],
+      "widthQualification": "unverified candidate hint, not survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 45.618,
+        "longitude": 9.282,
+        "datum": 157,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1452,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "Source surface range includes possible vegetation/building contamination; not road survey"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-mugello-4c65332800",
+      "name": "Mugello GP DSM CANDIDATE \u2014 unverified",
+      "kind": "geo-region",
+      "payload": "gu-mugello-4c653328007b.json",
+      "sha256": "4c653328007bd1e28a74b95b36722e0ff4e9db27f49ace69d2466d889157e2ef",
+      "regionId": "mugello-gp-modern-source1-dsm-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/mugello.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/mugello-manifest.json",
+      "sourceManifestSha256": "adcd16db10b9a75b11e37d58c0982216ed21adbf953fcaccc93e1df82c511fc9",
+      "lengthMetres": 5253.626952312776,
+      "sourceWidthMetres": [
+        14.0
+      ],
+      "decodedWidthMetres": [
+        18.900000000000002
+      ],
+      "widthQualification": "unverified candidate hint, not survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 43.998,
+        "longitude": 11.372,
+        "datum": 226,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1314,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "Source surface range includes possible vegetation/building contamination; not road survey"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-nurburgring-fded6d627f",
+      "name": "Nurburgring GP DSM CANDIDATE \u2014 unverified",
+      "kind": "geo-region",
+      "payload": "gu-nurburgring-fded6d627fba.json",
+      "sha256": "fded6d627fba514dadd288f4cc1d37a4c794a70ffe53221dcec62221d5973949",
+      "regionId": "nurburgring-gp-modern-source1-dsm-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/nurburgring.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/nurburgring-manifest.json",
+      "sourceManifestSha256": "9ce61ac9938bd3377ffe91eb248f868833ffa2c58689e308493b8e78b7f126da",
+      "lengthMetres": 5124.313092250304,
+      "sourceWidthMetres": [
+        12.0
+      ],
+      "decodedWidthMetres": [
+        16.200000000000003
+      ],
+      "widthQualification": "unverified candidate hint, not survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 50.335,
+        "longitude": 6.947,
+        "datum": 516,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1282,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "Source surface range includes possible vegetation/building contamination; not road survey"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-paul-ricard-72ce1a4223",
+      "name": "Paul-Ricard GP DSM CANDIDATE \u2014 unverified",
+      "kind": "geo-region",
+      "payload": "gu-paul-ricard-72ce1a422385.json",
+      "sha256": "72ce1a42238545777180dd0ce83f050bbd88f1b7770701ba59198f9c01e25c9e",
+      "regionId": "paul-ricard-gp-modern-source1-dsm-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/paul-ricard.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/paul-ricard-manifest.json",
+      "sourceManifestSha256": "c27feb8bcbb7d156ffc0b17561057a11c117268957fb6c373853c1a326f51dc5",
+      "lengthMetres": 5771.41897540293,
+      "sourceWidthMetres": [
+        12.0
+      ],
+      "decodedWidthMetres": [
+        16.200000000000003
+      ],
+      "widthQualification": "unverified candidate hint, not survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 43.252,
+        "longitude": 5.792,
+        "datum": 284,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1444,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "Source surface range includes possible vegetation/building contamination; not road survey"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-portimao-b55d96e361",
+      "name": "Portimao GP DSM CANDIDATE \u2014 unverified",
+      "kind": "geo-region",
+      "payload": "gu-portimao-b55d96e3611a.json",
+      "sha256": "b55d96e3611aee338fb007ed4acd851d17894830c3ea21d8546a7639ef3a9e51",
+      "regionId": "portimao-gp-modern-source1-dsm-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/portimao.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/portimao-manifest.json",
+      "sourceManifestSha256": "cd6c029c0d7fd93029f2dd3190e5ad8a26eb64dc9a80c04ea4682f672f3fe059",
+      "lengthMetres": 4655.42485997509,
+      "sourceWidthMetres": [
+        14.0
+      ],
+      "decodedWidthMetres": [
+        18.900000000000002
+      ],
+      "widthQualification": "unverified candidate hint, not survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 37.232,
+        "longitude": -8.627,
+        "datum": 68,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1165,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "Source surface range includes possible vegetation/building contamination; not road survey"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-sakhir-1f8bc61860",
+      "name": "Sakhir GP DSM CANDIDATE \u2014 unverified",
+      "kind": "geo-region",
+      "payload": "gu-sakhir-1f8bc61860b6.json",
+      "sha256": "1f8bc61860b6691d625f25df190d21f8c93649cf87e97164db2ef23e08134d86",
+      "regionId": "sakhir-gp-original-2026-source1-dsm-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/sakhir.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/sakhir-manifest.json",
+      "sourceManifestSha256": "fa7be7555bbcc078820243dedce6ff6da444b9db1b2f19b0869e994b3d2f8603",
+      "lengthMetres": 5426.117972379671,
+      "sourceWidthMetres": [
+        13.0
+      ],
+      "decodedWidthMetres": [
+        17.55
+      ],
+      "widthQualification": "unverified candidate hint, not survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 26.032,
+        "longitude": 50.511,
+        "datum": -8,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1358,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "Source surface range includes possible vegetation/building contamination; not road survey"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-sepang-e4859d88d6",
+      "name": "Sepang GP DSM CANDIDATE \u2014 unverified",
+      "kind": "geo-region",
+      "payload": "gu-sepang-e4859d88d6d4.json",
+      "sha256": "e4859d88d6d4cca834d59a329e47d5743dbbea36a32a9bff227bfd6f0f8b9607",
+      "regionId": "sepang-gp-2026-source1-dsm-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/sepang.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/sepang-manifest.json",
+      "sourceManifestSha256": "0b96383d3fc6b2848ef7542635fb878be187f623e6df1dbc9925a4fbb445b481",
+      "lengthMetres": 5551.722511238827,
+      "sourceWidthMetres": [
+        13.0
+      ],
+      "decodedWidthMetres": [
+        17.55
+      ],
+      "widthQualification": "unverified candidate hint, not survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 2.76,
+        "longitude": 101.738,
+        "datum": 6,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1390,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "Source surface range includes possible vegetation/building contamination; not road survey"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-shanghai-a1eac67689",
+      "name": "Shanghai GP DSM CANDIDATE \u2014 unverified",
+      "kind": "geo-region",
+      "payload": "gu-shanghai-a1eac67689a7.json",
+      "sha256": "a1eac67689a70d484ee4616e8bd5f9356392606ca558f7394cb4f974f2587666",
+      "regionId": "shanghai-gp-2026-source1-dsm-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/shanghai.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/shanghai-manifest.json",
+      "sourceManifestSha256": "19c7bf9b61a254eecf2cb113253a2d9c101d6ffea046d5f35deefa7bc9be5c0d",
+      "lengthMetres": 5466.042143230578,
+      "sourceWidthMetres": [
+        15.0
+      ],
+      "decodedWidthMetres": [
+        20.25
+      ],
+      "widthQualification": "unverified candidate hint, not survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 31.339,
+        "longitude": 121.221,
+        "datum": -10,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1368,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "DSM candidate grade exceeds18%; no grade clamp applied",
+        "Source surface range includes possible vegetation/building contamination; not road survey"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-spa-880225a7eb",
+      "name": "Spa GP DSM CANDIDATE \u2014 unverified",
+      "kind": "geo-region",
+      "payload": "gu-spa-880225a7eb50.json",
+      "sha256": "880225a7eb50f28c9744d7251f9d70fe002e683f88fcaa70435848c87ecf6a38",
+      "regionId": "spa-gp-2026-source1-dsm-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/spa.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/spa-manifest.json",
+      "sourceManifestSha256": "5a23fa1cc94abdb5d647a761c0482f4f24888bbe94f1071f15bdd72941b8a506",
+      "lengthMetres": 7012.571985351877,
+      "sourceWidthMetres": [
+        12.5
+      ],
+      "decodedWidthMetres": [
+        16.875
+      ],
+      "widthQualification": "unverified candidate hint, not survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 50.437,
+        "longitude": 5.975,
+        "datum": 341,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1752,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "DSM candidate grade exceeds18%; no grade clamp applied",
+        "Source surface range includes possible vegetation/building contamination; not road survey"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-suzuka-5a48ec5fee",
+      "name": "Suzuka GP DSM CANDIDATE \u2014 unverified",
+      "kind": "geo-region",
+      "payload": "gu-suzuka-5a48ec5feed2.json",
+      "sha256": "5a48ec5feed2f7be937bd7e1f2d4f443ba59c67fe7e1963dde0466e89a18ba68",
+      "regionId": "suzuka-gp-2026-source1-dsm-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/suzuka.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/suzuka-manifest.json",
+      "sourceManifestSha256": "49b2cf97accb68ed7977ac88d92b00898cc72baac129b90c96a762f8d840fc92",
+      "lengthMetres": 5816.180993847739,
+      "sourceWidthMetres": [
+        12.0
+      ],
+      "decodedWidthMetres": [
+        16.200000000000003
+      ],
+      "widthQualification": "unverified candidate hint, not survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 34.844,
+        "longitude": 136.531,
+        "datum": -5,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1455,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "DSM candidate grade exceeds18%; no grade clamp applied",
+        "Source surface range includes possible vegetation/building contamination; not road survey"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-watkins-glen-abf9a6bc4e",
+      "name": "Watkins-Glen GP DSM CANDIDATE \u2014 unverified",
+      "kind": "geo-region",
+      "payload": "gu-watkins-glen-abf9a6bc4e36.json",
+      "sha256": "abf9a6bc4e3628d6796795710063f211415da0b9e105ac3b113d3817891ea9cc",
+      "regionId": "watkins-glen-gp-modern-source1-dsm-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/watkins-glen.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/watkins-glen-manifest.json",
+      "sourceManifestSha256": "a90a018188c49786917d4799805fda12886d8b70abca38cac8d244a8c323468e",
+      "lengthMetres": 5481.833010906848,
+      "sourceWidthMetres": [
+        12.0
+      ],
+      "decodedWidthMetres": [
+        16.200000000000003
+      ],
+      "widthQualification": "unverified candidate hint, not survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 42.339,
+        "longitude": -76.927,
+        "datum": 403,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1371,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "Source surface range includes possible vegetation/building contamination; not road survey"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-yas-marina-ea951133bb",
+      "name": "Yas-Marina GP DSM CANDIDATE \u2014 unverified",
+      "kind": "geo-region",
+      "payload": "gu-yas-marina-ea951133bb63.json",
+      "sha256": "ea951133bb63288c369394e2d86f7ce01a5a4c3f2533935d13caf8ddcbd33173",
+      "regionId": "yas-marina-gp-2026-source1-dsm-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/yas-marina.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/yas-marina-manifest.json",
+      "sourceManifestSha256": "2bb2be2161c6ea14e5766f7efb6d40cd6ac5a7016eb63db8f1f8cf1e248c19d7",
+      "lengthMetres": 5305.319249342964,
+      "sourceWidthMetres": [
+        13.0
+      ],
+      "decodedWidthMetres": [
+        17.55
+      ],
+      "widthQualification": "unverified candidate hint, not survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 24.468,
+        "longitude": 54.603,
+        "datum": -10,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1327,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "DSM candidate grade exceeds18%; no grade clamp applied",
+        "Source surface range includes possible vegetation/building contamination; not road survey"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    },
+    {
+      "id": "gu-zandvoort-19d7ec2f46",
+      "name": "Zandvoort GP DSM CANDIDATE \u2014 unverified",
+      "kind": "geo-region",
+      "payload": "gu-zandvoort-19d7ec2f466b.json",
+      "sha256": "19d7ec2f466bf7ada58b1eec5de45dac3ab098087bed29fab644ea9efda44419",
+      "regionId": "zandvoort-gp-2026-source1-dsm-candidate1",
+      "status": "UNVERIFIED \u2014 diagnostic only",
+      "admissible": true,
+      "sourcePath": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/zandvoort.json",
+      "sourceManifest": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/Source/Data/CircuitProgramme/RuntimeGeoCandidates/zandvoort-manifest.json",
+      "sourceManifestSha256": "5014a3eeb5522062ba93b787a8544f22e5dc2a6585fd14a625abe888ed0f1c93",
+      "lengthMetres": 4258.163495368807,
+      "sourceWidthMetres": [
+        12.0
+      ],
+      "decodedWidthMetres": [
+        16.200000000000003
+      ],
+      "widthQualification": "unverified candidate hint, not survey",
+      "sectorProvenance": "No verified native main-sector boundaries for this revision; three equal distance sectors and ten synthetic subsectors unless separately supplied",
+      "coordinateFrame": {
+        "axes": "X east/Y up/Z north in metres (declared circuit authoring convention)",
+        "latitude": 52.389,
+        "longitude": 4.541,
+        "datum": -10,
+        "verticalReference": "EGM2008 orthometric metres"
+      },
+      "routePoints": 1066,
+      "terrainSamples": 16641,
+      "formatErrors": [],
+      "normalRuntimeAdmission": false,
+      "nativeVerifiedOnCurrentPhysics": false,
+      "historicalEvidence": "Source-only candidate; no native acceptance inferred. Prior SpielbergALS/native evidence applies only its exact older source; current verified EI is separately retained default.",
+      "warnings": [
+        "Current GeoRegion decoder multiplies source circuit widths by1.35; source bytes retained unchanged; effective widths are declared separately",
+        "official configuration/corner-order/direction and start timing line",
+        "surveyed or road-specific heights and bank/camber",
+        "bridge/underpass separate elevation and clearance; Suzuka figure-eight critical",
+        "real pit-road route, entry/exit and free service placement",
+        "widths/kerbs/runoff/scenery authority",
+        "native physics/reset/track-limit checks and full laps",
+        "licence/attribution packaging review",
+        "Source surface range includes possible vegetation/building contamination; not road survey"
+      ],
+      "licenceAttribution": "\u00a9 OpenStreetMap contributors \u00b7 Copernicus DEM \u00b7 unofficial unadmitted candidate"
+    }
+  ]
+}

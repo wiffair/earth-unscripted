@@ -42,6 +42,7 @@ namespace EarthUnscripted
         public Camera View;
         public VehicleController Player;
         bool retired;
+        bool osMapBuildingsEnabled;
         bool queriesDirty;
         sealed class PreparedQueries
         {
@@ -70,8 +71,9 @@ namespace EarthUnscripted
             return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
         }
 
-        public IEnumerator Prepare(GeoRegion source, Vector3 start, Vector3 heading, Func<bool> cancelled)
+        public IEnumerator Prepare(GeoRegion source, Vector3 start, Vector3 heading, Func<bool> cancelled,PlayerProfile profile=null)
         {
+            osMapBuildingsEnabled=profile?.osMapBuildings??false;
             string helpers = Path.GetFullPath(Path.Combine(Application.dataPath,
                 Application.platform == RuntimePlatform.OSXPlayer ? "Resources/AutomaticWorld" : "../Helpers/AutomaticWorld"));
 #if UNITY_EDITOR
@@ -113,19 +115,12 @@ namespace EarthUnscripted
             string inputPath = Path.Combine(sessionFolder, "session.json");
             File.WriteAllBytes(inputPath, input);
             workerInput = inputPath;
-            workerCache = Path.Combine(EarthUnscripted.SinglePlayerBeta.ProductRoot, "AutomaticWorldCache");
-            var verificationArguments=Environment.GetCommandLineArgs();int cacheArgument=Array.IndexOf(verificationArguments,"-earthUnscriptedInternationalCache");
-            if(SinglePlayerBeta.VerificationOutput!=null&&cacheArgument>=0&&cacheArgument+1<verificationArguments.Length)
-            {
-                string candidate=Path.GetFullPath(verificationArguments[cacheArgument+1]);
-                if(!(BenchmarkDrives.Active?BenchmarkDrives.IsIsolatedCache(candidate):candidate.StartsWith("/private/tmp/EarthUnscriptedBetaWorld-",StringComparison.Ordinal)))throw new InvalidDataException("Isolated world cache path required");
-                workerCache=candidate;
-            }
+            workerCache = EarthUnscripted.SinglePlayerBeta.WorldCacheRoot;
             var launch = new System.Diagnostics.ProcessStartInfo(executable)
             { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = sessionFolder };
             // ArgumentList is unavailable in Unity's .NET Standard runtime.
             launch.Arguments = workerCommandPrefix + "--session " + Quote(inputPath) + " --evidence " + Quote(Path.Combine(sessionFolder, "Worker")) +
-                " --cache " + Quote(workerCache);
+                " --cache " + Quote(workerCache)+(osMapBuildingsEnabled?" --os-buildings":"");
             worker = System.Diagnostics.Process.Start(launch);
             string endpointPath = Path.Combine(sessionFolder, "Worker/endpoint.json");
             double began = Time.realtimeSinceStartupAsDouble;
@@ -152,11 +147,49 @@ namespace EarthUnscripted
             }
             CheckWorker(cancelled);
             Renderer = gameObject.AddComponent<NativeWorld>();
+            Renderer.Generation33bEnabled=profile?.generation33b??true;
+            Renderer.ParallelJunctionOwnersEnabled=Generation33cSettings.ResolveParallelOwners(profile?.generation33cParallelOwners??true,Environment.GetCommandLineArgs());
+            Renderer.LiveTerrainEnabled=Generation33eSettings.Resolve(profile?.generation33fLiveTerrain??true,Environment.GetCommandLineArgs(),"-earthUnscriptedLiveTerrain");
+            Renderer.ArrivalJunctionsEnabled=Generation33eSettings.Resolve(true,Environment.GetCommandLineArgs(),"-earthUnscriptedArrivalJunctions");
+            Renderer.HybridJunctionsEnabled=Generation33eSettings.Resolve(profile?.generation33eHybridJunctions??true,Environment.GetCommandLineArgs(),Generation33eSettings.HybridFlag);
+            Renderer.HybridRefinementEnabled=Generation33eSettings.Resolve(true,Environment.GetCommandLineArgs(),Generation33eSettings.RefinementFlag);
+            Renderer.RouteJunctionsEnabled=Generation33dSettings.Resolve(profile?.generation33dRouteJunctions??true,Environment.GetCommandLineArgs());
+            Renderer.JunctionOwnerWorkerCount=Generation33cSettings.ResolveWorkerCount(Environment.GetCommandLineArgs());
+            Renderer.SmoothJunctionFlaresEnabled=profile?.smoothJunctionFlares??false;
+            Renderer.GenerateMappedBarriers=profile?.generateRoadsideBarriers??true;
+            Renderer.GenerateRoadSignProps=profile?.generateRoadSigns??true;
+            Renderer.GenerateTrafficLightProps=profile?.generateTrafficLightProps??true;
+            var generationLevel=Generation33bSettings.ResolveLevel(profile?.generation33bDiagnostics??0,Environment.GetCommandLineArgs());
+            Renderer.GenerationCapture=generationLevel==Generation.GenerationDiagnosticLevel.Off?Generation.GenerationDiagnostics.Disabled:new Generation.GenerationDiagnostics(generationLevel);
+            if(Renderer.GenerationCapture.Enabled)
+            {
+                Renderer.GenerationDiagnosticPath=Path.Combine(SinglePlayerBeta.DataRoot,"Diagnostics","Generation33b",Guid.NewGuid().ToString("N")+".jsonl");
+                Renderer.GenerationCapture.Record("world.settings",Newtonsoft.Json.JsonConvert.SerializeObject(new{engine="33c",version=ProductIdentity.Version,geometryIdentity=GeometryCacheVersion.Identity,workerIdentity=WorkerRecipeVersion.Identity,playerBuildGuid=Application.buildGUID,reuse=Renderer.Generation33bEnabled,level=generationLevel.ToString(),osLocalBuildings=profile?.osMapBuildings??false,smoothFlares=profile?.smoothJunctionFlares??false}));
+            }
+            NativeWorld.DenseDiagnosticsEnabled=generationLevel==Generation.GenerationDiagnosticLevel.Detailed||Array.IndexOf(Environment.GetCommandLineArgs(),"-earthUnscriptedDenseDiagnostics")>=0;
+            Renderer.ReadinessEvidenceEnabled=generationLevel==Generation.GenerationDiagnosticLevel.Detailed||(BenchmarkDrives.Active&&PrivateBetaProductRoot.Active&&Array.IndexOf(Environment.GetCommandLineArgs(),"-earthUnscriptedRoadReadinessDiagnostic")>=0);
+            Renderer.PreparedRoadClearanceEnabled=profile?.experimentalPreparedRoadClearance??false;
+            Renderer.ReuseWaterMaskEnabled=profile?.experimentalReuseWaterMask??false;
+            Renderer.ReuseFittedHeightQueriesEnabled=profile?.experimentalReuseFittedHeights??false;
+            Renderer.ReuseTerrainNeighbourQueriesEnabled=profile?.experimentalReuseTerrainNeighbours??false;
+            Renderer.ReuseJunctionSourceQueriesEnabled=profile?.experimentalReuseJunctionQueries??false;
+            Renderer.ProducerAwarePriorityEnabled=profile?.experimentalProducerPriority??false;
+            Renderer.FastTerrainFootprintsEnabled=profile?.experimentalFastTerrainFootprints??false;
+            Renderer.ParallelPathPreparationEnabled=profile?.experimentalParallelPaths??false;
+            Renderer.SkipEmptyTunnelProbesEnabled=profile?.experimentalSkipEmptyTunnelProbes??false;
+            if(Renderer.GenerationCapture.Enabled)Renderer.GenerationCapture.Record("world.generation-switches",Renderer.GenerationExperimentReport().ToString());
+            if(Renderer.GenerationCapture.Enabled)
+            {
+                Renderer.GenerationCapture.Record("world.optional-generation",((int)Renderer.OptionalGeneration.Requested).ToString());
+                Renderer.GenerationCapture.Record("world.processing-order",Newtonsoft.Json.JsonConvert.SerializeObject(Generation.GenerationProcessingOrder.Stages));
+            }
+            if(BenchmarkDrives.Active)File.WriteAllText(Path.Combine(SinglePlayerBeta.VerificationOutput,"generation-experiments-startup.json"),Renderer.GenerationExperimentReport().ToString());
             Renderer.EnableGeometryDiagnostics(Application.identifier == "com.earthunscripted.qa.automaticworld" &&
                 Array.IndexOf(Environment.GetCommandLineArgs(),"-automaticWorldBenchmark")<0);
             yield return Renderer.PrepareEmbedded(endpoint.url, start, heading, source.name, source.attribution, cancelled);
             Region = AutomaticWorldFacade.Create(source, Renderer);
             Renderer.AreasChanged += RefreshQueries;
+            MapIssueReports.RecordAutomatic(Region,Renderer);
             status = "Starting roads ready";
         }
 
@@ -166,7 +199,7 @@ namespace EarthUnscripted
             if (retired || cancelled()) throw new OperationCanceledException();
             if (worker == null || worker.HasExited) throw new IOException("Automatic world worker stopped before readiness");
         }
-        void RefreshQueries() { queriesDirty=true; }
+        void RefreshQueries() { queriesDirty=true; MapIssueReports.RecordAutomatic(Region,Renderer); }
         void Update()
         {
             using var frameWork=WorkTelemetry.Measure("frame.world-host",null,8);
@@ -215,6 +248,7 @@ namespace EarthUnscripted
         void OnDestroy()
         {
             retired = true;
+            if(Renderer)_=Renderer.FlushGenerationDiagnostics33b();
             WorkerHttp.Forget(workerPort);
             if (Player) {Player.StreamingBrake = false;Player.StreamingSpeedLimit=float.PositiveInfinity;}
             if (Renderer) Renderer.AreasChanged -= RefreshQueries;

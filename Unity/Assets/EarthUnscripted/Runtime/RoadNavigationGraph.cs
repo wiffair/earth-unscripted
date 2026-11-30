@@ -23,6 +23,7 @@ namespace EarthUnscripted
         {
             foreach(var road in source??Array.Empty<GeoRoad>())
             {
+                if(road.NativeMotorcarRoutingForbidden)continue;
                 if(road.points==null||road.points.Length<2||road.kind=="footway"||road.kind=="steps"||road.kind=="cycleway"||road.kind=="path"||road.kind=="pedestrian")continue;
                 var row=new Road{source=road,nodes=new int[road.points.Length]};
                 for(int i=0;i<row.nodes.Length;i++)
@@ -86,9 +87,10 @@ namespace EarthUnscripted
         public readonly Vector3[] points;public readonly float[] stations;public float Length=>stations[stations.Length-1];
         public readonly struct Turn {public readonly float station,angle;public Turn(float s,float a){station=s;angle=a;}}
         public readonly Turn[] turns;
-        public NavigationRoute(Vector3[] path)
+        public readonly bool HeightKnown;
+        public NavigationRoute(Vector3[] path,bool heightKnown=true)
         {
-            points=path;stations=new float[path.Length];for(int i=1;i<path.Length;i++)stations[i]=stations[i-1]+Vector3.Distance(path[i-1],path[i]);
+            HeightKnown=heightKnown;points=path;stations=new float[path.Length];for(int i=1;i<path.Length;i++)stations[i]=stations[i-1]+Vector3.Distance(path[i-1],path[i]);
             var list=new List<Turn>();float last=-100;
             for(int i=1;i<path.Length-1;i++)
             {

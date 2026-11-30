@@ -12,16 +12,23 @@ import json
 import math
 import time
 import argparse
+import base64
 import re
 import gradient_planning
 import tunnel_profiles
 import road_layout
+import lane_transitions
 import source_topology
+import vertical_connections
+from WorldData import clearances
 import canopy
 import profile_safety
 import transport_metadata
 import railway_furniture
+import sampling_requirements as sampling
 import osm_areas
+import mapped_parking
+import street_lighting
 import numpy as np
 import rasterio
 from pyproj import Transformer
@@ -148,11 +155,15 @@ class Elevation:
         self.survey_rasters = {}
         self.raster_indexes = {}
         self.survey_indexes = {}
+        self.raster_support = {}
+        self.raster_approximate = {}
         self.progress_samples=0
         self.to_source=geographic_handoff(WORLD_CRS,FRAME_CRS) if WORLD_CRS else None
         for kind in ('dtm', 'dsm'):
             rows = []
             surveyed = []
+            support = []
+            approximate = []
             for path in sorted((ROOT/'Sources').glob('*-'+kind+'.tif')):
                 with rasterio.open(path) as source:
                     assert source.crs.to_epsg() == FRAME_CRS and source.res[0]>0 and source.res[1]>0
@@ -161,19 +172,27 @@ class Elevation:
                     missing=~np.isfinite(data)
                     if missing.all():continue
                     valid=(~missing).astype('uint8') if missing.any() else None
+                    local_support=None
                     if missing.any():
-                        # Preserve valid measurements; nearest valid land fills
-                        # water/void cells only. Covered roads use independent
-                        # portal profiles rather than treating this as measured.
+                        # Reconstruct only a single native-pixel neighbourhood,
+                        # capped at2m. Keep the original mask: these values are
+                        # interpolation, never new measurements. Large source
+                        # voids require another real source or explicit failure.
                         from scipy.ndimage import distance_transform_edt
-                        indices=distance_transform_edt(missing,return_distances=False,return_indices=True)
+                        distances,indices=distance_transform_edt(missing,sampling=(source.res[1],source.res[0]),return_indices=True)
+                        radius=min(2.,math.hypot(*source.res))
+                        local_support=(distances<=radius+1e-9).astype('uint8')
                         data[missing]=data[tuple(indices[:,missing])]
                     assert np.min(data)>-1000 and np.max(data)<10000
                     rows.append((source.bounds,data,source.res,valid))
+                    support.append(local_support)
+                    approximate.append(path.name.startswith('00-coarse-'))
                     if not path.name.startswith('00-coarse-'):
                         surveyed.append((source.bounds,source.res,valid))
             assert len(rows) >= 1
             self.rasters[kind] = rows
+            self.raster_support[kind] = support
+            self.raster_approximate[kind] = approximate
             self.survey_rasters[kind] = surveyed
             self.raster_indexes[kind] = RasterCoverageIndex(rows)
             self.survey_indexes[kind] = RasterCoverageIndex(surveyed)
@@ -202,7 +221,7 @@ class Elevation:
             east,north=self.to_source.transform(xy[:,0],xy[:,1])
             xy=np.c_[east,north]
         result = np.full(len(xy), np.nan)
-        trusted=np.zeros(len(xy),dtype=bool)
+        quality=np.zeros(len(xy),dtype='uint8')
         for row in self.raster_indexes[kind].candidates(xy):
             bounds, data, resolution,valid = self.rasters[kind][row]
             mask = (xy[:,0]>=bounds.left)&(xy[:,0]<bounds.right)&(xy[:,1]>=bounds.bottom)&(xy[:,1]<bounds.top)
@@ -210,20 +229,39 @@ class Elevation:
             coordinates=[(bounds.top-xy[mask,1])/resolution[1]-.5,(xy[mask,0]-bounds.left)/resolution[0]-.5]
             sampled=map_coordinates(data,coordinates,order=1,mode='nearest')
             observed=map_coordinates(valid,coordinates,order=0,mode='nearest')>0 if valid is not None else np.ones(len(sampled),dtype=bool)
+            approximate=getattr(self,'raster_approximate',{}).get(kind,())
+            support=getattr(self,'raster_support',{}).get(kind,())
+            is_approximate=bool(approximate[row]) if len(approximate)>row else False
+            local=support[row] if len(support)>row else None
+            reconstructed=map_coordinates(local,coordinates,order=0,mode='nearest')>0 if local is not None else observed
+            candidate=np.where(observed,1 if is_approximate else 3,np.where(reconstructed & (not is_approximate),2,0)).astype('uint8')
             indices=np.flatnonzero(mask)
-            accepted=observed | ~trusted[indices]
+            accepted=(candidate>0)&(candidate>=quality[indices])
             result[indices[accepted]]=sampled[accepted]
-            trusted[indices[observed]]=True
+            quality[indices[accepted]]=candidate[accepted]
         if not np.all(np.isfinite(result)):
             raise ValueError('Missing elevation coverage')
+        self.last_sample_quality=quality
         return result - HEIGHT_ORIGIN
+
+
+def terrain_quality_grid(quality,nx,nz):
+    """Per-vertex source support, with original source masks retained in receipts."""
+    quality=np.asarray(quality,dtype='uint8').reshape(nz,nx)
+    return dict(recipe='terrain-source-support-v1',encoding='base64-uint8-row-major',nx=nx,nz=nz,
+                codes={'1':'approximate global source; not LiDAR or measured road deck',
+                       '2':'local native-source nodata reconstruction; not measured',
+                       '3':'original native-source valid cell; bilinear sampling'},
+                reconstruction='Nearest valid native pixel within one pixel diagonal, at most2m; original nodata mask unchanged; no vertical datum conversion',
+                counts={str(code):int(np.count_nonzero(quality==code)) for code in (1,2,3)},
+                values=base64.b64encode(quality.tobytes()).decode('ascii'))
 
 
 def widths(tags, category):
     """Prefer mapped dimensions/lanes; conservative class estimates are explicit."""
     try:
         if 'width' in tags:
-            return min(25., max(1., float(tags['width'].split()[0]))), 'mapped width'
+            return min(sampling.MAX_FEATURE_WIDTH, max(1., float(tags['width'].split()[0]))), 'mapped width'
     except ValueError:
         pass
     if category == 'rail': return 4.2, 'single-track ballast envelope'
@@ -355,24 +393,31 @@ def derive(bridge_recovery=True):
     elevation = Elevation()
     load_seconds = time.perf_counter()-started
     source = json.loads((ROOT/'Sources/osm-area-complete.json').read_text())
+    vertical_nodes={node['id']:node for node in source.get('verticalConnections',{}).get('nodes',[])}
+    import parking_sources
+    parking_entrances=source.get('parkingEntrances',{})
     transform = Transformer.from_crs(4326, WORLD_CRS or FRAME_CRS, always_xy=True)
     envelope = box(*BOUNDS)
     features = FeatureSet()
+    lane_sources = []
     buildings = []
     woodland = []
     water_areas = []
     mapped_water = []
+    mapped_parking_areas = []
     places = []
+    map_issues = []
     ways=list(osm_areas.expanded(source['elements']))
     report_progress("Extracting roads and buildings",0,len(ways))
     for item_index,way in enumerate(ways):
         if item_index%32==0:report_progress(completed=item_index,total=len(ways))
         tags = way.get('tags', {})
+        if way.get('type')=='way' and str(way.get('id')) in globals().get('UNAVAILABLE_SOURCE_IDS',set()):continue
         if way.get('type')=='node' and tags.get('place') and tags.get('name'):
             x,z=np.asarray(transform.transform(way['lon'],way['lat']))-ORIGIN
             places.append(dict(id=str(way['id']),name=tags['name'],x=float(x),z=float(z)))
             continue
-        visual_area=not (tags.get('highway') or tags.get('railway')) and (tags.get('landuse')=='forest' or tags.get('natural') in ('wood','water') or tags.get('waterway')=='riverbank')
+        visual_area=not (tags.get('highway') or tags.get('railway')) and ((tags.get('amenity')=='parking' and not tags.get('building')) or tags.get('landuse')=='forest' or tags.get('natural') in ('wood','water') or tags.get('waterway')=='riverbank')
         if not way.get('geometry') or len(way['geometry'])<2: continue
         if any(point is None for point in way['geometry']):
             if visual_area:continue
@@ -383,18 +428,27 @@ def derive(bridge_recovery=True):
                 if not box(*projected.min(axis=0),*projected.max(axis=0)).intersects(envelope):continue
             raise ValueError('Incomplete in-region OSM geometry: '+str(way.get('id')))
         coordinates = np.array([transform.transform(p['lon'],p['lat']) for p in way['geometry']])-ORIGIN
-        source_nodes=way.get('nodes',[])
+        raw_source_nodes=way.get('nodes',[])
+        source_nodes,floor_connections=vertical_connections.source_nodes(way,vertical_nodes,allow_unresolved_pedestrian=True)
+        for connection in floor_connections:
+            if connection.get('connectionResolved') is False:
+                index=raw_source_nodes.index(int(connection['nodeId']))
+                point=coordinates[index]
+                map_issues.append(dict(connection,stage='source-topology',scope='pedestrian-connection',
+                    disposition='connection-unavailable',x=float(point[0]),z=float(point[1])))
+        if visual_area and tags.get('amenity')=='parking' and (len(coordinates)<4 or not np.array_equal(coordinates[0],coordinates[-1])):continue
         if visual_area and len(coordinates)>=4:
             holes=[np.asarray([transform.transform(p["lon"],p["lat"]) for p in ring])-ORIGIN for ring in way.get("_holes",[])]
             polygon=Polygon(coordinates,holes)
             if not polygon.is_valid:polygon=polygon.buffer(0)
             polygon=polygon.intersection(envelope)
             if not polygon.is_empty:
-                if tags.get('natural')=='water' or tags.get('waterway')=='riverbank':
+                if tags.get('amenity')=='parking':mapped_parking_areas.append((way['id'],tags.get('name','Mapped car park'),tags,polygon))
+                elif tags.get('natural')=='water' or tags.get('waterway')=='riverbank':
                     water_areas.append(polygon);mapped_water.append((way['id'],tags.get('name','Mapped water'),tags,polygon))
                 else:woodland.append(polygon)
             continue
-        if tags.get('oneway')=='-1':coordinates=coordinates[::-1];source_nodes=source_nodes[::-1]
+        if tags.get('oneway')=='-1':coordinates=coordinates[::-1];source_nodes=source_nodes[::-1];raw_source_nodes=raw_source_nodes[::-1]
         if tags.get('building') and len(coordinates)>=4:
             centre = coordinates.mean(axis=0)
             if envelope.contains(Point(centre)):
@@ -404,7 +458,9 @@ def derive(bridge_recovery=True):
                 height=explicit_height or levels*2.9
                 kind=tags.get('building','yes')
                 small=Polygon(coordinates).area<280
-                shape=tags.get('roof:shape','gabled' if kind in ('house','residential','detached','semidetached_house','terrace') or kind=='yes' and small else 'flat')
+                # OS generic building and OSM yes share the same explicit visual assumption.
+                # A mapped roof:shape always wins; this fallback is not surveyed roof evidence.
+                shape=tags.get('roof:shape','gabled' if kind in ('house','residential','detached','semidetached_house','terrace') or kind in ('yes','building') and small else 'flat')
                 roof_height=road_layout.metres(tags.get('roof:height')) or min(2.4,height*.25)
                 # Every footprint/hole vertex uses this same immutable terrain sample.
                 base_height=round(float(elevation.sample([centre])[0]),3)
@@ -421,16 +477,37 @@ def derive(bridge_recovery=True):
         else: continue
         if tags.get('area')=='yes': continue
         source_line = LineString(coordinates)
-        clipped = source_line.intersection(envelope)
-        if clipped.is_empty: continue
+        if category=='road':
+            base_width,_=widths(tags,category)
+            lane_sources.append(dict(sourceId=str(way['id']),originalXY=coordinates,_baseWidth=base_width,
+                originalNodeIds=source_nodes if len(source_nodes)==len(coordinates) else [],
+                tags=tags,layout=road_layout.layout(tags,base_width,TRAFFIC_SIDE,tags.get('oneway')=='-1',country_code=COUNTRY_CODE),
+                oneway=road_layout.one_way(tags)[0],layer=osm_layer(tags),
+                bridge=tags.get('bridge','no') not in ('no','false','0'),
+                tunnel=tags.get('tunnel','no') not in ('no','false','0'),
+                roundabout=tags.get('junction') in ('roundabout','circular'),
+                speedMps=speed_limit(tags,category,base_width)[0]))
+        # Source-connected approaches outside the regular halo are short
+        # planning profiles. The retained terrain grid/publication core stays
+        # unchanged; acquisition separately covers every added probe window.
+        clipped = sampling.selected_profile(source_line,envelope,way)
+        if clipped.is_empty and not way.get('_bridgePlanningContext'): continue
+        # Missing surface evidence needs the original bridge endpoints, never
+        # an arbitrary halo cut. Acquisition retains this full source corridor;
+        # only numeric profiles extend, while the terrain grid stays bounded.
+        # Rail source ways also retain real remote stacked crossings before
+        # connected core profiles become immutable in a different load order.
+        if sampling.complete_source_profile(tags,category):clipped=source_line
         pieces = [clipped] if clipped.geom_type=='LineString' else list(getattr(clipped,'geoms',[]))
         for piece_index,line in enumerate(pieces):
             if line.geom_type!='LineString' or line.length<1.: continue
+            if source_line.project(Point(line.coords[-1])) < source_line.project(Point(line.coords[0])):line=LineString(list(line.coords)[::-1])
             station,xy = line_samples(line, source_line)
             tangent=np.gradient(xy,axis=0);tangent/=np.maximum(1.e-8,np.linalg.norm(tangent,axis=1))[:,None]
             side=np.c_[-tangent[:,1],tangent[:,0]]
             width,width_source=widths(tags,category)
-            offsets=np.array([-.24,0.,.24])*min(width,6.)
+            width,width_source=road_layout.estimated_stair_width(tags,coordinates,width,width_source)
+            offsets=sampling.profile_offsets(width)
             dtm=np.median(np.array([elevation.sample(xy+side*offset) for offset in offsets]),axis=0)
             dsm=np.median(np.array([elevation.sample(xy+side*offset,'dsm') for offset in offsets]),axis=0)
             bridge=tags.get('bridge','no') not in ('no','false','0')
@@ -443,47 +520,74 @@ def derive(bridge_recovery=True):
             if category=='road': heights+=.03
             features.append(dict(id=str(way['id'])+(f'-clip{piece_index}' if len(pieces)>1 else ''), sourceId=str(way['id']), name=tags.get('name',tags.get('ref',category)), ref=tags.get('ref',''), kind=tags.get('highway',tags.get('railway',tags.get('waterway',''))),category=category,width=width,widthSource=width_source,bridge=bridge,tunnel=tags.get('tunnel','no') not in ('no','false','0'),tunnelClearance=0. if category=='water' else TRAIN_CLEARANCE if category=='rail' else FOOT_CLEARANCE if category=='path' else ROAD_CLEARANCE,layer=osm_layer(tags),oneway=road_layout.one_way(tags)[0],roundabout=tags.get('junction') in ('roundabout','circular'),stations=station,xy=xy,heights=heights,raw=dtm.copy(),line=line,tags=tags,originalXY=coordinates))
             feature=features[-1]
+            if category=='road' and feature['tunnel']:
+                evidence=clearances.for_way(way)
+                if evidence is not None:feature['tunnelClearanceEvidence']=evidence
+            if bridge and category!='water':
+                survey=getattr(elevation,'measured_at',None)
+                feature['_deckMeasured']=np.sum(np.array([survey(xy+side*offset,'dsm') for offset in offsets]),axis=0)>=2 if survey is not None else np.zeros(len(xy),dtype=bool)
             if category=='rail':feature.update(transport_metadata.railway(tags,COUNTRY_CODE))
+            if category=='road':feature.update(transport_metadata.motorcar_routing(tags))
             feature['onewaySource']=road_layout.one_way(tags)[1]
             feature['level']=tags.get('level','0')
             feature['location']=tags.get('location','')
-            if category=='rail' and (tags.get('location')=='underground' or tags.get('railway')=='subway' and feature['layer']<0 and tags.get('tunnel')!='no'):feature['tunnel']=True
+            feature['tunnel']=sampling.is_tunnel(tags,category)
             feature['tunnelKind']=tags.get('tunnel','no')
             feature['galleryOpenLeft']=tags.get('avalanche_protector:left')=='open'
             feature['galleryOpenRight']=tags.get('avalanche_protector:right')=='open'
             if tags.get('oneway')=='-1':feature['galleryOpenLeft'],feature['galleryOpenRight']=feature['galleryOpenRight'],feature['galleryOpenLeft']
             feature['sourceNodeIds']=source_topology.point_identities(str(way['id']),coordinates,source_nodes,xy)
             if len(source_nodes)==len(coordinates):feature['originalNodeIds']=source_nodes
+            entrance_nodes=parking_sources.for_way(way,parking_entrances)
+            if entrance_nodes:feature['parkingEntranceNodes']=entrance_nodes
+            if floor_connections:
+                feature['originalOsmNodeIds']=raw_source_nodes
+                feature['sourceFloorConnections']=floor_connections
             if feature['tunnel'] and category!='water':
                 portal_heights=[]
                 for end,adjacent in ((0,1),(-1,-2)):
-                    outward=coordinates[end]-coordinates[adjacent]
-                    outward/=max(1.e-8,np.linalg.norm(outward))
-                    distances=np.arange(6.,33.,2.)
-                    observations=elevation.sample(coordinates[end]+distances[:,None]*outward)
+                    distances=sampling.PORTAL_DISTANCES
+                    observations=elevation.sample(sampling.portal_probes(coordinates,end,adjacent))
                     fit=np.polyfit(distances,observations,1)
                     residual=abs(observations-np.polyval(fit,distances))
                     keep=residual<=max(.3,float(np.median(residual))*2.5)
                     if keep.sum()>=3:fit=np.polyfit(distances[keep],observations[keep],1)
                     portal_heights.append(float(fit[1]))
                 feature['portalHeights']=portal_heights
+    # Decide regional estimate eligibility with complete original endpoint
+    # context before either emitted or lane-transition source layouts are used.
+    shoulder_refusals=road_layout.structural_shoulder_refusals(lane_sources)
+    for lane_source in lane_sources:
+        refusal=shoulder_refusals.get(lane_source['sourceId'])
+        if refusal:
+            lane_source['layout']=road_layout.layout(lane_source['tags'],lane_source['_baseWidth'],TRAFFIC_SIDE,
+                lane_source['tags'].get('oneway')=='-1',country_code=COUNTRY_CODE,
+                regional_inference_refusal=refusal)
     tunnel_profiles.plan(features)
     for feature in features:
         if feature['category']=='road':
-            feature.update(road_layout.layout(feature['tags'],feature['width'],TRAFFIC_SIDE,feature['tags'].get('oneway')=='-1'))
+            feature.update(road_layout.layout(feature['tags'],feature['width'],TRAFFIC_SIDE,feature['tags'].get('oneway')=='-1',country_code=COUNTRY_CODE,
+                regional_inference_refusal=shoulder_refusals.get(feature['sourceId'])))
+    lane_transition_report=lane_transitions.apply_source_profiles(features,lane_sources,TRAFFIC_SIDE,BOUNDS)
+    for feature in features:
         feature['surfaceLine']=road_layout.surface_line(feature)
-        value,provenance=road_layout.clearance(feature['tags'],feature['category'],feature['tunnelClearance'])
+        value,provenance,evidence=clearances.resolve(feature['tags'],feature['category'],feature['tunnelClearance'],feature.get('tunnelClearanceEvidence'))
+        if evidence is not None:feature['tunnelClearanceEvidence']=evidence
         feature['tunnelClearance']=0. if feature['category']=='water' else feature['railClearanceHeight'] if feature['category']=='rail' else value
         feature['tunnelClearanceSource']=provenance
     report_progress("Planning road and railway gradients",0,0)
     stacked_recoveries=gradient_planning.recover_stacked_decks(features)
     smooth_road_seams(features)
+    inferred_decks=gradient_planning.recover_unmeasured_decks(features)
     gradient_planning.smooth(features)
     gradient_planning.roundabout_planes(features)
     profiles_seconds=time.perf_counter()-started-load_seconds
 
     # Mask lower samples hidden by bridge decks, interpolate from visible approaches.
     bridges=[f for f in features if f['bridge'] and f['category']!='water']
+    from structure_mouths import BridgeApproachMouths,shared_width_mouths
+    approach_mouths=BridgeApproachMouths(features,profile_safety.junction_connections(features))
+    shared_mouths={}
     crossings=[]
     adjustments=[]
     report_progress("Solving bridge and tunnel crossings",0,len(bridges))
@@ -502,8 +606,13 @@ def derive(bridge_recovery=True):
                 # The two ribbons can overlap beside their real source-node
                 # join. That pocket is an approach, not a second underpass.
                 shared=source_topology.shared_coordinates(upper,lower)
-                join_radius=max(upper['width'],lower['width'])*.5+1.5
+                join_radius=max(road_layout.paved_width(upper),road_layout.paved_width(lower))*.5+1.5
                 if any(Point(q).distance(point)<join_radius for q in shared):continue
+                if any(Point(q).distance(point)<radius for q,radius in approach_mouths.windows(upper,lower)):continue
+                mouths=shared_width_mouths(upper,lower,point)
+                if mouths:
+                    shared_mouths.setdefault((upper['id'],lower['id']),[]).extend(mouths)
+                    continue
                 radius=upper['width']*.5+5.
                 hidden=np.abs(lower['stations']-ls)<radius
                 visible=~hidden
@@ -598,16 +707,20 @@ def derive(bridge_recovery=True):
         if key in footprint_samples:
             upper_stations,lower_stations=footprint_samples[key]
             return float(np.min(np.interp(upper_stations,upper['stations'],upper['heights'])-DECK_DEPTH-np.interp(lower_stations,lower['stations'],lower['heights'])))
-        overlap=upper['surfaceLine'].buffer(upper['width']*.5,cap_style='flat').intersection(lower['surfaceLine'].buffer(lower['width']*.5,cap_style='flat'))
+        overlap=road_layout.paved_footprint(upper).intersection(road_layout.paved_footprint(lower))
         if overlap.is_empty:return None
         if bridge_recovery:
             # A bridge and its ramp/steps can overlap as a connected polygon.
             # Their genuine shared source-node join is intentionally at deck
             # height, not an underpass requiring clearance from itself.
             shared=source_topology.shared_coordinates(upper,lower)
-            join_radius=max(upper['width'],lower['width'])*.5+1.5
+            join_radius=max(road_layout.paved_width(upper),road_layout.paved_width(lower))*.5+1.5
             for coordinate in shared:
                 overlap=overlap.difference(Point(coordinate).buffer(join_radius))
+            for coordinate,radius in approach_mouths.windows(upper,lower):
+                overlap=overlap.difference(Point(coordinate).buffer(radius))
+            for coordinate,radius in shared_mouths.get(key,[]):
+                overlap=overlap.difference(Point(coordinate).buffer(radius))
             if overlap.is_empty:return None
         candidates=[]
         polygons=[overlap] if overlap.geom_type=='Polygon' else [g for g in getattr(overlap,'geoms',[]) if g.geom_type=='Polygon']
@@ -731,6 +844,7 @@ def derive(bridge_recovery=True):
     grid_z=np.arange(BOUNDS[1],BOUNDS[3]+GRID_STEP*.5,GRID_STEP)
     gx,gz=np.meshgrid(grid_x,grid_z)
     terrain=elevation.sample(np.c_[gx.ravel(),gz.ravel()])
+    terrain_quality=getattr(elevation,'last_sample_quality',None)
     transport_metadata.controls(source,features,transform,ORIGIN)
     serial=[]
     for f in features:
@@ -742,9 +856,10 @@ def derive(bridge_recovery=True):
             tags=dict(f['tags'])
             if key in tags:tags['maxspeed']=tags[key]
             f['speedLimit'+direction+'Mps']=speed_limit(tags,f['category'],f.get('travelWidth',f['width']))[0]
-        serial.append({k:f[k] for k in ('id','sourceId','name','ref','kind','category','width','widthSource','bridge','tunnel','tunnelClearance','layer','oneway','onewaySource','roundabout','speedLimitMps','speedLimitSource')}|dict(points=[dict(x=round(float(q[0]),4),y=round(float(h),6),z=round(float(q[1]),4)) for q,h in zip(f['xy'],f['heights'])]))
+        serial.append({k:f[k] for k in ('id','sourceId','name','ref','kind','category','width','widthSource','bridge','tunnel','tunnelClearance','layer','oneway','onewaySource','roundabout','speedLimitMps','speedLimitSource')}|dict(points=[dict(x=round(float(q[0]),4),y=round(float(h),6),z=round(float(q[1]),4)) for q,h in zip(f['xy'],f['heights'])])|({'bridgeDeckEvidence':f['bridgeDeckEvidence']} if 'bridgeDeckEvidence' in f else {}))
     for feature,serialized in zip(features,serial):
-        for key in ['speedLimitForwardMps','speedLimitBackwardMps','location','depthSource','mappedElevation','controls','turnLanes','turnLanesBackward','electrified','voltage','frequency','contactLineType','railClearanceHeight','railClearanceWidth','railClearanceSource','loadingGauge','gauge','travelWidth','shoulderLeft','shoulderRight','roadCentreOffset','laneCount','shoulderSource','laneAccess','laneAccessConditional','hasVariableLane','laneControl','trafficSide','tunnelClearanceSource','sourceNodeIds','level','tunnelKind','galleryOpenLeft','galleryOpenRight','surfacePriority','junctions','surface','smoothness']:
+        if 'sourceStations' in feature:feature['sourceStations']=list(map(float,feature['sourceStations']))
+        for key in ['motorcarRoutingForbidden','motorcarAccessSource','sourceStations','sourceLength','laneSections','laneDirections','laneThroughMap','laneTransitionUnresolved','speedLimitForwardMps','speedLimitBackwardMps','location','depthSource','mappedElevation','controls','turnLanes','turnLanesBackward','electrified','voltage','frequency','contactLineType','railClearanceHeight','railClearanceWidth','railClearanceSource','loadingGauge','gauge','travelWidth','shoulderLeft','shoulderRight','roadCentreOffset','laneCount','shoulderSource','laneAccess','laneAccessConditional','hasVariableLane','laneControl','trafficSide','tunnelClearanceSource','tunnelClearanceEvidence','sourceNodeIds','originalOsmNodeIds','sourceFloorConnections','level','tunnelKind','galleryOpenLeft','galleryOpenRight','surfacePriority','junctions','surface','smoothness']:
             if key in feature:serialized[key]=feature[key]
     route_points=[]
     for edge in ROUTE_PLAN['edges']:
@@ -768,17 +883,45 @@ def derive(bridge_recovery=True):
     routes=[dict(name=ROUTE_PLAN['name'],points=route_points)]
     elevation.height_origin=HEIGHT_ORIGIN
     water_surfaces=osm_areas.triangulated_water(mapped_water,elevation,features,terrain,gx,gz)
-    model=dict(waterAreas=water_surfaces,renderedAreaSchema=2,places=places,format='NewbridgeStreamingPrototype1',originEasting=ORIGIN[0],originNorthing=ORIGIN[1],heightOrigin=HEIGHT_ORIGIN,minX=BOUNDS[0],minZ=BOUNDS[1],maxX=BOUNDS[2],maxZ=BOUNDS[3],gridStep=GRID_STEP,nx=len(grid_x),nz=len(grid_z),heights=np.round(terrain,3).tolist(),features=serial,buildings=buildings,routes=routes,attribution='© OpenStreetMap contributors (ODbL); Welsh Government / NRW LiDAR (OGL). Approximate private test map; LiDAR vertical reference unverified.')
+    parking_surfaces,parking_report=mapped_parking.derive(mapped_parking_areas,features,buildings,water_areas,terrain,gx,gz)
+    model=dict(parkingAreas=parking_surfaces,parkingReport=parking_report,waterAreas=water_surfaces,renderedAreaSchema=3,places=places,format='NewbridgeStreamingPrototype1',originEasting=ORIGIN[0],originNorthing=ORIGIN[1],heightOrigin=HEIGHT_ORIGIN,minX=BOUNDS[0],minZ=BOUNDS[1],maxX=BOUNDS[2],maxZ=BOUNDS[3],gridStep=GRID_STEP,nx=len(grid_x),nz=len(grid_z),heights=np.round(terrain,3).tolist(),features=serial,buildings=buildings,routes=routes,attribution='© OpenStreetMap contributors (ODbL); Welsh Government / NRW LiDAR (OGL). Approximate private test map; LiDAR vertical reference unverified.')
+    if terrain_quality is not None:model['terrainSampleQuality']=terrain_quality_grid(terrain_quality,len(grid_x),len(grid_z))
     scenery_started=time.perf_counter()
     report_progress("Preparing tree placements",0,0)
-    trees,tree_report=canopy.derive(elevation,BOUNDS,features,buildings,woodland,water_areas)
+    trees,tree_report=canopy.derive(elevation,BOUNDS,features,buildings,woodland,water_areas+[row[3] for row in mapped_parking_areas])
+    model['streetLights']=street_lighting.derive(source,features,transform,ORIGIN,BOUNDS,elevation)
     model['railwayBuffers'],model['railwayPlatforms'],canopy_roofs=railway_furniture.derive(source,features,transform,ORIGIN,BOUNDS,COUNTRY_CODE,osm_layer)
+    # Road restraint lines use the final fitted heights and paved lane/shoulder
+    # footprints. Mapped source geometry and its openings always take priority.
+    import barrier_metadata,median_barriers
+    barrier_report={}
+    model['mappedBarriers']=barrier_metadata.derive(source,features,transform,ORIGIN,BOUNDS,osm_layer,audit=barrier_report)
+    inferred_barriers=median_barriers.derive(source,features,transform,ORIGIN,BOUNDS,mapped_barriers=model['mappedBarriers'],traffic_side=TRAFFIC_SIDE)
+    model['mappedBarriers'].extend(inferred_barriers)
+    barrier_report['inferredPieces']=len(inferred_barriers)
     model['buildings']=[b for b in model['buildings'] if b['id'] not in canopy_roofs]
     model['trees']=trees
     tree_report['seconds']=time.perf_counter()-scenery_started
     report=dict(loadRasterSeconds=load_seconds,profileExtractionSeconds=profiles_seconds,profileConstraintsAndTerrainSeconds=time.perf_counter()-started-load_seconds-profiles_seconds,features={k:sum(f['category']==k for f in features) for k in ['road','path','rail','water']},buildings=len(buildings),clearances=clearance,adjustments=adjustments,sourcePins=[dict(file=p.name,sha256=hashlib.sha256(p.read_bytes()).hexdigest()) for p in sorted((ROOT/'Sources').iterdir()) if p.suffix in ('.json','.tif')],automaticBridgeRecovery=bridge_recovery,scope='Numeric profile/terrain derivation only; meshes constructed and streamed in Unity at runtime. Widths are mapped-lane/class approximations. Private bounded prototype; no survey or seamless-world claim.')
+    report['laneTransitions']=lane_transition_report
+    report['roadBarriers']=barrier_report
     report['tunnelCoverChecks']=tunnel_profiles.cover_report(features,tunnel_crossings)
     report['stackedDeckRecoveries']=stacked_recoveries
+    report['inferredBridgeDeckSpans']=inferred_decks
+    model['bridgeDeckInference']=inferred_decks
+    if source.get('verticalConnections'):model['verticalConnections']=source['verticalConnections']
+    if source.get('parkingEntrances'):model['parkingEntranceSource']=source['parkingEntrances']
+    model['roadProfileQuality']=dict(recipe=profile_safety.VERTICAL_CURVE_RECIPE,
+        quality='Inferred driving envelope; separate source survey evidence retained where available',
+        serviceRoadMaximumVerticalCurvature=.008,measuredRoadDeck=False,
+        lowSpeedAccessLinkMaximumKmh=50.,lowSpeedAccessLinkMaximumGrade=.18,
+        lowSpeedAccessLinkMaximumVerticalCurvature=.004,
+        detail='Finite service-road and low-speed access-link envelopes; full grade, headroom and bridge constraints still validated. Inferred game profiles, not surveyed road design.')
+    model['mapIssues']=map_issues
+    import optional_areas
+    unavailable=optional_areas.unavailable_records(source,globals().get('UNAVAILABLE_SOURCE_IDS',set()),transform,ORIGIN,globals().get('UNAVAILABLE_SOURCE_REASONS',{}))
+    model['unavailableFeatures']=unavailable
+    model['mappedBarriers'].extend(optional_areas.entrance_barriers(unavailable,features,model))
     report['stackedBridgeCrossings']=sum(by_id[c['lower']]['bridge'] for c in crossings)
     report['atGradePathFits']=path_fits
     report['roadJunctionFits']=list(road_junction_fits.values())

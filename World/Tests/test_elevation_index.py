@@ -12,15 +12,15 @@ def original_sample(elevation, xy, kind='dtm'):
     xy=np.asarray(xy)+build_map.ORIGIN
     if elevation.to_source is not None:
         east,north=elevation.to_source.transform(xy[:,0],xy[:,1]);xy=np.c_[east,north]
-    result=np.full(len(xy),np.nan);trusted=np.zeros(len(xy),dtype=bool)
+    result=np.full(len(xy),np.nan)
     for bounds,data,resolution,valid in elevation.rasters[kind]:
         mask=(xy[:,0]>=bounds.left)&(xy[:,0]<bounds.right)&(xy[:,1]>=bounds.bottom)&(xy[:,1]<bounds.top)
         if not mask.any():continue
         coordinates=[(bounds.top-xy[mask,1])/resolution[1]-.5,(xy[mask,0]-bounds.left)/resolution[0]-.5]
         sampled=map_coordinates(data,coordinates,order=1,mode='nearest')
         observed=map_coordinates(valid,coordinates,order=0,mode='nearest')>0 if valid is not None else np.ones(len(sampled),dtype=bool)
-        indices=np.flatnonzero(mask);accepted=observed|~trusted[indices]
-        result[indices[accepted]]=sampled[accepted];trusted[indices[observed]]=True
+        indices=np.flatnonzero(mask)
+        result[indices[observed]]=sampled[observed]
     if not np.all(np.isfinite(result)):raise ValueError('Missing elevation coverage')
     return result-build_map.HEIGHT_ORIGIN
 

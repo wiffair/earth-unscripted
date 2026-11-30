@@ -57,9 +57,18 @@ namespace EarthUnscripted
         public struct Scope:IDisposable
         {
             readonly Trace owner,previous;readonly string name,kind;string detail;readonly int thread,frame,rendered;readonly double start,cpuStart;readonly bool cpu;
+#if DEVELOPMENT_BUILD
+            readonly bool nativeSample;
+#endif
             internal Scope(Trace value,string operation,string context)
             {
                 owner=value;previous=current;name=operation;detail=context;thread=Thread.CurrentThread.ManagedThreadId;frame=rendered=-1;start=cpuStart=0;cpu=false;kind=null;
+#if DEVELOPMENT_BUILD
+                // Explicitly audited synchronous scopes only: no coroutine-wall,
+                // cross-frame or async span may become a native Begin/EndSample.
+                nativeSample=BetaProfilerWindow.ReadyCaptureMainThread&&SynchronousActorSample(operation);
+                if(nativeSample)UnityEngine.Profiling.Profiler.BeginSample(operation);
+#endif
                 if(owner==null)return;owner.Open();
                 bool main=owner.Main;kind=main?"main":"worker";frame=main?Time.frameCount:-1;rendered=main?Time.renderedFrameCount:-1;
                 start=Now;cpu=BootThreadCpuClock.TryRead(out cpuStart);current=owner;
@@ -67,12 +76,27 @@ namespace EarthUnscripted
             public void Context(string value){detail=value;}
             public void Dispose()
             {
+#if DEVELOPMENT_BUILD
+                if(nativeSample)UnityEngine.Profiling.Profiler.EndSample();
+#endif
                 if(owner==null)return;
                 double end=Now;double cpuEnd=-1;bool available=cpu&&thread==Thread.CurrentThread.ManagedThreadId&&BootThreadCpuClock.TryRead(out cpuEnd);
                 double elapsedCpu=available?cpuEnd-cpuStart:-1;if(elapsedCpu<0)available=false;
                 current=previous;owner.Add(new Event{operation=name,context=detail,kind=kind,thread=thread,frame=frame,renderedFrame=rendered,startMs=start,endMs=end,wallMs=end-start,cpuAvailable=available,cpuMs=available?elapsedCpu:-1});owner.Close();
             }
         }
+#if DEVELOPMENT_BUILD
+        static bool SynchronousActorSample(string operation)
+        {
+            switch(operation)
+            {
+                case "main.actor.player.prepare":case "main.actor.player.visual":case "main.actor.player.tuning":case "main.actor.player.supported-rest":
+                case "main.actor.commit":case "main.actor.camera":case "main.actor.gate":case "main.actor.weather":case "main.actor.services":case "main.actor.quality":
+                case "main.actor.traffic.car":case "main.actor.patrol.search":case "main.actor.patrol.prepare":return true;
+                default:return false;
+            }
+        }
+#endif
         public static Scope Enter(Trace owner,string operation,string context=null)=>new Scope(owner,operation,context);
         public static Scope Measure(string operation,string context=null)=>new Scope(current,operation,context);
         public static Trace Begin(string region)

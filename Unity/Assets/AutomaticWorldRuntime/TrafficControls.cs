@@ -18,8 +18,9 @@ namespace EarthUnscripted.NewbridgePrototype
         }
         sealed class ControlPlacementCache
         {
-            public readonly int side;public readonly Task<TrafficControlLayout.Placement[]> task;
-            public ControlPlacementCache(int side,Task<TrafficControlLayout.Placement[]> task){this.side=side;this.task=task;}
+            public readonly int side,props;public readonly Task<TrafficControlLayout.Placement[]> task;
+            public ControlPlacementCache(int side,Task<TrafficControlLayout.Placement[]> task):this(side,task,6){}
+            public ControlPlacementCache(int side,Task<TrafficControlLayout.Placement[]> task,int props){this.side=side;this.task=task;this.props=props;}
         }
         readonly Dictionary<Map,ControlPlacementCache> controlPlacementCache=new Dictionary<Map,ControlPlacementCache>();
         static void ObserveControlPlacementFault(Task<TrafficControlLayout.Placement[]> task)
@@ -42,17 +43,19 @@ namespace EarthUnscripted.NewbridgePrototype
         }
         Task<TrafficControlLayout.Placement[]> TrafficPlacements(Map source,int side)
         {
-            if(controlPlacementCache.TryGetValue(source,out var cached)&&cached.side==side&&!cached.task.IsFaulted&&!cached.task.IsCanceled)
+            var props=OptionalGeneration.Requested&EarthUnscripted.Generation.OptionalGenerationPolicy.ControlProps;
+            if(controlPlacementCache.TryGetValue(source,out var cached)&&cached.side==side&&cached.props==(int)props&&!cached.task.IsFaulted&&!cached.task.IsCanceled)
             {report.controlLayoutCacheHits++;UpdateControlPlacementCounters();return cached.task;}
             // A new immutable source occupying the same tile supersedes its old
             // placement snapshot. Never keep the constructor's spatial index.
             foreach(var old in controlPlacementCache.Keys.Where(map=>ReferenceEquals(map,source)||map.tileX==source.tileX&&map.tileZ==source.tileZ).ToArray())ForgetControlPlacements(old);
-            var task=Task.Run(()=>new TrafficControlLayout(source,side).Items.ToArray());
-            ObserveControlPlacementFault(task);controlPlacementCache.Add(source,new ControlPlacementCache(side,task));report.controlLayoutBuilds++;UpdateControlPlacementCounters();return task;
+            var task=Task.Run(()=>LoadOrBuildControlProduct(source,side,props));
+            ObserveControlPlacementFault(task);controlPlacementCache.Add(source,new ControlPlacementCache(side,task,(int)props));UpdateControlPlacementCounters();return task;
         }
         IEnumerator CreateTrafficControls(Transform root,Map map,Vector2Int key)
         {
             var seen=new HashSet<string>();
+            bool Owns(Vector3 point)=>point.x>=map.coreMinX&&point.x<map.coreMaxX&&point.z>=map.coreMinZ&&point.z<map.coreMaxZ&&Mathf.FloorToInt(point.x/ChunkSize)==key.x&&Mathf.FloorToInt(point.z/ChunkSize)==key.y;
             string country=(map.frame?.country_code??"").ToUpperInvariant().Split('-')[0];
             if(country=="UK")country="GB";
             if(country.Length==0)country=map.frame?.provider=="welsh"||map.frame?.provider=="britain"?"GB":map.frame?.provider=="switzerland"||map.frame?.provider=="swiss-or-coarse"?"CH":"";
@@ -62,15 +65,56 @@ namespace EarthUnscripted.NewbridgePrototype
             foreach(var placed in placements)
             {
                 var f=placed.road;var c=placed.control;
-                if(c.x<map.coreMinX||c.x>=map.coreMaxX||c.z<map.coreMinZ||c.z>=map.coreMaxZ || Mathf.FloorToInt(c.x/ChunkSize)!=key.x||Mathf.FloorToInt(c.z/ChunkSize)!=key.y||!seen.Add(c.id))continue;
-                TrafficControlVisual.Create(root,c,f.width,country,side,p=>RoadSurfacePoint(f,p).y,p=>Ground(p.x,p.z),f.oneway,placed.position);
+                // A mapped approach can paint in the adjacent core/chunk while
+                // its physical head remains at its original source owner.
+                bool head=placed.renderHead&&Owns(c.Position)&&!c.signalStopOnly;
+                bool line=TrafficControlLayout.RequiresSurfaceMarking(c)&&Owns(c.signalStopMapped?c.EffectiveStopPosition:c.Position);
+                if((!head&&!line)||!seen.Add(c.id))continue;
+                float? markLeft=null,markRight=null;float[] paintSpans=null;
+                bool profiled=LaneProfile.Has(f);var section=profiled?LaneProfile.At(f,c.EffectiveStopPosition):default;
+                float running=f.travelWidth>0?f.travelWidth:f.width;
+                float left=profiled?section.Left:-running*.5f,right=profiled?section.Right:running*.5f;
+                // Scalar running lanes are centred on the source line. Paved
+                // roadCentreOffset and shoulder width belong only to the pole.
+                if(c.direction<0){float saved=left;left=-right;right=-saved;}
+                markLeft=left;markRight=right;
+                int count=profiled?section.Lanes:f.laneDirections?.Length??0;
+                bool known=count>0&&f.laneDirections!=null&&f.laneDirections.Length==count;
+                if(profiled&&!f.oneway&&f.laneDirections!=null)
+                {
+                    bool any=false;float lo=0,hi=0;
+                    for(int lane=0;lane<count;lane++)if(lane<f.laneDirections.Length&&f.laneDirections[lane]==c.direction&&section.Edge(lane+1)-section.Edge(lane)>.05f)
+                    {float l=section.Edge(lane),r=section.Edge(lane+1);if(c.direction<0){float saved=l;l=-r;r=-saved;}if(!any){lo=l;hi=r;any=true;}else{lo=Mathf.Min(lo,l);hi=Mathf.Max(hi,r);}}
+                    if(any){markLeft=lo;markRight=hi;}
+                }
+                if((!profiled&&known)||(profiled&&c.signalStopMapped&&c.signalStopBounded&&f.laneDirections!=null))
+                {
+                    var spans=new List<float>();
+                    for(int lane=0;lane<count;lane++)if(lane<f.laneDirections.Length&&f.laneDirections[lane]==c.direction)
+                    {
+                        float l=profiled?section.Edge(lane):-running*.5f+running*lane/count;
+                        float r=profiled?section.Edge(lane+1):-running*.5f+running*(lane+1)/count;
+                        if(c.signalStopMapped&&c.signalStopBounded){l=Mathf.Max(l,c.signalStopLeft);r=Mathf.Min(r,c.signalStopRight);}
+                        if(r-l>.05f){spans.Add(c.direction<0?-r:l);spans.Add(c.direction<0?-l:r);}
+                    }
+                    // Keep disjoint spans disjoint: never bridge an opposing,
+                    // shared-turn or zero-width island lane with solid paint.
+                    paintSpans=spans.ToArray();
+                }
+                else if(!profiled&&!f.oneway)
+                {if(side<0)markRight=0;else markLeft=0;}
+                if(!profiled&&c.kind=="crossing"){markLeft=null;markRight=null;}
+                float pavedLeft=profiled?section.PavedLeft:f.roadCentreOffset-f.width*.5f,pavedRight=profiled?section.PavedRight:f.roadCentreOffset+f.width*.5f;if(c.direction<0){float swap=pavedLeft;pavedLeft=-pavedRight;pavedRight=-swap;}
+                TrafficControlVisual.Create(root,c,f.width,country,side,p=>RoadSurfacePoint(f,p).y,p=>Ground(p.x,p.z),f.oneway,placed.position,markLeft,markRight,paintSpans,head,line,pavedLeft,pavedRight);
                 if(++created%12==0)yield return null;
             }
         }
     }
     public static class TrafficControlPhase
     {
-        public static int Axis(NewbridgeWorld.Control c)=>Mathf.Abs(c.dx)>=Mathf.Abs(c.dz)?0:1;
+        public static int Axis(NewbridgeWorld.Control c)
+        {float x=c.phaseDx,z=c.phaseDz;if(x*x+z*z<.1f){x=c.dx;z=c.dz;}return Mathf.Abs(x)>=Mathf.Abs(z)?0:1;}
+        public static bool HasStopLine(NewbridgeWorld.Control c)=>c.kind=="stop"||c.kind=="give_way"||c.kind=="traffic_signals"&&!c.signalSecondary;
         // Fixed local simulation, not live signal telemetry. Opposing approaches
         // share green; conflicting axes get an all-red clearance interval.
         public static int State(NewbridgeWorld.Control c,float seconds,string country)
@@ -97,7 +141,7 @@ namespace EarthUnscripted.NewbridgePrototype
         }
         internal static GameObject Box(Transform parent,string name,Vector3 pos,Vector3 scale,Color color)
         {
-            var o=GameObject.CreatePrimitive(PrimitiveType.Cube);o.name=name;o.transform.SetParent(parent,false);o.transform.localPosition=pos;o.transform.localScale=scale;o.GetComponent<Renderer>().sharedMaterial=Mat(color);Remove(o.GetComponent<Collider>());return o;
+            var o=GameObject.CreatePrimitive(PrimitiveType.Cube);o.name=name;o.transform.SetParent(parent,false);o.transform.localPosition=pos;o.transform.localScale=scale;o.GetComponent<Renderer>().sharedMaterial=Mat(color);if(!EarthUnscripted.TransportControlCollisions.IsZebraPost(name))Remove(o.GetComponent<Collider>());return o;
         }
         internal static void Polygon(Transform parent,int sides,float radius,float z,Color color,float angle=0,bool back=false)
         {
@@ -108,7 +152,8 @@ namespace EarthUnscripted.NewbridgePrototype
         // Ground small verge differences, but keep the sign on its own road.
         public static float RoadsideBaseHeight(float roadHeight,float terrainHeight)
             =>float.IsNaN(terrainHeight)||float.IsInfinity(terrainHeight)||Mathf.Abs(terrainHeight-roadHeight)>1.5f?roadHeight:terrainHeight;
-        public static void Create(Transform parent,NewbridgeWorld.Control c,float width,string country,int side,Func<Vector3,float> roadHeight=null,Func<Vector3,float> groundHeight=null,bool oneWay=false,Vector3? roadsidePosition=null)
+        public static float[] ZebraPostOffsets(float width,float? pavedLeft=null,float? pavedRight=null){float left=pavedLeft??(-width*.5f),right=pavedRight??(width*.5f);if(float.IsNaN(left)||float.IsNaN(right)||float.IsInfinity(left)||float.IsInfinity(right)||left>=right)throw new ArgumentException("Outer paved boundaries required");return new[]{left-.45f,right+.45f};}
+        public static void Create(Transform parent,NewbridgeWorld.Control c,float width,string country,int side,Func<Vector3,float> roadHeight=null,Func<Vector3,float> groundHeight=null,bool oneWay=false,Vector3? roadsidePosition=null,float? laneMarkLeft=null,float? laneMarkRight=null,float[] laneMarkSpans=null,bool createHead=true,bool createLine=true,float? pavedLeft=null,float? pavedRight=null)
         {
             var o=new GameObject("OSM "+c.kind+" "+c.id);var lifetime=o.AddComponent<TrafficControlVisual>();o.transform.SetParent(parent,false);var f=c.Forward.normalized;var right=Vector3.Cross(Vector3.up,f);
             o.transform.position=roadsidePosition??(c.Position+right*(width*.5f+1f)*side);o.transform.rotation=Quaternion.LookRotation(-f,Vector3.up);
@@ -119,25 +164,41 @@ namespace EarthUnscripted.NewbridgePrototype
                 // silently promoted to zebra crossings with different priority.
                 if(c.direction<0||c.crossing=="unknown"||c.crossing=="unmarked"||c.crossing=="no")return;
                 o.transform.position=c.Position+Vector3.up*.025f;o.transform.rotation=Quaternion.LookRotation(f,Vector3.up);
-                for(float x=-width*.5f+.4f;x<width*.5f;x+=.85f)
+                for(float x=(laneMarkLeft??(-width*.5f))+.4f;x<(laneMarkRight??(width*.5f));x+=.85f)
                 {
                     var world=o.transform.TransformPoint(new Vector3(x,0,0));float y=roadHeight==null?0:roadHeight(world)-c.y;
                     if(c.crossing=="zebra"||c.crossing=="yes")Box(o.transform,"Crossing stripe",new Vector3(x,y,0),new Vector3(.45f,.018f,2.4f),Color.white);
                     else foreach(float z in new[]{-1.2f,1.2f})Box(o.transform,"Crossing studs",new Vector3(x,y,z),new Vector3(.13f,.018f,.13f),Color.white);
                 }
-                if(country=="GB"&&c.crossing=="zebra")foreach(float x in new[]{-width*.5f-.45f,width*.5f+.45f}){Box(o.transform,"Belisha post",new Vector3(x,1.25f,0),new Vector3(.08f,2.5f,.08f),Color.black);var beacon=GameObject.CreatePrimitive(PrimitiveType.Sphere);beacon.transform.SetParent(o.transform,false);beacon.transform.localPosition=new Vector3(x,2.6f,0);beacon.transform.localScale=Vector3.one*.3f;beacon.GetComponent<Renderer>().sharedMaterial=Mat(new Color(1,.6f,0));Remove(beacon.GetComponent<Collider>());}
+                if(country=="GB"&&c.crossing=="zebra")foreach(float x in ZebraPostOffsets(width,pavedLeft,pavedRight)){var assembly=new GameObject("Zebra beacon assembly");assembly.transform.SetParent(o.transform,false);assembly.transform.localPosition=new Vector3(x,0,0);Box(assembly.transform,"Belisha post",new Vector3(0,1.25f,0),new Vector3(.08f,2.5f,.08f),Color.black);var beacon=GameObject.CreatePrimitive(PrimitiveType.Sphere);beacon.transform.SetParent(assembly.transform,false);beacon.transform.localPosition=new Vector3(0,2.6f,0);beacon.transform.localScale=Vector3.one*.3f;beacon.GetComponent<Renderer>().sharedMaterial=Mat(new Color(1,.6f,0));Remove(beacon.GetComponent<Collider>());var placement=assembly.AddComponent<ZebraBeaconPlacement>();placement.Initialise(Mathf.Sign(x));}
                 return;
             }
-            if(c.kind=="stop"||c.kind=="traffic_signals"||c.kind=="give_way")
+            if(createLine&&TrafficControlPhase.HasStopLine(c))
             {
-                var line=new GameObject("Mapped stop/give-way line");line.transform.SetParent(o.transform,false);line.transform.position=c.Position-f*.4f+right*(oneWay?0:width*.25f*side)+Vector3.up*.025f;line.transform.rotation=Quaternion.LookRotation(f,Vector3.up);
+                float paintLeft=laneMarkLeft??(oneWay?-width*.5f:side<0?-width*.5f:0),paintRight=laneMarkRight??(oneWay?width*.5f:side<0?0:width*.5f);
+                if(c.signalStopMapped&&c.signalStopBounded)
+                {float l=c.direction<0?-c.signalStopRight:c.signalStopLeft,r=c.direction<0?-c.signalStopLeft:c.signalStopRight;paintLeft=Mathf.Max(paintLeft,l);paintRight=Mathf.Min(paintRight,r);}
+                var line=new GameObject("Mapped stop/give-way line");line.transform.SetParent(o.transform,false);line.transform.position=c.EffectiveStopPosition-(c.signalStopMapped?Vector3.zero:f*.4f)+right*((paintLeft+paintRight)*.5f)+Vector3.up*.025f;line.transform.rotation=Quaternion.LookRotation(f,Vector3.up);
                 if(roadHeight!=null){var point=line.transform.position;point.y=roadHeight(point)+.025f;line.transform.position=point;}
-                float span=width*(oneWay?1:.5f)-.3f;
-                if(c.kind=="give_way")foreach(float z in country=="GB"?new[]{-.15f,.15f}:new[]{0f})for(float x=-span*.5f;x<span*.5f;x+=.7f)Box(line.transform,"Give-way dash",new Vector3(x,0,z),new Vector3(.38f,.012f,.12f),Color.white);
-                else Box(line.transform,"Stop line",Vector3.zero,new Vector3(span,.012f,.25f),Color.white);
+                float span=Mathf.Max(0,paintRight-paintLeft-(c.signalStopMapped&&c.signalStopBounded?0:.3f));
+                if(c.kind=="give_way"&&laneMarkSpans!=null)
+                {
+                    for(int i=0;i+1<laneMarkSpans.Length;i+=2)
+                    {float l=Mathf.Max(paintLeft,laneMarkSpans[i]),r=Mathf.Min(paintRight,laneMarkSpans[i+1]);
+                     foreach(float z in country=="GB"?new[]{-.15f,.15f}:new[]{0f})for(float x=l;x<r-.05f;x+=.7f){float w=Mathf.Min(.38f,r-x);Box(line.transform,"Give-way dash",new Vector3(x+w*.5f-(paintLeft+paintRight)*.5f,0,z),new Vector3(w,.012f,.12f),Color.white);}}
+                }
+                else if(c.kind=="give_way")foreach(float z in country=="GB"?new[]{-.15f,.15f}:new[]{0f})for(float x=-span*.5f;x<span*.5f;x+=.7f)Box(line.transform,"Give-way dash",new Vector3(x,0,z),new Vector3(.38f,.012f,.12f),Color.white);
+                else if(laneMarkSpans!=null)
+                {
+                    for(int i=0;i+1<laneMarkSpans.Length;i+=2)
+                    {float l=Mathf.Max(paintLeft,laneMarkSpans[i]),r=Mathf.Min(paintRight,laneMarkSpans[i+1]);if(r-l>.05f)Box(line.transform,"Stop line",new Vector3((l+r-paintLeft-paintRight)*.5f,0,0),new Vector3(r-l,.012f,.25f),Color.white);}
+                }
+                else if(span>.05f)Box(line.transform,"Stop line",Vector3.zero,new Vector3(span,.012f,.25f),Color.white);
             }
+            if(!createHead||c.signalStopOnly)return;
             var structure=new GameObject("Sign structure");structure.transform.SetParent(o.transform,false);
             Box(structure.transform,"Post",new Vector3(0,1.2f,-.08f),new Vector3(.065f,2.4f,.065f),Color.gray);
+            EarthUnscripted.TransportControlCollisions.Add(structure.transform,c.kind);
             if(c.kind=="traffic_signals")
             {
                 Box(o.transform,"Signal housing",new Vector3(0,2.4f,0),new Vector3(.34f,1.05f,.22f),Color.black);
@@ -161,4 +222,15 @@ namespace EarthUnscripted.NewbridgePrototype
             for(int i=0;i<3;i++)lamps[i].sharedMaterial=Mat((state==i||state==3&&i<2)?(i==0?Color.red:i==1?Color.yellow:Color.green):new Color(.045f,.045f,.045f));
         }
     }
+    // Admit physical beacon posts only on actual loaded footway/island colliders.
+    // The adjacent road can be wider than this source feature at a junction.
+    public sealed class ZebraBeaconPlacement:MonoBehaviour {
+        float side;Vector3 original;bool initialised;public bool Placed{get;private set;}public bool Omitted{get;private set;}
+        public void Initialise(float outside){side=outside;original=transform.localPosition;initialised=true;if(Application.isPlaying)Visible(false);}
+        void Visible(bool value){foreach(var c in GetComponentsInChildren<Collider>())c.enabled=value;foreach(var r in GetComponentsInChildren<Renderer>())r.enabled=value;}
+        public static bool FootwayAt(Vector3 position,Transform own,out RaycastHit floor){floor=default;float nearest=float.PositiveInfinity;foreach(var hit in Physics.RaycastAll(position+Vector3.up*2,Vector3.down,4,~0,QueryTriggerInteraction.Ignore)){if(own&&hit.transform.IsChildOf(own)||hit.normal.y<.5f||Mathf.Abs(hit.point.y-position.y)>1.5f)continue;string n=hit.collider.name;if(n!="Footpaths"&&n!="Road asphalt"&&n!="Road shoulders"&&n!="Terrain")continue;if(hit.distance<nearest){nearest=hit.distance;floor=hit;}}return floor.collider&&floor.collider.name=="Footpaths";}
+        public bool TryPlaceNow(){if(!initialised)return false;Physics.SyncTransforms();for(float extra=0;extra<=8;extra+=.25f){var local=original+Vector3.right*(side*extra);var world=transform.parent.TransformPoint(local);if(!FootwayAt(world,transform,out var floor))continue;world.y=floor.point.y;transform.position=world;Placed=true;Omitted=false;Visible(true);Physics.SyncTransforms();return true;}return false;}
+        IEnumerator Start(){if(!Application.isPlaying)yield break;var owner=FindFirstObjectByType<EarthUnscripted.GameSession>();while(owner&&!owner.BootReady)yield return null;for(int frame=0;frame<20;frame++){if(TryPlaceNow())yield break;yield return new WaitForSecondsRealtime(.25f);}Omitted=true;Visible(false);}
+    }
+
 }

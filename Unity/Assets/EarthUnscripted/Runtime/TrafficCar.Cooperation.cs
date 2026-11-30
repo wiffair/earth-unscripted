@@ -13,7 +13,7 @@ namespace EarthUnscripted
         bool cooperationDonor,cooperationCourtesy;
         GeoRoad cooperationPeerRoad,laneRoad;
         Vector3 cooperationJunction;
-        float laneOffset,cooperationMoveSpeed,retreatStartLane;bool laneAdjusted;
+        float laneOffset,cooperationMoveSpeed,retreatStartLane,junctionDonationReverseDistance;bool laneAdjusted;
         public int CooperativeYields {get;private set;}
         public int CooperativeCourtesyYields {get;private set;}
         public int CooperativeLateralAdjustments {get;private set;}
@@ -38,7 +38,11 @@ namespace EarthUnscripted
                 if(control==null||control.kind!="speed")return false;
             return true;
         }
-        float RoadTravelWidth(GeoRoad road)=>road.NativeTravelWidth>0?road.NativeTravelWidth:road.width;
+        float RoadTravelWidth(GeoRoad road)
+        {
+            if(LaneProfile.Has(road)){float station=road==networkRoad?(Direction>0?networkDistance:road.length-networkDistance):Route.Region.RoadProgress(road,PhysicsPosition);var section=LaneProfile.At(road,station);return section.Right-section.Left;}
+            return road.NativeTravelWidth>0?road.NativeTravelWidth:road.width;
+        }
         float LaneFor(GeoRoad road,bool outward=false)
         {
             float width=RoadTravelWidth(road),edge=Mathf.Max(0,width*.5f-Metrics.BodyWidth*.5f-.20f);
@@ -46,20 +50,26 @@ namespace EarthUnscripted
         }
         bool RetreatPose(float offset,bool outward,out Vector3 position,out Quaternion rotation,out GeoRoad road)
         {
-            road=networkRoad;GeoRoad younger=null;int direction=Direction;float progress=networkDistance-offset;
-            for(int i=recentRoads.Count-1;progress<0&&i>=0;i--)
-            {younger=road;road=recentRoads[i].road;direction=recentRoads[i].direction;if(!ReversibleRoad(road)){position=default;rotation=default;return false;}progress+=road.length;}
+            if(junctionPhysicalSource!=null)return PhysicalConnectorRetreatPose(offset,outward,out position,out rotation,out road);
+            return RoadRetreatPose(networkRoad,Direction,networkDistance,recentRoads.Count-1,offset,outward,retreatStartLane,out position,out rotation,out road);
+        }
+        bool RoadRetreatPose(GeoRoad originRoad,int originDirection,float originProgress,int historyIndex,float offset,bool outward,float initialLane,out Vector3 position,out Quaternion rotation,out GeoRoad road)
+        {
+            road=originRoad;GeoRoad younger=null;int direction=originDirection;float progress=originProgress-offset;
+            for(int i=historyIndex;progress<0&&i>=0;i--)
+            {younger=road;road=recentRoads[i].road;direction=recentRoads[i].direction;if(!ReversibleRoad(road)||junctionPhysicalSource!=null&&(road.layer!=originRoad.layer||road.bridge!=originRoad.bridge||road.tunnel!=originRoad.tunnel)){position=default;rotation=default;return false;}progress+=road.length;}
             position=default;rotation=default;
             if(progress<0||!ReversibleRoad(road))return false;
             float station=direction>0?progress:road.length-progress;
             var point=Route.Region.RoadPoint(road,station,out var forward);forward*=direction;
-            if(Vector3.Angle(transform.forward,forward)>35)return false;
+            if(junctionPhysicalSource==null&&Vector3.Angle(transform.forward,forward)>35)return false;
             float lane=LaneFor(road,outward);
+            if(LaneProfile.Has(road))
+            {float profileOffset=LaneProfile.LaneCentre(road,station,direction,Route.Region.drivingSide);if(float.IsNaN(profileOffset))return false;point+=Vector3.Cross(Vector3.up,forward).normalized*(profileOffset*direction);point.y=Route.Region.RoadSurfaceHeightForRoad(road,point.x,point.z);position=Rest(point);rotation=Quaternion.LookRotation(forward,Vector3.up);return true;}
             if(younger!=null)lane=Mathf.Min(lane,Mathf.Lerp(LaneFor(younger,outward),lane,Mathf.Clamp01((road.length-progress-Metrics.BodyLength*.5f-.35f)/8)));
-            float initialLane=retreatStartLane;
-            if(cooperationPhase==0)
+            if(cooperationPhase==0&&junctionPhysicalSource==null)
             {
-                var origin=Route.Region.RoadPoint(networkRoad,Direction>0?networkDistance:networkRoad.length-networkDistance,out var originalForward);
+                var origin=Route.Region.RoadPoint(originRoad,originDirection>0?originProgress:originRoad.length-originProgress,out var originalForward);
                 initialLane=Mathf.Abs(Vector3.Dot(body.position-origin,Vector3.Cross(Vector3.up,originalForward).normalized));
             }
             lane=Mathf.Min(lane,Mathf.Lerp(initialLane,lane,Mathf.Clamp01(offset/4)));
@@ -100,16 +110,38 @@ namespace EarthUnscripted
             }
             return true;
         }
+        bool RetreatPositionClear(Vector3 position,Quaternion rotation,GeoRoad road)
+        {
+            if(!ManeuverClear(position,rotation))return false;
+            return junctionPhysicalSource==null||JunctionRetreatPoseSupported(position,rotation,road);
+        }
         bool ClearRetreat(float target,bool outward)
         {
             if(target<0||target>35||!ReversibleRoad(networkRoad))return false;
-            for(float offset=0;offset<=target+.01f;offset+=1)
-                if(!RetreatPose(offset,outward,out var point,out var rotation,out _)||!ManeuverClear(point,rotation))return false;
-            return RetreatPose(target,outward,out var end,out var facing,out _)&&ManeuverClear(end,facing);
+            if(junctionPhysicalSource==null)
+            {
+                for(float offset=0;offset<=target+.01f;offset+=1)
+                    if(!RetreatPose(offset,outward,out var point,out var rotation,out _)||!ManeuverClear(point,rotation))return false;
+                return RetreatPose(target,outward,out var ordinaryEnd,out var ordinaryFacing,out _)&&ManeuverClear(ordinaryEnd,ordinaryFacing);
+            }
+            float step=.1f;
+            float distance=0;Vector3 previous=body.position;
+            // At most 351 source/connector samples per candidate, plus endpoint.
+            for(float offset=0;offset<target;offset+=step)
+            {
+                if(!RetreatPose(offset,outward,out var point,out var rotation,out var road)||!RetreatPositionClear(point,rotation,road))return false;
+                distance+=Vector3.Distance(previous,point);previous=point;
+                if(distance>35)return false;
+            }
+            if(!RetreatPose(target,outward,out var end,out var facing,out var endRoad)||!RetreatPositionClear(end,facing,endRoad))return false;
+            return distance+Vector3.Distance(previous,end)<=35;
+
         }
         bool FindPassingPlace(TrafficCar other,out float target)
         {
+            using var diagnosticDetail=WorkTelemetry.Measure("traffic.passing-search",null,4);
             target=0;if(Police||ManagedPolice||!ReversibleRoad(networkRoad))return false;
+            bool approachingNarrowing=SourceNarrowing(out _,out _);
             for(float offset=3;offset<=35;offset+=1)
             {
                 if(!RetreatPose(offset,true,out var point,out _,out var road))break;
@@ -117,7 +149,9 @@ namespace EarthUnscripted
                 if(width<Metrics.BodyWidth+other.Metrics.BodyWidth+.8f)continue;
                 // Keep the whole held vehicle clear of the constriction mouth.
                 float ownProgress=Route.Region.RoadProgress(road,point);
-                if(road!=networkRoad&&Mathf.Min(ownProgress,road.length-ownProgress)<Metrics.BodyLength)continue;
+                // The same mouth clearance applies while legal ownership is
+                // still the wide SOURCE approach, not only after handoff.
+                if((road!=networkRoad||approachingNarrowing)&&Mathf.Min(ownProgress,road.length-ownProgress)<Metrics.BodyLength)continue;
                 var centre=Route.Region.RoadPoint(road,ownProgress,out var forward);
                 float heldLane=Mathf.Abs(Vector3.Dot(point-centre,Vector3.Cross(Vector3.up,forward).normalized));
                 // The approaching car must clear the held body before it has
@@ -135,6 +169,13 @@ namespace EarthUnscripted
         void StartTrafficAgreement(TrafficCar other,float reverse,bool courtesy,Vector3 junction)
         {
             if(Police||ManagedPolice)return; // Physical patrols never become kinematic retreat donors.
+            // Freeze the physical travelled arc, not the legal owner's clamped station.
+            if(junctionPhysicalSource!=null)
+            {
+                if(!PhysicalConnectorCursorValid())return;
+                junctionDonationArc=junctionTransitionArc;junctionDonationAnchor=body.position;junctionDonationFacing=body.rotation;
+                junctionDonationActive=true;junctionDonationReverseDistance=0;
+            }
             var origin=Route.Region.RoadPoint(networkRoad,Direction>0?networkDistance:networkRoad.length-networkDistance,out var forward);
             retreatStartLane=Mathf.Abs(Vector3.Dot(body.position-origin,Vector3.Cross(Vector3.up,forward).normalized));
             cooperationPeer=other;cooperationDonor=true;cooperationCourtesy=courtesy;cooperationPeerRoad=other.networkRoad;
@@ -151,10 +192,11 @@ namespace EarthUnscripted
         void CancelTrafficCooperation()
         {
             ReleaseTrafficPeer();cooperationPhase=0;retreatOffset=retreatTarget=0;cooperationDonor=false;blockedPeer=null;
-            recentRoads.Clear();laneRoad=null;
+            recentRoads.Clear();laneRoad=null;ClearPhysicalConnectorCursor();
         }
         bool TickTrafficAgreement(float dt)
         {
+            using var diagnosticDetail=WorkTelemetry.Measure("traffic.cooperation",null,4);
             cooperationCooldown=Mathf.Max(0,cooperationCooldown-dt);
             if(cooperationPhase==0&&!cooperationPeer)return false;
             cooperationAge+=dt;
@@ -174,21 +216,29 @@ namespace EarthUnscripted
             }
             if(cooperationPhase==2){Speed=0;return true;}
             cooperationMoveSpeed=Mathf.MoveTowards(cooperationMoveSpeed,1.8f,1.5f*dt);
-            if(cooperationPhase==3&&retreatOffset<.10f&&retreatOffset<=networkDistance)
+            // Connector donors must return all the way to the exact physical
+            // anchor. The ordinary near-station completion is not a legal cursor.
+            if(junctionPhysicalSource==null&&cooperationPhase==3&&retreatOffset<.10f&&retreatOffset<=networkDistance)
             {
-                // End at the actual supported cursor when a newly queued car
-                // prevents the last centimetres of retracing; never snap poses.
                 networkDistance-=retreatOffset;retreatOffset=0;cooperationPhase=0;cooperationDonor=false;laneRoad=null;Speed=0;return true;
             }
-            float next=cooperationPhase==1?Mathf.Min(retreatTarget,retreatOffset+cooperationMoveSpeed*dt):Mathf.Max(0,retreatOffset-cooperationMoveSpeed*dt);
-            if(!RetreatPose(next,true,out var position,out var rotation,out _)||!ManeuverClear(position,rotation)){Speed=0;return true;}
-            float moved=Mathf.Abs(next-retreatOffset);Speed=moved/dt;
-            if(cooperationPhase==1)CooperativeReverseMetres+=moved;
+            float travel=junctionPhysicalSource!=null?Mathf.Min(.05f,cooperationMoveSpeed*dt):cooperationMoveSpeed*dt;
+            float next=cooperationPhase==1?Mathf.Min(retreatTarget,retreatOffset+travel):Mathf.Max(0,retreatOffset-travel);
+            if(!RetreatPose(next,true,out var position,out var rotation,out var retreatRoad)||!RetreatPositionClear(position,rotation,retreatRoad)){Speed=0;return true;}
+            // Actual position is authoritative. A stale cursor or lane correction
+            // may never turn a small scalar step into a body teleport.
+            if(junctionPhysicalSource!=null&&(Vector3.Distance(body.position,position)>Mathf.Abs(next-retreatOffset)*1.5f+.002f||Quaternion.Angle(body.rotation,rotation)>70*dt+.001f)){Speed=0;return true;}
+            float moved=junctionPhysicalSource!=null?Vector3.Distance(body.position,position):Mathf.Abs(next-retreatOffset);Speed=moved/dt;
+            if(cooperationPhase==1)
+            {
+                if(junctionPhysicalSource!=null&&junctionDonationReverseDistance+moved>35){Speed=0;return true;}
+                junctionDonationReverseDistance+=moved;CooperativeReverseMetres+=moved;
+            }
             spin+=(cooperationPhase==1?-1:1)*moved/Metrics.Radius*Mathf.Rad2Deg;
             retreatOffset=next;body.MovePosition(position);body.MoveRotation(Quaternion.RotateTowards(body.rotation,rotation,70*dt));
             if(Visual){Visual.Brake(true);foreach(var wheel in Visual.Wheels)wheel.localRotation=Quaternion.Euler(spin,0,0);}
             if(cooperationPhase==1&&retreatOffset>=retreatTarget-.001f){cooperationPhase=2;Speed=0;}
-            if(cooperationPhase==3&&retreatOffset<=.001f){cooperationPhase=0;cooperationDonor=false;laneRoad=null;Speed=0;}
+            if(cooperationPhase==3&&retreatOffset<=.001f){cooperationPhase=0;cooperationDonor=false;laneRoad=null;junctionDonationActive=false;Speed=0;}
             return true;
         }
         void ObserveTrafficBlock(TrafficCar peer,float dt)
@@ -207,6 +257,8 @@ namespace EarthUnscripted
         }
         float TrafficLaneOffset(Vector3 centre,Vector3 forward,float dt)
         {
+            if(LaneProfile.Has(networkRoad))
+            {float station=Direction>0?networkDistance:networkRoad.length-networkDistance;float offset=LaneProfile.LaneCentre(networkRoad,station,Direction,Route.Region.drivingSide);if(!float.IsNaN(offset))return offset/(Direction*Route.Region.drivingSide);}
             if(!Route.Region.AutomaticWorld)return Mathf.Min(RoadTravelWidth(networkRoad)*.24f,2.4f)*Mathf.Clamp01(Mathf.Min(networkDistance,networkRoad.length-networkDistance)/9);
             float normal=LaneFor(networkRoad),target=normal;
             if(laneRoad!=networkRoad){laneRoad=networkRoad;laneOffset=normal;laneAdjusted=false;}
@@ -230,7 +282,13 @@ namespace EarthUnscripted
         {
             if(car.networkRoad?.NativeControls==null)return false;
             foreach(var control in car.networkRoad.NativeControls)
-                if(control.kind=="traffic_signals"&&Vector3.Distance(control.Position,car.PhysicsPosition)<40&&Vector3.Dot(control.Forward,car.transform.forward)>.4f&&NewbridgePrototype.TrafficControlPhase.State(control,Time.time,Route.Region.countryCode)!=2)return true;
+                if(control.kind=="traffic_signals"&&!control.signalSecondary)
+                {
+                    var stop=control.EffectiveStopPosition;float station=car.Route.Region.RoadProgress(car.networkRoad,stop);
+                    var point=car.Route.Region.RoadPoint(car.networkRoad,station,out var tangent);
+                    float ahead=(car.Direction>0?station:car.networkRoad.length-station)-car.networkDistance;
+                    if(ahead>=-1&&ahead<40&&Vector3.Distance(point,stop)<=1.5f&&Vector3.Dot(tangent*car.Direction,control.Forward)>.4f&&car.SignalLaneApplies(control,station)&&NewbridgePrototype.TrafficControlPhase.State(control,Time.time,car.Route.Region.countryCode)!=2)return true;
+                }
             return false;
         }
         bool YieldingTo(TrafficCar peer)=>cooperationDonor&&cooperationCourtesy&&cooperationPhase==2&&cooperationPeer==peer&&Speed<.2f;

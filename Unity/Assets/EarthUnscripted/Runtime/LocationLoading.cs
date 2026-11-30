@@ -26,7 +26,7 @@ namespace EarthUnscripted
         }
         bool BeginSceneLoad()
         {try{operation=SceneManager.LoadSceneAsync(SceneManager.GetActiveScene().buildIndex);if(operation==null)throw new System.InvalidOperationException("Scene loading could not start");return true;}catch(System.Exception e){loadFailure=e.Message;Time.timeScale=0;return false;}}
-        public static void Retry(){if(active){var previous=active;active=null;Destroy(previous.gameObject);}Open("Saved location");}
+        public static void Retry(){string place=active?active.destination:"Opening selected area…";if(active){var previous=active;active=null;Destroy(previous.gameObject);}Open(place);}
         readonly ControllerMenuNavigation controller = new ControllerMenuNavigation();
         void Update()
         {
@@ -43,7 +43,7 @@ namespace EarthUnscripted
             var session=FindAnyObjectByType<GameSession>();
             bool failed=!string.IsNullOrEmpty(loadFailure)||(session&&session.BootFailed);
             string status=!string.IsNullOrEmpty(loadFailure)?loadFailure:session?session.BootStatus:"Opening your saved world…";
-            BrandScreen.DrawLoading(failed?"World not started":"Preparing your journey",destination,status,failed,false,session?session.BootLoadingProgress:operation!=null?operation.progress:-1);
+            BrandScreen.DrawLoading(failed?"World not started":"Preparing your journey",session&&!session.BootReady?session.BootLoadingDestination:destination,status,failed,false,session?session.BootLoadingProgress:operation!=null?operation.progress:-1,session?session.BootMapAvailability:"");
             using var navigationScope = ControllerMenuGUI.Begin(controller, failed ? "location-error" : "location-loading");
             if(failed)
             {

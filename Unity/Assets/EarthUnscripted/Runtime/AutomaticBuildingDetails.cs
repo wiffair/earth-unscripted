@@ -100,8 +100,10 @@ namespace EarthUnscripted
             material.SetVector("_TileSize",new Vector4(2,2,0,0));return material;
         }
 
+        bool FacadePresentationEnabled=>session?.Profile==null||session.Profile.buildingFacades;
         void Reindex()
         {
+            if(!FacadePresentationEnabled){reindexPending=true;return;}
             if(indexed){reindexPending=true;return;}
             var work=BuildIndex();while(work.MoveNext()){}
         }
@@ -128,6 +130,7 @@ namespace EarthUnscripted
                 var selected=new List<NativeWorld.Building>();
                 foreach(var house in map.buildings.Where(h=>!h.underground && h.minHeight<=0 && h.layer<=0))
                 {
+                    while(!FacadePresentationEnabled){reindexPending=true;yield return null;}
                     if(slice.Elapsed.TotalMilliseconds>2){yield return null;slice.Restart();}
                     var centre=house.centre;
                     if(centre.x<map.coreMinX || centre.x>=map.coreMaxX || centre.z<map.coreMinZ || centre.z>=map.coreMaxZ || !seen.Add(house.id))continue;
@@ -224,6 +227,8 @@ namespace EarthUnscripted
 
         void LateUpdate()
         {
+            using var diagnosticTiming=WorkTelemetry.Measure("frame.facade-draw",null,8);
+            if(!FacadePresentationEnabled){VisibleOpenings=0;return;}
             if(reindexPending && !reindexRunning)StartCoroutine(ReindexBudgeted());
             VisibleOpenings=0;
             if(!host || !host.View || session?.Profile==null || session.Profile.quality==0)return;

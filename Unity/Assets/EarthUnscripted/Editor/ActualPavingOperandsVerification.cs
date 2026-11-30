@@ -1,0 +1,18 @@
+using System;using System.IO;using System.Diagnostics;using System.Security.Cryptography;using Newtonsoft.Json.Linq;using Clipper2Lib;using UnityEngine;using EarthUnscripted.ClipperHelper;
+namespace EarthUnscripted.Editor {
+public static class ActualPavingOperandsVerification {
+ public static void Batch(){try{Run();JunctionPavingNativeCacheParityVerification.Run();}catch(Exception error){UnityEngine.Debug.LogException(error);RuntimeFactory.Shutdown();UnityEditor.EditorApplication.Exit(1);}}
+ public static void Run(){const string root="/private/tmp/earth33-AU-actual-corpus-proof";var spec=JObject.Parse(File.ReadAllText(Path.Combine(root,"spec.json")));string file=(string)spec["input"];using(var hash=SHA256.Create())using(var stream=File.OpenRead(file))if(BitConverter.ToString(hash.ComputeHash(stream)).Replace("-","").ToLowerInvariant()!=(string)spec["sha256"])throw new InvalidDataException("Captured full operand file changed");
+  int pairs=0;long last=-1;var report=new JObject{["passed"]=false,["scope"]="Actual dense-source raw operands: original Unity Mono fresh full intersection versus .NET full op5 and raw-prefix op7; exact bool/ordered doubles. Not a drive."};var watch=Stopwatch.StartNew();
+  using(var stream=File.OpenRead(file))using(var r=new BinaryReader(stream)){
+   if(r.ReadInt32()!=0x41545043||r.ReadInt32()!=1)throw new InvalidDataException("Operand fixture format");string source=r.ReadString();if(source!="44cbd7fa9ed9d6460d0d29a543676e93a0e288c5f6f8518f844df5c1dc30b4c9")throw new InvalidDataException("Exact source identity");report["sourceSha256"]=source;
+   var config=new RuntimeConfig("dotnet","/private/tmp/earth33-AT-helper-tests/bin/Release/net8.0/ClipperHost.dll","b1784134f23cf0a97f23b60b9fdb20e7addda2b5c93a29a1ed2fed3b2ec85a63",source);
+   while(stream.Position<stream.Length){long sequence=r.ReadInt64();if(sequence<=last)throw new InvalidDataException("Fixture sequence");last=sequence;var prefix=Protocol.ReadPathsD(r);var subject=Protocol.ReadPathsD(r);var full=Protocol.ReadPathsD(r);var direct=new ClipperD(3);direct.AddSubject(subject);direct.AddClip(full);var expected=new PathsD();bool ok=direct.Execute(ClipType.Intersection,FillRule.NonZero,expected);string expectedHash=Protocol.OrderedHash(expected),reason;
+    using(var scope=RuntimeFactory.CreateForCore(config,new PathsD(),prefix,out reason)){IntersectionResult result;if(scope==null||!scope.TryIntersection(subject,full,out result)||result.ExecuteSucceeded!=ok||Protocol.OrderedHash(result.Paths)!=expectedHash)throw new InvalidDataException("Original Mono vs prefixed helper differs at "+sequence);if(scope.Status.PrefixedIntersectionQueries!=1||scope.Status.SetPrefixCount!=1||scope.Status.FallbackCount!=0)throw new InvalidDataException("Captured prefix was not used");}
+    using(var scope=RuntimeFactory.CreateForCore(config,new PathsD(),out reason)){IntersectionResult result;if(scope==null||!scope.TryIntersection(subject,full,out result)||result.ExecuteSucceeded!=ok||Protocol.OrderedHash(result.Paths)!=expectedHash)throw new InvalidDataException("Original Mono vs full helper differs at "+sequence);}
+    pairs++;UnityEngine.Debug.Log("ACTUAL OPERAND PARITY sequence="+sequence+" passed originalMono/full/prefix");
+   }
+  }
+  if(pairs!=(int)spec["pairs"]||pairs<10||RuntimeFactory.HasActiveOwner)throw new InvalidDataException("Incomplete captured corpus or owned scope outstanding");report["pairs"]=pairs;report["passed"]=true;report["elapsedMs"]=watch.ElapsedMilliseconds;report["ownedScopesCleaned"]=true;File.WriteAllText(Path.Combine(root,"report.json"),report.ToString());UnityEngine.Debug.Log("ACTUAL OPERAND PARITY PASS "+report);
+ }
+}}

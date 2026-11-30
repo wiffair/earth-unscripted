@@ -25,8 +25,9 @@ namespace EarthUnscripted
             // anchor. Do not flatten surveyed terrain for a fictional garage.
             Garage = new GameObject("Roadside service anchor").transform;
             Garage.SetParent(transform, false);
-            Garage.position = Route.At(35, Route.LaneOffset(35));
-            Garage.rotation = Route.Rotation(35);
+            float startingStation=host.Region.StartingStation;
+            Garage.position = Route.At(startingStation, Route.LaneOffset(startingStation));
+            Garage.rotation = Route.Rotation(startingStation);
             BuildCheckpoints();
             DynamicGI.UpdateEnvironment();
         }
