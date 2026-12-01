@@ -29,6 +29,16 @@ See [Getting started](Docs/PLAYING.md) for setup, graphics choices and download
 requirements. Updates are available in Settings, including background radio-pack
 downloads that keep the current song playing.
 
+## Car packs
+
+The [car catalogue](https://earthunscripted.com/cars) includes Hekla Formula Offroad,
+VW Splittie and the new [Formula 3 · 2025 V6](https://earthunscripted.com/cars/formula-3).
+Use Beta34 or later for F3 support. The download is free; the F3 costs 185,000
+in-game credits to buy after import. Hekla and Splittie remain at their current
+2.0.0 pack bytes, with game-side improvements supplied by the current beta.
+See the [car-pack release](https://github.com/wiffair/earth-unscripted/releases/tag/vehicle-packs-20261201)
+for exact versions, checksums, licences and qualification limits.
+
 ## Make the journey yours
 
 Follow a route on the map or see where the next turning takes you. Save places
