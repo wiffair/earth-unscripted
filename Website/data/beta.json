@@ -2,27 +2,27 @@
   "schemaVersion": 1,
   "product": "earth-unscripted",
   "channel": "beta",
-  "version": "0.24.0-beta.32",
-  "tag": "v0.24.0-beta.32",
-  "publishedAt": "2026-11-20T07:19:18Z",
-  "notesUrl": "https://github.com/wiffair/earth-unscripted/releases/tag/v0.24.0-beta.32",
+  "version": "0.24.1-beta.34",
+  "tag": "v0.24.1-beta.34",
+  "publishedAt": "2026-12-01T00:34:55Z",
+  "notesUrl": "https://github.com/wiffair/earth-unscripted/releases/tag/v0.24.1-beta.34",
   "access": "public",
   "automaticInstall": false,
   "downloads": [
     {
       "target": "macOS-arm64",
-      "filename": "EarthUnscripted-0.24.0-beta.32-macOS-arm64.zip",
-      "url": "https://github.com/wiffair/earth-unscripted/releases/download/v0.24.0-beta.32/EarthUnscripted-0.24.0-beta.32-macOS-arm64.zip",
-      "bytes": 853284918,
-      "sha256": "4f723f13a3739373343bfa287524b5015c09382c74f594cabba6d3091cfe886f",
+      "filename": "EarthUnscripted-0.24.1-beta.34-macOS-arm64.zip",
+      "url": "https://github.com/wiffair/earth-unscripted/releases/download/v0.24.1-beta.34/EarthUnscripted-0.24.1-beta.34-macOS-arm64.zip",
+      "bytes": 843458226,
+      "sha256": "a937ddefe5fd70a54cab7c04f14d7136c7f719c44a3e25eb477cbd13dd2bb341",
       "minimumOS": "macOS 15; Apple silicon"
     },
     {
       "target": "Windows-x64",
-      "filename": "EarthUnscripted-0.24.0-beta.32-Windows-x64.zip",
-      "url": "https://github.com/wiffair/earth-unscripted/releases/download/v0.24.0-beta.32/EarthUnscripted-0.24.0-beta.32-Windows-x64.zip",
-      "bytes": 855592387,
-      "sha256": "82f72cfc6d56be10f2361aeaeaf0d9636166e751d9eb05fcf9eca6531d058ada",
+      "filename": "EarthUnscripted-0.24.1-beta.34-Windows-x64.zip",
+      "url": "https://github.com/wiffair/earth-unscripted/releases/download/v0.24.1-beta.34/EarthUnscripted-0.24.1-beta.34-Windows-x64.zip",
+      "bytes": 871721825,
+      "sha256": "fd1189c5eee316cc5fcf9ea828d1a69812db6237c512148c42d0d76ad9b5b2d0",
       "minimumOS": "Windows 10/11; x64"
     }
   ]

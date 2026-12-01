@@ -33,3 +33,5 @@ Release versioning and public metadata paths differ from the private candidate. 
 ## Reporting
 
 [Report a map issue](https://earthunscripted.com/report-map) accepts a locally exported report. It shows the bounded road/lift/parking details for review, then opens a prefilled GitHub issue. The user submits it. The reporting worker does not receive the local JSON or automatically file an incident.
+
+Final packaged checks: Mac Standard and HD cached Monaco startup and bounded manual motion passed with established Fred/Brook profile and traffic off (1.651 m and 45.441 m recent buffers, four contacts). Both packaged Windows headless players/workers/GIS/launcher/updater passed in [read-only CI](https://github.com/wiffair/earth-unscripted/actions/runs/46546401196). These are package smoke checks; rendered Windows driving and full Monaco exit remain unverified. The actual Beta34 native 67-record export also passed the deployed reporting client’s local preview.
