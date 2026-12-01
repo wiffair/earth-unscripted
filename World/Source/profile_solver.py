@@ -51,6 +51,9 @@ def solve(c,*,A_ub,b_ub,bounds,method='highs',options=None):
             if process is not None and process.stdin is not None:process.stdin.close()
 
 
+from source_priority import scoped as source_priority_scope
+
+@source_priority_scope("profile.solve")
 def main(arguments=None):
     args=sys.argv[1:] if arguments is None else arguments
     if len(args)!=1:raise ValueError('One private numeric job directory required')

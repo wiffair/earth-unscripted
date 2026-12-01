@@ -5,6 +5,7 @@ Mapped roads, railways, paths, waterways and buildings exclude candidates.
 The same global metre cells give adjacent cores identical placement decisions.
 """
 import math
+import road_layout
 import numpy as np
 from shapely import STRtree,points as geometry_points
 from shapely.geometry import Polygon
@@ -33,7 +34,7 @@ def derive(elevation,bounds,features,buildings,woodland=(),extra_exclusions=()):
     exclusions=list(extra_exclusions)
     for feature in features:
         width=feature['width']*.5+(4 if feature['category']=='water' else 3)
-        exclusions.append(feature.get('surfaceLine',feature['line']).buffer(width))
+        exclusions.append(road_layout.paved_footprint(feature,4 if feature['category']=='water' else 3) if feature.get('laneSections') else feature.get('surfaceLine',feature['line']).buffer(width))
     for building in buildings:
         polygon=Polygon([(p['x'],p['z']) for p in building['points']])
         if not polygon.is_valid:polygon=polygon.buffer(0)

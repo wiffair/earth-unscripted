@@ -119,6 +119,24 @@ class AdapterChecks(unittest.TestCase):
             output=json.loads(next((root/'WorldDataReceipts').glob('*.json')).read_text());self.assertEqual(output['records'][0]['role'],'surface');self.assertEqual(output['quality'],'measured')
             pipeline._prepare_locked((0,0));self.assertEqual(len(events),1)
 
+    def test_worker_never_upgrades_source_dependent_raster_quality(self):
+        import types,numpy as np,rasterio
+        from rasterio.transform import from_origin
+        from WorldData.worker import install
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp);raw=root/'Raw';raw.mkdir();path=raw/'survey-dtm.tif'
+            with rasterio.open(path,'w',driver='GTiff',width=2,height=2,count=1,dtype='float32',crs='EPSG:3857',nodata=-999999,transform=from_origin(100,100,1,1)) as raster:
+                raster.write(np.array([[[2,3],[-999999,4]]],dtype='float32'))
+            model={'heights':[2,3,4]};source=dict(file=path.name,sha256='fixture-quality-hash',provider='terrain.us.3dep',role='ground',quality='source-dependent',verticalDatum='native mosaic datum, unconverted',resolutionNote='1m output; source survey resolution varies')
+            class Pipeline:
+                def __init__(self):self.cache=root;self.raw=raw;self.frame=types.SimpleNamespace(provider='us-3dep-v1',vertical_datum='fallback');self.event=lambda *a,**kw:None
+                def _prepare_locked(self,tile):return model,{'sourceReceipts':[source]},False
+            module=types.SimpleNamespace(Pipeline=Pipeline);install(module);result=Pipeline()._prepare_locked((0,0))
+            output=json.loads(next((root/'WorldDataReceipts').glob('*.json')).read_text());record=output['records'][0]
+            self.assertIs(result[0],model);self.assertEqual(output['quality'],'unknown');self.assertEqual(output['sourceQuality'],'source-dependent')
+            self.assertEqual(record['sourceQuality'],'source-dependent');self.assertEqual(record['role'],'ground');self.assertEqual(record['nodata'],-999999)
+            self.assertEqual(record['horizontalCRS'],'EPSG:3857');self.assertEqual(record['verticalDatum'],source['verticalDatum']);self.assertEqual(output['sourceResolutionNote'],source['resolutionNote'])
+
 class BridgeAndCacheChecks(unittest.TestCase):
     def binding(self):return {'r':dict(pathId='mapped-real-path',stockId='gb.197.2',sourceWays=['123'],stops={'x':100,'y':900},direction=1,geographicPath=[[-3.18,51.48,100],[-3.17,51.48,900]])}
     def test_schedule_export_reaches_existing_game_contract(self):

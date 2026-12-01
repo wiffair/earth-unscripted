@@ -1,0 +1,53 @@
+{
+  "format": "RoadRushVerticalAuthorityEvidence1",
+  "venueId": "spielberg",
+  "campaignUrl": "https://www.landesentwicklung.steiermark.at/cms/beitrag/12877342/145230171/",
+  "officialFactsFile": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/SourceNext/Data/CircuitProgramme/ElevationCandidates/AdmissionEvidence/official-evidence.json",
+  "officialFactsSha256": "b1df80e13e74fe730e6ed33dc2f1cc5feb766ce359befd33bfa9fd4cfd4ff765",
+  "acquisitionReceipt": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/SourceNext/Data/CircuitProgramme/ElevationCandidates/AdmissionEvidence/spielberg-als-acquisition-receipt.json",
+  "acquisitionReceiptSha256": "13d4099e580f5a4b51ce0ecda963be68d52f2daca7d033a63dc616920b55b819",
+  "retainedFiles": [
+    {
+      "file": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/SourceNext/Data/CircuitProgramme/ElevationCandidates/AdmissionEvidence/raw/spielberg-als-2022-2023-dgm-1m.tif",
+      "sha256": "679faa19e2c68f8db9497809fb35a81925ef6350b59a421a7fb3f7734f9dee52",
+      "bytes": 11799039
+    },
+    {
+      "file": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/SourceNext/Data/CircuitProgramme/ElevationCandidates/AdmissionEvidence/raw/spielberg-2022-2023-dgm-source-footprints.json",
+      "sha256": "d33bcb07f28bad539e760e59eaf99872ce96432b9d1da5742bf861c6f15ca4b1",
+      "bytes": 25955
+    },
+    {
+      "file": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/SourceNext/Data/CircuitProgramme/ElevationCandidates/AdmissionEvidence/raw/spielberg-2022-2023-dgm-export.json",
+      "sha256": "db56260fa3e7d6a3a6d309f1609193842ac6b27ca572fefdf96e8fa14fa13d5c",
+      "bytes": 333
+    },
+    {
+      "file": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/SourceNext/Data/CircuitProgramme/ElevationCandidates/AdmissionEvidence/raw/styria-current-dgm-image.json",
+      "sha256": "fea891d03d52179b73864b1a706760804bb98d7a5733dffbe3025e24354428df",
+      "bytes": 7968
+    },
+    {
+      "file": "/local-archive/Documents/Codex/Car Game/Parallel Development/Tracks and Race Car/SourceNext/Data/CircuitProgramme/ElevationCandidates/AdmissionEvidence/raw/styria-data-terms.pdf",
+      "sha256": "55a85444f26d4f6bba4da517a3a968a3af811dd5ec44d3756978ebe8cb646675",
+      "bytes": 241776
+    }
+  ],
+  "declaredVerticalCrs": "EPSG:5778",
+  "units": "metres",
+  "sourceRasterHorizontalCrs": "EPSG:32633",
+  "nativeSourcePixelMetres": 0.5,
+  "deliveredPixelMetres": 1,
+  "retainedSourceIds": [
+    21449,
+    21453,
+    21542,
+    21644
+  ],
+  "sourceEpoch": "2022\u20132023 sourcecampaignnames; exact flight day unresolved",
+  "verticalBinding": "Official campaign specifiesGebrauchsh\u00f6hen5778; TIFF hashorizontal32633only, no embeddedverticalCRS. Providerdocument+selectedcampaign names bindverticalauthority; independent reviewpending.",
+  "sourceRasterRawFunction": "None",
+  "conditioning": "same measured1m raw bilinear sampler at newly resampled exact main-node XZ; no smoothing, height shift, grade clamp or source-coordinate scaling",
+  "publicationGate": "CCBY4 attribution retained; official application-information request retained for publication review; no external message sent",
+  "runtimeAdmission": false
+}

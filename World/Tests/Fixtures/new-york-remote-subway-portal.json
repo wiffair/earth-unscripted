@@ -1,0 +1,196 @@
+{
+  "attribution": "OpenStreetMap contributors, ODbL1.0; actual retained tunnel and incident bridge, not measured elevations",
+  "frame": {
+    "identifier": "main-abfe848047fdeaa65d82",
+    "name": "New York worldwide QA \u00b7 real roads",
+    "epsg": 3857,
+    "origin_x": -8238263.944426377,
+    "origin_z": 4969978.507271582,
+    "provider": "us-3dep-v1",
+    "traffic_side": "right",
+    "height_origin": -10.0,
+    "vertical_datum": "Native source datum; legacy game vertical origin",
+    "world_crs": "+proj=eqc +lat_ts=40.712166258723 +lat_0=40.712166258723 +lon_0=-74.005584158890 +R=6378137 +units=m +no_defs +type=crs",
+    "country_code": "US"
+  },
+  "context": [
+    -2304,
+    -768,
+    768,
+    2304
+  ],
+  "tunnel": {
+    "type": "way",
+    "id": 46340242,
+    "nodes": [
+      7637098598,
+      4160382265,
+      4160382259,
+      4160382260,
+      4160382261,
+      4160382275,
+      4160382263,
+      11495926903,
+      11495926904,
+      4160382274,
+      591995373,
+      4160382272,
+      4160382264,
+      4160382266,
+      4160382262,
+      4160382278,
+      591995363,
+      7637098602,
+      7637098600,
+      7637098601,
+      3931519725
+    ],
+    "tags": {
+      "electrified": "rail",
+      "frequency": "0",
+      "gauge": "1435",
+      "layer": "-1",
+      "level": "-1",
+      "name": "BMT Brighton Line",
+      "operator": "New York City Transit Authority",
+      "operator:wikidata": "Q1325591",
+      "railway": "subway",
+      "railway:preferred_direction": "forward",
+      "railway:track_ref": "2",
+      "railway:track_ref:signals": "H2",
+      "tunnel": "yes",
+      "voltage": "625"
+    },
+    "geometry": [
+      {
+        "lon": -73.9946448,
+        "lat": 40.7143479
+      },
+      {
+        "lon": -73.9950217,
+        "lat": 40.7150369
+      },
+      {
+        "lon": -73.9950742,
+        "lat": 40.7151183
+      },
+      {
+        "lon": -73.9951269,
+        "lat": 40.7151954
+      },
+      {
+        "lon": -73.9951932,
+        "lat": 40.7152839
+      },
+      {
+        "lon": -73.9952635,
+        "lat": 40.7153688
+      },
+      {
+        "lon": -73.9953236,
+        "lat": 40.7154369
+      },
+      {
+        "lon": -73.9954844,
+        "lat": 40.7155962
+      },
+      {
+        "lon": -73.9955039,
+        "lat": 40.7156155
+      },
+      {
+        "lon": -73.9960464,
+        "lat": 40.7161529
+      },
+      {
+        "lon": -73.9960992,
+        "lat": 40.7162035
+      },
+      {
+        "lon": -73.9961631,
+        "lat": 40.7162559
+      },
+      {
+        "lon": -73.9962311,
+        "lat": 40.7163034
+      },
+      {
+        "lon": -73.9962989,
+        "lat": 40.716344
+      },
+      {
+        "lon": -73.9963731,
+        "lat": 40.7163819
+      },
+      {
+        "lon": -73.9964539,
+        "lat": 40.7164167
+      },
+      {
+        "lon": -73.996533,
+        "lat": 40.7164448
+      },
+      {
+        "lon": -73.9986137,
+        "lat": 40.7171782
+      },
+      {
+        "lon": -73.998786,
+        "lat": 40.717246
+      },
+      {
+        "lon": -73.9989487,
+        "lat": 40.7173267
+      },
+      {
+        "lon": -73.9990845,
+        "lat": 40.7174187
+      }
+    ]
+  },
+  "exposed": {
+    "type": "way",
+    "id": 817756457,
+    "nodes": [
+      7637098599,
+      7637098598
+    ],
+    "tags": {
+      "bridge": "yes",
+      "bridge:name": "Manhattan Bridge",
+      "electrified": "rail",
+      "frequency": "0",
+      "gauge": "1435",
+      "layer": "2",
+      "maxspeed": "25 mph",
+      "name": "BMT Brighton Line",
+      "operator": "New York City Transit Authority",
+      "operator:wikidata": "Q1325591",
+      "railway": "subway",
+      "railway:preferred_direction": "forward",
+      "railway:track_ref": "2",
+      "railway:track_ref:signals": "H2",
+      "voltage": "625"
+    },
+    "geometry": [
+      {
+        "lon": -73.9864741,
+        "lat": 40.6997367
+      },
+      {
+        "lon": -73.9946448,
+        "lat": 40.7143479
+      }
+    ]
+  },
+  "portalNode": 7637098598,
+  "ownedSourceArea": [
+    0,
+    0
+  ],
+  "failedArea": [
+    -1,
+    0
+  ],
+  "recordedContradictionMetres": 0.6323809370759506
+}

@@ -21,7 +21,14 @@ namespace EarthUnscripted.NewbridgePrototype
         {
             public Vector3[] vertices, normals;
             public int[] indices;
+            // Optional derived-data record. Absent metadata preserves the original
+            // payload byte layout, key behavior and generic mesh semantics.
+            public byte[] metadata;
         }
+        const int MetadataMagic = 0x314D4752;
+        // Metadata shares the existing total decoded payload budget. Dense junction
+        // ownership tables legitimately exceed 1 MiB; total payload stays <=64 MiB.
+        internal const int MaximumMetadataBytes = MaximumPayloadBytes;
         const int Magic = 0x52464731, MaximumPayloadBytes = 64 * 1024 * 1024, MaximumPartCount = 32;
         const long FreeSpaceReserveBytes = 2000000000;
         static readonly object FileGate = new object();
@@ -77,6 +84,7 @@ namespace EarthUnscripted.NewbridgePrototype
             }
             catch (Exception error) when (error is IOException || error is ArgumentException || error is UnauthorizedAccessException) { return 5e9; }
         }
+        public bool Contains(string key)=>File.Exists(Path.Combine(folder,key+".eugeo"));
         public Task<Part[]> Read(string key) => Task.Run(() =>
         {
             string path = Path.Combine(folder, key + ".eugeo");
@@ -142,7 +150,18 @@ namespace EarthUnscripted.NewbridgePrototype
                 for (int j = 0; j < indices; j++) { int value = reader.ReadInt32(); if (value < 0 || value >= vertices) throw new InvalidDataException("Finished mesh index"); part.indices[j] = value; }
                 parts[i] = part;
             }
-            if (stream.Position != stream.Length) throw new InvalidDataException("Trailing finished mesh bytes");
+            if(stream.Position!=stream.Length)
+            {
+                if(reader.ReadInt32()!=MetadataMagic||reader.ReadInt32()!=count)throw new InvalidDataException("Finished metadata identity");
+                int total=0;
+                for(int i=0;i<count;i++)
+                {
+                    int length=reader.ReadInt32();
+                    if(length<0||length>MaximumMetadataBytes-total||length>stream.Length-stream.Position)throw new InvalidDataException("Finished metadata budget");
+                    total+=length;if(length>0)parts[i].metadata=reader.ReadBytes(length);
+                }
+                if(stream.Position!=stream.Length)throw new InvalidDataException("Trailing finished metadata bytes");
+            }
             return parts;
         }
         // Mono's BinaryWriter.Write(float) creates a temporary byte[] for
@@ -178,6 +197,14 @@ namespace EarthUnscripted.NewbridgePrototype
                 length+=8+(long)part.vertices.Length*24+(long)part.indices.Length*4;
                 if(length>MaximumPayloadBytes)throw new InvalidDataException("Finished mesh write budget");
             }
+            bool hasMetadata=parts.Any(p=>p.metadata?.Length>0);
+            if(hasMetadata)
+            {
+                long metadataLength=parts.Sum(p=>(long)(p.metadata?.Length??0));
+                if(metadataLength>MaximumMetadataBytes)throw new InvalidDataException("Finished metadata write budget");
+                length+=8+parts.Length*4+metadataLength;
+                if(length>MaximumPayloadBytes)throw new InvalidDataException("Finished metadata payload budget");
+            }
             var payload=new byte[(int)length];int offset=0;
             PutInt32(payload,ref offset,parts.Length);
             foreach(var part in parts)
@@ -186,12 +213,22 @@ namespace EarthUnscripted.NewbridgePrototype
                 PutVectors(payload,ref offset,part.vertices);PutVectors(payload,ref offset,part.normals);
                 foreach(int index in part.indices)PutInt32(payload,ref offset,index);
             }
+            if(hasMetadata)
+            {
+                PutInt32(payload,ref offset,MetadataMagic);PutInt32(payload,ref offset,parts.Length);
+                foreach(var part in parts)
+                {
+                    int count=part.metadata?.Length??0;PutInt32(payload,ref offset,count);
+                    if(count>0){Buffer.BlockCopy(part.metadata,0,payload,offset,count);offset+=count;}
+                }
+            }
             return payload;
         }
-        public void Write(string key, Part[] parts)
+        public void Write(string key, Part[] parts){_ = WriteConfirmed(key,parts);}
+        public Task<bool> WriteConfirmed(string key, Part[] parts)
         {
-            if (Interlocked.Increment(ref pending) > 8) { Interlocked.Decrement(ref pending); return; }
-            _ = Task.Run(() =>
+            if (Interlocked.Increment(ref pending) > 8) { Interlocked.Decrement(ref pending); return Task.FromResult(false); }
+            return Task.Run(() =>
             {
                 string temporary = null;
                 try
@@ -203,7 +240,7 @@ namespace EarthUnscripted.NewbridgePrototype
                     lock (FileGate)
                     {
                         long limit = (long)Limit(settings);
-                        if (compressed.Length > limit || new DriveInfo(Path.GetPathRoot(folder)).AvailableFreeSpace < FreeSpaceReserveBytes + compressed.Length) return;
+                        if (compressed.Length > limit || new DriveInfo(Path.GetPathRoot(folder)).AvailableFreeSpace < FreeSpaceReserveBytes + compressed.Length) return false;
                         Directory.CreateDirectory(folder);
                         string target = Path.Combine(folder, key + ".eugeo");
                         temporary = target + ".partial-" + Guid.NewGuid().ToString("N");
@@ -213,9 +250,10 @@ namespace EarthUnscripted.NewbridgePrototype
                         if (Ages.TryGetValue(folder, out var ages)) ages.Set(target, compressed.Length, DateTime.UtcNow);
                         Prune(folder, limit);
                         Interlocked.Increment(ref Writes); Interlocked.Add(ref BytesWritten, compressed.Length);
+                        return File.Exists(target);
                     }
                 }
-                catch (Exception error) when (error is InvalidDataException || error is IOException || error is UnauthorizedAccessException || error is ArgumentException) { }
+                catch (Exception error) when (error is InvalidDataException || error is IOException || error is UnauthorizedAccessException || error is ArgumentException) { return false; }
                 finally
                 {
                     if (temporary != null) { try { File.Delete(temporary); } catch (IOException) { } catch (UnauthorizedAccessException) { } }

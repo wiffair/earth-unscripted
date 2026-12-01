@@ -11,6 +11,7 @@ namespace EarthUnscripted
     public static class MacWorkPriority
     {
         const uint UserInitiated=0x19;
+        static readonly uint selectedQos=Array.IndexOf(Environment.GetCommandLineArgs(),"-earthUnscriptedInteractiveQos")>=0?0x21u:UserInitiated;
         const int ReceiptLimit=256;
         static readonly bool enabled=Array.IndexOf(Environment.GetCommandLineArgs(),"-earthUnscriptedUrgentQos")>=0;
         static readonly bool recording=Array.IndexOf(Environment.GetCommandLineArgs(),"-earthUnscriptedUrgentQosTiming")>=0;
@@ -42,9 +43,9 @@ namespace EarthUnscripted
             public double queuedMilliseconds,workerMilliseconds,cpuMilliseconds;
         }
         [Serializable] public sealed class Totals
-        {public int attempted,applied,ended,unavailable,releaseFailures,dropped;public bool requested,nativePlatform;public Receipt[] receipts;}
+        {public int attempted,applied,ended,unavailable,releaseFailures,dropped;public bool requested,nativePlatform;public uint selectedQos;public Receipt[] receipts;}
         public static Totals Capture()
-        {lock(receiptLock)return new Totals{attempted=Volatile.Read(ref attempted),applied=Volatile.Read(ref applied),ended=Volatile.Read(ref ended),unavailable=Volatile.Read(ref unavailable),releaseFailures=Volatile.Read(ref releaseFailures),dropped=dropped,requested=enabled,nativePlatform=NativePlatform,receipts=receipts.ToArray()};}
+        {lock(receiptLock)return new Totals{attempted=Volatile.Read(ref attempted),applied=Volatile.Read(ref applied),ended=Volatile.Read(ref ended),unavailable=Volatile.Read(ref unavailable),releaseFailures=Volatile.Read(ref releaseFailures),dropped=dropped,requested=enabled,nativePlatform=NativePlatform,selectedQos=selectedQos,receipts=receipts.ToArray()};}
         public static Task RunUrgent(Action work,string operation)
         {if(work==null)throw new ArgumentNullException(nameof(work));if(!enabled&&!recording)return Task.Run(work);long queued=recording?Stopwatch.GetTimestamp():0;return Task.Run(()=>{using(var scope=new Scope(operation,queued))work();});}
         public static Task<T> RunUrgent<T>(Func<T> work,string operation)
@@ -63,7 +64,7 @@ namespace EarthUnscripted
                     var thread=pthread_self();
                     if(recording){pthread_threadid_np(thread,out receipt.threadId);receipt.requestedBeforeStatus=pthread_get_qos_class_np(thread,out receipt.requestedBefore,out receipt.relativeBefore);cpuStarted=ThreadCpu();}
                     if(enabled&&Volatile.Read(ref unavailable)==0)
-                    {Interlocked.Increment(ref attempted);token=pthread_override_qos_class_start_np(thread,UserInitiated,0);if(token!=IntPtr.Zero)Interlocked.Increment(ref applied);}
+                    {Interlocked.Increment(ref attempted);token=pthread_override_qos_class_start_np(thread,selectedQos,0);if(token!=IntPtr.Zero)Interlocked.Increment(ref applied);}
                     if(receipt!=null)receipt.overrideApplied=token!=IntPtr.Zero;
                 }
                 catch(DllNotFoundException){Interlocked.Exchange(ref unavailable,1);}

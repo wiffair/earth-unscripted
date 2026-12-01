@@ -93,8 +93,10 @@ namespace EarthUnscripted
             Reindex();
         }
 
+        bool TreePresentationEnabled=>session?.Profile==null||session.Profile.treeScenery;
         void Reindex()
         {
+            if(!TreePresentationEnabled){reindexPending=true;return;}
             if(indexed){reindexPending=true;return;}
             var work=BuildIndex();while(work.MoveNext()){}
         }
@@ -122,6 +124,7 @@ namespace EarthUnscripted
                 if (map.trees == null) continue;
                 foreach (var tree in map.trees)
                 {
+                    while(!TreePresentationEnabled){reindexPending=true;yield return null;}
                     if(slice.Elapsed.TotalMilliseconds>2){yield return null;slice.Restart();}
                     var cell = new Vector2Int(Mathf.FloorToInt(tree.x/8),Mathf.FloorToInt(tree.z/8));
                     if(current.ContainsKey(cell))continue;
@@ -185,6 +188,14 @@ namespace EarthUnscripted
         void LateUpdate()
         {
             using var frameWork=WorkTelemetry.Measure("frame.tree-draw",null,8);
+            if(!TreePresentationEnabled)
+            {
+                VisibleTrees=DetailedTrees=0;
+                if(trunks.Count>0){foreach(var trunk in trunks.Values){trunk.root.SetActive(false);spareTrunks.Push(trunk);}trunks.Clear();pendingTrunks.Clear();trunkCursor=0;collisionGroves=null;}
+                if(trunkRoot&&trunkRoot.gameObject.activeSelf)trunkRoot.gameObject.SetActive(false);
+                return;
+            }
+            if(trunkRoot&&!trunkRoot.gameObject.activeSelf)trunkRoot.gameObject.SetActive(true);
             if(!reindexRunning&&indexed&&host&&indexedGroundRevision!=host.Renderer.SceneryGroundRevision)reindexPending=true;
             if(reindexPending && !reindexRunning)StartCoroutine(ReindexBudgeted());
             if (!host || !host.Ready || !host.View || !art) return;

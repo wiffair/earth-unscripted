@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.24.1-beta.34 — Worldwide loading and reported road closures
+
+- Enclose downstream elevation samples in acquisition bounds and repair structural paving ownership.
+- Contain optional lift/parking and bounded road conflicts while reporting unavailable connections.
+- Prefer a short source-connected service connector closure before refitting the remaining tunnel network.
+- Support terrain starts without mapped roads and approximate desert/snow surface appearance.
+- Show the actual loading location and provide a reviewed map-issue export/reporting page.
+- Match player and worker provider catalogues; retain data quality, source identities and validation.
+- See [release status](Docs/RELEASE_STATUS.md) for scoped native results and unresolved Monaco, placement, rendering and streaming defects.
+
 ## 0.24.0-beta.32 — Streamed road support and preparation
 
 - Preserve road width and colliders across source-core edges and support adjoining ground roads beside tunnel portals.

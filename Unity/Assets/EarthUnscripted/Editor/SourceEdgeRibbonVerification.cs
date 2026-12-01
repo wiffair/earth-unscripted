@@ -53,9 +53,9 @@ namespace EarthUnscripted.Editor
             foreach(var part in new[]{lower,upper})Call(part,"Quad",new Vector3(-4,0,0),new Vector3(-4,0,128),new Vector3(2,0,128),new Vector3(2,0,0));
             Check(Math.Abs(Area(lower)+Area(upper)-256)<.00002&&Vertices(lower).All(v=>v.z<=64)&&Vertices(upper).All(v=>v.z>=64),"borrowed ribbons partition adjacent chunks without duplicate faces (two float area ULPs)");
             var top=Batch(core);var method=typeof(World).GetMethod("RoadTopTriangle",Hidden);
-            method.Invoke(null,new object[]{top,new Vector3(-8,1,4),new Vector3(-8,1,8),new Vector3(-4,1,4),true,true});
+            method.Invoke(null,new object[]{top,new Vector3(-8,1,4),new Vector3(-8,1,8),new Vector3(-4,1,4),true,true,default(World.TerrainPavementProvenance)});
             Check(((System.Collections.ICollection)top.GetType().GetProperty("TerrainRoads",Hidden).GetValue(top)).Count==0,"discarded source triangles never leave invalid terrain-clearance references");
-            method.Invoke(null,new object[]{top,new Vector3(-2,1,4),new Vector3(-2,1,8),new Vector3(4,1,4),true,true});
+            method.Invoke(null,new object[]{top,new Vector3(-2,1,4),new Vector3(-2,1,8),new Vector3(4,1,4),true,true,default(World.TerrainPavementProvenance)});
             var references=(IReadOnlyList<World.PavementTriangleRef>)top.GetType().GetProperty("TerrainRoads",Hidden).GetValue(top);
             Check(references.Count>0&&references.All(v=>v.vertex>=0&&v.vertex+2<Vertices(top).Length)&&references.Count*3==Vertices(top).Length,"all split road-top triangles have valid terrain-clearance references");
             var terrainPoints=new[]{new Vector3(0,2,4),new Vector3(0,2,8),new Vector3(4,2,4)};

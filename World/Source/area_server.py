@@ -6,7 +6,7 @@ Only immutable, hash-verified prepared files are served. No arbitrary URLs,
 paths, code or commands are accepted from the client.
 """
 from pathlib import Path
-from concurrent.futures import ThreadPoolExecutor
+from prepared_refresh import PreparedRefreshMixin, RefreshPolicy, PreparationExecutor
 from worker_security import SessionHandler, SessionServer, JobStore, prepared_file
 import argparse
 import json
@@ -20,6 +20,7 @@ from area_pipeline import Pipeline, CORE_METRES
 from live_routing import Forecast, guide
 from collections import OrderedDict
 from far_terrain import FarTerrain
+from land_cover import LandCover
 from region_frame import RegionFrame
 
 
@@ -105,6 +106,10 @@ class StoragePipeline(Pipeline):
         return super()._prune_groups(groups, limit)
 
 
+class LiveStoragePipeline(PreparedRefreshMixin, StoragePipeline):
+    pass
+
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--cache',type=Path,required=True)
@@ -114,6 +119,7 @@ def main():
     parser.add_argument('--region',type=Path)
     parser.add_argument('--destination',type=Path)
     parser.add_argument('--session',type=Path,help='Owned normal-game session configuration')
+    parser.add_argument('--os-buildings',action='store_true',help='Experimental OS building replacement; default uses OSM buildings')
     args=parser.parse_args();args.evidence.mkdir(parents=True,exist_ok=True)
     if args.session:
         if args.region or args.start or args.destination:raise ValueError('Session and explicit case inputs are mutually exclusive')
@@ -141,12 +147,21 @@ def main():
     source_root=Path(__file__).resolve().parent
     worker_pins={p.name:hashlib.sha256(p.read_bytes()).hexdigest()
                  for p in sorted(source_root.glob('*.py'))}
+    # Match the reviewed packaged recipe, including building-source resources.
+    for name in ('OSData/OSTN15-license.txt','OSData/OSTN15-proj-metadata.json',
+                 'OSData/OSTN15-source.json','OSData/uk_os_OSTN15_NTv2_OSGBtoETRS.tif',
+                 'Sources/uk-countries-2024.geojson'):
+        worker_pins[name]=hashlib.sha256((source_root/name).read_bytes()).hexdigest()
     worker_identity=hashlib.sha256(json.dumps(worker_pins,sort_keys=True,separators=(',',':')).encode()).hexdigest()
     session_hash=hashlib.sha256(args.session.read_bytes()).hexdigest() if args.session else ''
-    pipeline=StoragePipeline(args.cache,event,frame);executor=ThreadPoolExecutor(max_workers=1)
+    pipeline=LiveStoragePipeline(args.cache,event,frame,os_buildings=args.os_buildings);executor=PreparationExecutor()
+    event("generation-options",osMapBuildingsEnabled=args.os_buildings,buildingDefault="OpenStreetMap")
+    refresh_policy=RefreshPolicy(pipeline,executor,lambda refresh_event: StoragePipeline(args.cache,refresh_event,frame,os_buildings=args.os_buildings),event,lambda: setattr(worker_context,"identity",None))
+    pipeline.refresh_policy=refresh_policy
     from osm_prefetch import configure as configure_prefetch
     source_prefetch=configure_prefetch(pipeline.maps,event)
     far=FarTerrain(args.cache,event,frame)
+    land_cover=LandCover(args.cache,event,frame)
     jobs=JobStore(executor,event_lock,job_activity,cancelled_jobs)
     models=OrderedDict();model_lock=threading.Lock();forecast=Forecast()
     delivered_tiles=set()  # conservative for the whole authenticated player session
@@ -180,6 +195,8 @@ def main():
                 model=json.loads(path.read_text());retain(model)
             result.append(model)
         return result
+    from source_priority import scoped as source_priority_scope
+    @source_priority_scope("area.prepare")
     def work(request,identity):
         worker_context.identity=identity
         tile=(math.floor(request['x']/CORE_METRES),math.floor(request['z']/CORE_METRES))
@@ -238,7 +255,7 @@ def main():
             body=json.dumps(value,separators=(',',':')).encode()
             self.send_response(status);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body)
         def do_POST(self):
-            if self.path not in ['/request','/frontier','/guide','/far','/coast','/cancel']:return self.send_json({'error':'Unknown endpoint'},404)
+            if self.path not in ['/request','/frontier','/guide','/far','/coast','/landcover','/cancel']:return self.send_json({'error':'Unknown endpoint'},404)
             try:
                 length=int(self.headers.get('Content-Length','0'))
                 if length<1 or length>32768:raise ValueError('Invalid request size')
@@ -255,6 +272,7 @@ def main():
                     event('preparation-superseded',job=identity)
                     return self.send_json(dict(state='cancelled'))
                 if self.path=='/far':return self.send_json(far.prepare(request))
+                if self.path=='/landcover':return self.send_json(land_cover.prepare(request))
                 if self.path=='/coast':return self.send_json(far.prepare_coast(request))
                 if self.path=='/frontier':
                     resident=available(request);known={(m['tileX'],m['tileZ']) for m in resident}
@@ -321,7 +339,7 @@ def main():
     server.publish_endpoint(args.evidence)
     event('listening',port=server.server_port,generator=pipeline.version)
     try:server.serve_forever(poll_interval=.2)
-    finally:source_prefetch.close();rail_collector.close();executor.shutdown(wait=False,cancel_futures=True);server.server_close()
+    finally:refresh_policy.close();source_prefetch.close();rail_collector.close();executor.shutdown(wait=False,cancel_futures=True);server.server_close()
 
 
 if __name__=='__main__':main()

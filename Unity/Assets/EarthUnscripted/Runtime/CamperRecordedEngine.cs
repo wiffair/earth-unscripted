@@ -18,6 +18,10 @@ namespace EarthUnscripted
             AudioSettings.OnAudioConfigurationChanged+=AudioConfigurationChanged;
         }
         void AudioConfigurationChanged(bool changed){deviceReset=true;}
+        public void SetSpatial(bool spatial)
+        {
+            DrivingAudio.ConfigureSpatial(idle,spatial);DrivingAudio.ConfigureSpatial(loaded,spatial);
+        }
         void OnDestroy(){AudioSettings.OnAudioConfigurationChanged-=AudioConfigurationChanged;}
         void KeepAudible(AudioSource source,ref float virtualSeconds,bool restart)
         {

@@ -68,7 +68,7 @@ namespace EarthUnscripted.NewbridgePrototype
         double dataStartedAt;string dataStage="Idle";int dataCompleted,dataTotal;double dataIdleSeconds;
         public bool SourceNetworkingBusy=>fetching;
         public double DataPreparationSeconds=>fetching?Math.Max(0,Time.realtimeSinceStartupAsDouble-dataStartedAt):0;
-        public string DataPreparationStage=>fetching?dataStage:"Ready";
+        public string DataPreparationStage=>fetching||recentDataFailure?dataStage:"Ready";
         public double DataWorkerIdleSeconds=>dataIdleSeconds;
         public float LoadingProgress=>fetching?(dataTotal>0?Mathf.Clamp01((float)dataCompleted/dataTotal):-1):building&&buildPassTotal>0?Mathf.Clamp01((float)buildPassCompleted/buildPassTotal):-1;
         Vector2Int pendingArea;
@@ -78,6 +78,7 @@ namespace EarthUnscripted.NewbridgePrototype
 
         sealed class SpatialData
         {
+            internal readonly HashSet<Vector2Int> tunnelProbeCells=new HashSet<Vector2Int>();
             public Segment[] segmentStorage=Array.Empty<Segment>();
             public readonly Dictionary<Vector2Int,SegmentCandidates> segments = new Dictionary<Vector2Int,SegmentCandidates>();
             public readonly Dictionary<Vector2Int,Dictionary<string,List<int>>> sourceSegments = new Dictionary<Vector2Int,Dictionary<string,List<int>>>();
@@ -217,9 +218,29 @@ namespace EarthUnscripted.NewbridgePrototype
         {
             // A restart may be within metres of a core edge. Acquire the first
             // 40 m of supported route before allowing a physical spawn there.
-            foreach(var point in map.routes[0].points.Take(25).ToArray())
-                if(AreaAt(point.x,point.z)==null)
+            // Route points often share a core. Give each required core the
+            // initial-map retry budget, rather than retrying once per point.
+            var requiredPoints=map.routes[0].points.Take(25)
+                .GroupBy(point=>new Vector2Int(Mathf.FloorToInt(point.x/AreaSizeMetres),Mathf.FloorToInt(point.z/AreaSizeMetres)))
+                .Select(group=>group.First()).ToArray();
+            foreach(var point in requiredPoints)
+            {
+                for(int attempt=0;attempt<3 && AreaAt(point.x,point.z)==null;attempt++)
+                {
                     yield return AcquireArea(new AreaRequest{x=point.x,z=point.z,start=point,headingX=bootstrap.headingX,headingZ=bootstrap.headingZ,coverageOnly=true},false);
+                    if(AreaAt(point.x,point.z)==null&&attempt<2)
+                    {
+                        float retrySeconds=InitialSourceRetrySeconds();
+                        dataStage="Waiting to retry required driving sources";dataCompleted=dataTotal=0;
+                        dataStatus=$"Retrying required driving sources in {retrySeconds:F0} seconds…";
+                        yield return new WaitForSecondsRealtime(retrySeconds);
+                    }
+                }
+                // Geometry cannot replace missing source. Fail before either
+                // startup caller can publish readiness or spawn a physical car.
+                if(AreaAt(point.x,point.z)==null)
+                    throw new InvalidDataException($"Required starting area [{Mathf.FloorToInt(point.x/AreaSizeMetres)},{Mathf.FloorToInt(point.z/AreaSizeMetres)}] could not be acquired after 3 attempts: "+dataStatus);
+            }
             observer=map.routes[0].points[Mathf.Min(5,map.routes[0].points.Length-1)];
             yield return RefreshRoadFrontier();
             // Spend initial loading time establishing the nearby reachable
@@ -290,6 +311,31 @@ namespace EarthUnscripted.NewbridgePrototype
 
         public int PreparedAreaFileLoads {get;private set;}
         public long PreparedAreaVerifiedBytes {get;private set;}
+
+        // Main-thread presentation only. The existing tasks retain ownership of
+        // source verification, geometry and publication; their completion still
+        // decides readiness. Never infer an ETA or percent for unbounded work.
+        void ClientAreaStatus(string stage,Stopwatch areaWatch,Stopwatch stageWatch,string detail=null)
+        {
+            dataStage=stage;dataCompleted=dataTotal=0;dataIdleSeconds=0;
+            dataStatus=stage+(string.IsNullOrEmpty(detail)?"":" · "+detail)+
+                $"\nArea elapsed {areaWatch.Elapsed.TotalSeconds:F0} s · stage elapsed {stageWatch.Elapsed.TotalSeconds:F0} s";
+        }
+        static string PavingClientDetail(PavingWorkSnapshot work)
+        {
+            string operation=work.stage switch
+            {
+                "owner-planning"=>"planning road groups",
+                "optional-junction-flares"=>"smoothing junction corners",
+                "global-difference"=>"clipping road paving",
+                "obstacle-intersection"=>"checking junction obstacles",
+                "structural-validation"=>"checking structural clearances",
+                "structural-rejection-replan"=>"refining structural clearances",
+                "complete"=>"junction checks complete",
+                _=>"planning junctions"
+            };
+            return $"{operation} · pass {work.pass+1} · {work.owner:N0} groups checked · {work.differences+work.intersections:N0} clip operations";
+        }
 
         IEnumerator AcquireArea(AreaRequest request,bool initial)
         {
@@ -378,6 +424,8 @@ namespace EarthUnscripted.NewbridgePrototype
             // The numeric worker has completed this core and protected its
             // published file. Keep its single serial executor busy on the next
             // needed core while Unity downloads/parses/indexes this one.
+            var clientStageWatch=Stopwatch.StartNew();
+            ClientAreaStatus("Queueing the next map area",watch,clientStageWatch);
             yield return BeginAheadPreparation();
             EarthUnscripted.PreparedAreaFile prepared;
             try{prepared=EarthUnscripted.PreparedAreaFile.Create(Path.Combine(Application.temporaryCachePath,"PreparedAreaDownloads"));}
@@ -390,18 +438,43 @@ namespace EarthUnscripted.NewbridgePrototype
                 using(var download=EarthUnscripted.WorkerHttp.Authorize(new UnityWebRequest(endpoint+reply.url,"GET")))
                 {
                     download.downloadHandler=new DownloadHandlerFile(prepared.FilePath){removeFileOnAbort=true};
-                    download.timeout=30;yield return download.SendWebRequest();
+                    clientStageWatch.Restart();
+                    ClientAreaStatus(reply.cached?"Reading cached prepared map":"Receiving prepared map",watch,clientStageWatch);
+                    download.timeout=30;var receiving=download.SendWebRequest();double nextReadStatus=0;
+                    while(!receiving.isDone)
+                    {
+                        if(clientStageWatch.Elapsed.TotalSeconds>=nextReadStatus)
+                        {
+                            nextReadStatus=clientStageWatch.Elapsed.TotalSeconds+.25;
+                            ClientAreaStatus(reply.cached?"Reading cached prepared map":"Receiving prepared map",watch,clientStageWatch,
+                                reply.bytes>0?$"{download.downloadedBytes/1e6:F1}/{reply.bytes/1e6:F1} MB":$"{download.downloadedBytes/1e6:F1} MB received");
+                        }
+                        yield return null;
+                    }
                     if(download.result!=UnityWebRequest.Result.Success) { DataFailure(download.error);yield break; }
                 }
                 // The closed download belongs to its worker before this coroutine
                 // can be disposed; only that worker may unlink it during parsing.
-                dataStage="Parsing prepared road data";
-                parseWatch.Restart();
+                parseWatch.Restart();clientStageWatch.Restart();
+                ClientAreaStatus("Verifying and parsing prepared map",watch,clientStageWatch);
                 var parsing=prepared.ParseAsync(reply.sha256,reply.bytes,JsonUtility.FromJson<Map>);
-                while(!parsing.IsCompleted) yield return null;
+                double nextParseStatus=0;
+                while(!parsing.IsCompleted)
+                {
+                    if(clientStageWatch.Elapsed.TotalSeconds>=nextParseStatus)
+                    {nextParseStatus=clientStageWatch.Elapsed.TotalSeconds+.25;ClientAreaStatus("Verifying and parsing prepared map",watch,clientStageWatch);}
+                    yield return null;
+                }
                 if(parsing.IsFaulted) { DataFailure(parsing.Exception.ToString());yield break; }
                 source=parsing.Result;
             }
+            foreach(var feature in source.features){feature.preparedProfileQueries=Generation33bEnabled;feature.uniformPavedQueries=LiveTerrainEnabled;}
+            source.optionalGenerationCapture=GenerationCapture;
+            source.parallelPathPreparation=ParallelPathPreparationEnabled;
+            source.parallelJunctionOwners=ParallelJunctionOwnersEnabled;
+            source.junctionOwnerWorkers=JunctionOwnerWorkerCount;
+            source.reuseJunctionSourceQueries=ReuseJunctionSourceQueriesEnabled;
+            source.smoothJunctionFlaresEnabled=SmoothJunctionFlaresEnabled&&!EarthUnscripted.BenchmarkDrives.DiagnosticDisableSmoothJunctionFlares;
             if(source.format!="LiveWorldNumeric1" || source.heights.Length!=source.nx*source.nz)
             { DataFailure("Numeric area schema mismatch");yield break; }
             PreparedAreaFileLoads++;PreparedAreaVerifiedBytes+=reply.bytes;
@@ -410,12 +483,26 @@ namespace EarthUnscripted.NewbridgePrototype
             {
                 using(var signs=EarthUnscripted.WorkerHttp.Authorize(UnityWebRequest.Get(endpoint+reply.signUrl)))
                 {
-                    signs.timeout=15;yield return signs.SendWebRequest();
+                    clientStageWatch.Restart();ClientAreaStatus("Reading road sign data",watch,clientStageWatch);
+                    signs.timeout=15;var readingSigns=signs.SendWebRequest();double nextSignStatus=0;
+                    while(!readingSigns.isDone)
+                    {
+                        if(clientStageWatch.Elapsed.TotalSeconds>=nextSignStatus)
+                        {nextSignStatus=clientStageWatch.Elapsed.TotalSeconds+.25;ClientAreaStatus("Reading road sign data",watch,clientStageWatch);}
+                        yield return null;
+                    }
                     if(signs.result==UnityWebRequest.Result.Success)
                     {
                         var signBytes=signs.downloadHandler.data;
+                        clientStageWatch.Restart();ClientAreaStatus("Verifying and applying road sign data",watch,clientStageWatch);
                         var applying=Task.Run(()=>SignContextData.Apply(source,signBytes,reply.signSha256,reply.signBytes,reply.sha256));
-                        while(!applying.IsCompleted)yield return null;
+                        double nextApplyStatus=0;
+                        while(!applying.IsCompleted)
+                        {
+                            if(clientStageWatch.Elapsed.TotalSeconds>=nextApplyStatus)
+                            {nextApplyStatus=clientStageWatch.Elapsed.TotalSeconds+.25;ClientAreaStatus("Verifying and applying road sign data",watch,clientStageWatch);}
+                            yield return null;
+                        }
                         if(applying.IsFaulted)UnityEngine.Debug.LogWarning("UK sign context rejected; numeric roads retained: "+applying.Exception.GetBaseException().Message);
                     }
                     else UnityEngine.Debug.LogWarning("UK sign context unavailable; numeric roads retained");
@@ -427,21 +514,85 @@ namespace EarthUnscripted.NewbridgePrototype
             preparedOnlyTiles.Remove(key);
             if(!areas.ContainsKey(key))
             {
-                dataStage="Indexing prepared roads and junctions";
+                clientStageWatch.Restart();ClientAreaStatus("Preparing junction geometry",watch,clientStageWatch);
                 var indexWatch=Stopwatch.StartNew();
-                var indexing=EarthUnscripted.MacWorkPriority.RunUrgent(()=>{CacheJunctionPaving(source,reply.sha256);return BuildSpatialIndex(source);},"area.road-index");
-                while(!indexing.IsCompleted)yield return null;
+                System.Threading.Volatile.Write(ref currentPavingWork,null);
+                int indexPhase=0;
+                long denseQueuedAt=DenseDiagnosticsEnabled?Stopwatch.GetTimestamp():0;
+                var denseMailbox=CreateDenseMailbox(source,denseQueuedAt);
+                var capture33b=GenerationCapture;
+                string product33b=capture33b.Enabled?source.tileX+","+source.tileZ:null;
+                long queued33b=capture33b.Start();
+                var indexing=EarthUnscripted.MacWorkPriority.RunUrgent(()=>
+                {
+                    // A failed/absent nested diagnostic must never inherit another
+                    // task's owner. Restore the prior ThreadStatic even on failure.
+                    var previousDiagnosticOwner=denseOwner;
+                    if(DenseDiagnosticsEnabled)denseOwner=null;
+                    try
+                    {
+                        using var diagnostic=BeginDenseDiagnostic(denseMailbox);
+                        if(capture33b.Enabled)capture33b.Duration("area.queue-wall",product33b,queued33b);
+                        long paving33b=capture33b.Start();
+                        CacheJunctionPaving(source,reply.sha256);System.Threading.Volatile.Write(ref indexPhase,1);
+                        if(capture33b.Enabled)capture33b.Duration("area.paving-wall",product33b,paving33b);
+                        if(DenseDiagnosticsEnabled)DenseStage("spatial-index");
+                        long spatial33b=capture33b.Start();
+                        var result=BuildSpatialIndex(source);
+                        if(source.hybrid32Junctions)LoadCachedHybrid33(source,reply.sha256);
+                        if(capture33b.Enabled)capture33b.Duration("area.spatial-index-wall",product33b,spatial33b);
+                        if(diagnostic!=null)diagnostic.succeeded=true;
+                        return result;
+                    }
+                    finally{if(DenseDiagnosticsEnabled)denseOwner=previousDiagnosticOwner;}
+                },"area.road-index");
+                double nextIndexReceipt=0,nextIndexStatus=0;int displayedIndexPhase=0;
+                while(!indexing.IsCompleted)
+                {
+                    if(indexWatch.Elapsed.TotalSeconds>=nextIndexStatus)
+                    {
+                        nextIndexStatus=indexWatch.Elapsed.TotalSeconds+.25;
+                        int phase=System.Threading.Volatile.Read(ref indexPhase);
+                        if(phase!=displayedIndexPhase){displayedIndexPhase=phase;clientStageWatch.Restart();}
+                        var progress=CurrentPavingWork;
+                        ClientAreaStatus(phase==0?"Preparing junction geometry":"Indexing prepared roads",watch,clientStageWatch,
+                            phase==0&&progress!=null&&progress.tileX==source.tileX&&progress.tileZ==source.tileZ?PavingClientDetail(progress):null);
+                    }
+                    if(EarthUnscripted.ClipperHelperAdmission.Config!=null&&!string.IsNullOrEmpty(EarthUnscripted.SinglePlayerBeta.VerificationOutput)&&indexWatch.Elapsed.TotalSeconds>=nextIndexReceipt)
+                    {
+                        nextIndexReceipt=indexWatch.Elapsed.TotalSeconds+5;
+                        var work=CurrentPavingWork;var receipt=new Newtonsoft.Json.Linq.JObject{["tileX"]=source.tileX,["tileZ"]=source.tileZ,["sourceSha256"]=reply.sha256,["stage"]=System.Threading.Volatile.Read(ref indexPhase)==0?"paving":"spatial-index",["elapsedSeconds"]=indexWatch.Elapsed.TotalSeconds,["utc"]=DateTime.UtcNow.ToString("O")};
+                        if(DenseDiagnosticsEnabled)AddDenseReceipt(receipt,denseMailbox);
+                        receipt["smoothJunctionFlaresEnabled"]=source.smoothJunctionFlaresEnabled;
+                        receipt["diagnosticGeometryVariant"]=EarthUnscripted.BenchmarkDrives.DiagnosticDisableSmoothJunctionFlares;
+                        if(work!=null&&work.tileX==source.tileX&&work.tileZ==source.tileZ)receipt["paving"]=new Newtonsoft.Json.Linq.JObject{["pass"]=work.pass,["owner"]=work.owner,["differences"]=work.differences,["intersections"]=work.intersections,["stage"]=work.stage};
+                        try{string file=Path.Combine(EarthUnscripted.SinglePlayerBeta.VerificationOutput,"road-index-progress.json");File.WriteAllText(file+".tmp",receipt.ToString());if(File.Exists(file))File.Replace(file+".tmp",file,null);else File.Move(file+".tmp",file);}catch(IOException error){UnityEngine.Debug.LogWarning("Index progress receipt unavailable: "+error.Message);}
+                    }
+                    yield return null;
+                }
+                if(DenseDiagnosticsEnabled&&!string.IsNullOrEmpty(EarthUnscripted.SinglePlayerBeta.VerificationOutput))
+                    WriteDenseFinalReceipt(denseMailbox,reply.sha256,indexing.Status,EarthUnscripted.SinglePlayerBeta.VerificationOutput);
                 if(indexing.IsFaulted){DataFailure(indexing.Exception.ToString());yield break;}
                 load.indexMilliseconds=indexWatch.Elapsed.TotalMilliseconds;
                 LatestAreaIndexMilliseconds=load.indexMilliseconds;
                 MaximumAreaIndexMilliseconds=Math.Max(MaximumAreaIndexMilliseconds,load.indexMilliseconds);
                 // Only publication waits for the current atomic chunk. Indexing
                 // touches this new, unpublished map and can overlap older meshes.
-                dataStage="Waiting to publish indexed roads";
                 var publicationWait=Stopwatch.StartNew();
-                while(building)yield return null;
+                ClientAreaStatus("Waiting to publish indexed roads",watch,publicationWait);double nextPublishStatus=0;
+                while(building)
+                {
+                    if(publicationWait.Elapsed.TotalSeconds>=nextPublishStatus)
+                    {
+                        nextPublishStatus=publicationWait.Elapsed.TotalSeconds+.25;
+                        ClientAreaStatus("Waiting to publish indexed roads",watch,publicationWait,
+                            $"finishing nearby road chunk {buildPassCompleted}/{buildPassTotal}");
+                    }
+                    yield return null;
+                }
                 LatestAreaPublicationWaitMilliseconds=publicationWait.Elapsed.TotalMilliseconds;
                 spatialByMap.Add(source,indexing.Result);areas.Add(key,source);
+                if(source.regionalJunctions)GenerationCapture.Record("junction33d.area-source-published",source.tileX+","+source.tileZ,count:source.junctionPreparation.owners.Length);
                 finishedSourceHashes[source] = reply.sha256;
             }
             if(initial)
@@ -469,7 +620,13 @@ namespace EarthUnscripted.NewbridgePrototype
 
         void DataFailure(string message)
         {
+            if(EarthUnscripted.ClipperHelperAdmission.Config!=null)
+            {
+                string diagnostic=EarthUnscripted.BetaDiagnostics.Redact(message??"Area data failure");if(diagnostic.Length>8192)diagnostic=diagnostic.Substring(0,8192);
+                UnityEngine.Debug.LogWarning("HELPER-ENABLED SOURCE DATA FAILURE "+diagnostic);
+            }
             recentDataFailure=true;
+            dataStage="Waiting for area data";
             failedRequests++;
             if(fetching)areaRetryAfter[pendingArea]=life.Elapsed.TotalSeconds+15;
             dataStatus="Waiting for area data: "+message;
@@ -685,7 +842,7 @@ namespace EarthUnscripted.NewbridgePrototype
                 bool used=chunks.Keys.Any(key=>AreaAt((key.x+.5f)*ChunkSize,(key.y+.5f)*ChunkSize)==pair.Value);
                 if(used) continue;
                 PurgeWarmArea(pair.Key);
-                ForgetControlPlacements(pair.Value);areas.Remove(pair.Key);spatialByMap.Remove(pair.Value);finishedSourceHashes.Remove(pair.Value);evictedAreas++;
+                ForgetControlPlacements(pair.Value);regionalJunctionJobs.Remove(pair.Value);hybridCompleted.RemoveWhere(entry=>ReferenceEquals(entry.Item1,pair.Value));refinedJunctionRegions.RemoveWhere(entry=>ReferenceEquals(entry.Item1,pair.Value));areas.Remove(pair.Key);spatialByMap.Remove(pair.Value);finishedSourceHashes.Remove(pair.Value);evictedAreas++;
             }
         }
 

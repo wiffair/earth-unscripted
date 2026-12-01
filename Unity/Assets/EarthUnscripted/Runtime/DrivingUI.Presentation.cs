@@ -5,7 +5,7 @@ namespace EarthUnscripted
 {
     public sealed partial class DrivingUI
     {
-        GUIStyle homeLink, homePrimary, metric, metricCaption, hudRoad, speedDigits;
+        GUIStyle homeLink, homePrimary, metric, metricCaption, hudRoad, speedDigits, speedGear;
         void PresentationStyles()
         {
             if (homeLink != null) return;
@@ -17,6 +17,7 @@ namespace EarthUnscripted
             metricCaption = new GUIStyle(small) { fontSize = 12 };
             metricCaption.normal.textColor = InterfaceTheme.Gold;
             hudRoad = new GUIStyle(body) { fontSize = 16, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Clip };
+            speedGear=new GUIStyle(small){alignment=TextAnchor.UpperRight,wordWrap=false,clipping=TextClipping.Clip};
             speedDigits = new GUIStyle(big) { fontSize = 68, alignment = TextAnchor.MiddleRight, wordWrap=false, clipping=TextClipping.Clip, padding=new RectOffset(), margin=new RectOffset() };
         }
         void DrawHome()
@@ -66,16 +67,7 @@ namespace EarthUnscripted
         void DrawSpeedInstrument()
         {
             PresentationStyles(); var car = Session.Car;
-            InterfaceTheme.Card(new Rect(1202, 636, 208, 157), .9f);
-            Text(1218, 648, 174, 24, car.Reverse ? "REVERSE" : "DRIVE", metricCaption);
-            string speed=Mathf.RoundToInt(car.AbsoluteSpeed * Core.DrivingMath.MphPerMetreSecond).ToString();
-            FitSpeedDigits(speedDigits,speed,123);
-            Text(1214, 668, 123, 79, speed, speedDigits);
-            Text(1344, 717, 50, 24, "MPH", small);
-            float damage = Mathf.Clamp01(car.Damage / 100);
-            InterfaceTheme.Fill(new Rect(1218, 771, 174, 3), new Color(.25f, .32f, .37f));
-            if (damage > .005f) InterfaceTheme.Fill(new Rect(1218, 771, 174 * damage, 3), damage > .65f ? new Color(.94f, .37f, .25f) : InterfaceTheme.Gold);
-            Text(1218, 746, 174, 22, "Condition " + Mathf.RoundToInt(100 - car.Damage) + "%", small);
+            DrivingSpeedInstrument.Draw(new Rect(1202,636,208,157),car.AbsoluteSpeed,car.Reverse,car.Damage,car.PhysicalModelActive,car.PhysicalGear,car.PhysicalEngineRpm,car.PhysicalRevLimitRpm,speedDigits,metricCaption,small,speedGear);
             if (!Session.World.IsCircuit)
             {
                 // A familiar roadside-limit disc, kept separate from car speed.

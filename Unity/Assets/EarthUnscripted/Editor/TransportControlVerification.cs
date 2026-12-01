@@ -88,7 +88,11 @@ namespace EarthUnscripted.Editor
             {
                 var actual=JsonUtility.FromJson<NewbridgeWorld.Map>(System.IO.File.ReadAllText(realFixture));var watch=System.Diagnostics.Stopwatch.StartNew();
                 var actualLayout=new TrafficControlLayout(actual,-1);watch.Stop();int count=0;foreach(var f in actual.features)count+=f.controls?.Length??0;
-                foreach(var p in actualLayout.Items)if(p.control.kind!="crossing")Check(actualLayout.ClearOfRoads(p.position),"Real Cardiff sign clears all same-level carriageways");
+                foreach(var p in actualLayout.Items)if(p.control.kind!="crossing")
+                {
+                    if(p.renderHead)Check(actualLayout.ClearOfRoads(p.position),"Real Cardiff sign clears all same-level carriageways");
+                    else Check(TrafficControlPhase.HasStopLine(p.control)&&p.position==p.control.Position,"Real Cardiff line-only record retains its source stop anchor without a post");
+                }
                 Check(actualLayout.Items.Count<count,"Real Cardiff clutter reduced");
                 Debug.Log("CARDIFF_SIGN_LAYOUT original="+count+" visible="+actualLayout.Items.Count+" milliseconds="+watch.Elapsed.TotalMilliseconds);
             }

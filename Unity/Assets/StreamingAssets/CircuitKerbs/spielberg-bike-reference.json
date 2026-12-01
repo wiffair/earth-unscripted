@@ -1,0 +1,202 @@
+{
+  "schema": "circuit-kerb-reference-v1",
+  "venue": "Spielberg / Red Bull Ring main car layout",
+  "sourceRouteSha256": "bfd7d8f789f8e043e2c964d9fb6fe2d45e8fd68e56ae494628f95a97e177cca1",
+  "sourceRoadWidthMetres": 12,
+  "referencePlan": "FIM sidecar supplementary regulations2023, annex plan dated22August2022, motorcycle chicane layout",
+  "referencePlanSha256": "c090377b641bb253da6c374e7237cc2ccc3ac74c8033bbc8151aecca1b360435",
+  "constructionReference": "FIM Standards for Circuits8July2026, sections4.7.1/4.7.2",
+  "constructionSha256": "52e50adde3f36975145c27992d70f775e994cfd56b3bdd2122d28a688fca27b3",
+  "qualification": "Dated motorcycle reference, shared car-loop sections registered approximately. All station endpoints are estimates, not a survey. User authorised missing car sections to be inferred.",
+  "excluded": "Bike-only T2A/T2B chicane and temporary100mm obstacles are not added to the car route.",
+  "profileAssumptions": "Single width1m and panel length0.8m from FIM standard;25/50mm profile heights from plan. Double width2m,50mm panel variants and25mm return bevel estimated.12m white tapered terminals from standard.",
+  "profiles": {
+    "negative25": {
+      "widthMetres": 1,
+      "outerHeightMetres": -0.025
+    },
+    "negative50": {
+      "widthMetres": 1,
+      "outerHeightMetres": -0.05
+    },
+    "positive25": {
+      "widthMetres": 1,
+      "outerHeightMetres": 0.025
+    },
+    "positive50": {
+      "widthMetres": 1,
+      "outerHeightMetres": 0.05
+    },
+    "doubleNegative": {
+      "widthMetres": 2,
+      "outerHeightMetres": -0.05,
+      "innerBandHeightMetres": -0.025
+    },
+    "flat": {
+      "widthMetres": 1,
+      "outerHeightMetres": 0
+    }
+  },
+  "ranges": [
+    {
+      "label": "T1 apex",
+      "startMetres": 285,
+      "endMetres": 385,
+      "side": 1,
+      "profile": "positive25",
+      "profileFromPlan": false,
+      "placement": "Estimated registration of dated bike plan onto retained car source",
+      "reason": "Car-only line estimated from FIM positive internal-turn profile; no bike chicane features copied"
+    },
+    {
+      "label": "T1 exit",
+      "startMetres": 350,
+      "endMetres": 465,
+      "side": -1,
+      "profile": "negative25",
+      "profileFromPlan": true,
+      "placement": "Estimated registration of dated bike plan onto retained car source",
+      "reason": "Red negative25 reference around shared first turn exit"
+    },
+    {
+      "label": "T3 apex",
+      "startMetres": 1230,
+      "endMetres": 1325,
+      "side": 1,
+      "profile": "negative50",
+      "profileFromPlan": true,
+      "placement": "Estimated registration of dated bike plan onto retained car source",
+      "reason": "Blue negative50 near shared hairpin apex"
+    },
+    {
+      "label": "T3 exit",
+      "startMetres": 1285,
+      "endMetres": 1445,
+      "side": -1,
+      "profile": "negative25",
+      "profileFromPlan": true,
+      "placement": "Estimated registration of dated bike plan onto retained car source",
+      "reason": "Red negative25 at hairpin exit; straight continuation bounded by inferred terminal"
+    },
+    {
+      "label": "T4 apex",
+      "startMetres": 2015,
+      "endMetres": 2220,
+      "side": 1,
+      "profile": "negative25",
+      "profileFromPlan": true,
+      "placement": "Estimated registration of dated bike plan onto retained car source",
+      "reason": "Red negative25 on shared right turn"
+    },
+    {
+      "label": "T4 exit",
+      "startMetres": 2150,
+      "endMetres": 2345,
+      "side": -1,
+      "profile": "negative25",
+      "profileFromPlan": true,
+      "placement": "Estimated registration of dated bike plan onto retained car source",
+      "reason": "Red negative25 continuation inferred through shared exit arc"
+    },
+    {
+      "label": "T5 inside link",
+      "startMetres": 2285,
+      "endMetres": 2400,
+      "side": 1,
+      "profile": "negative25",
+      "profileFromPlan": false,
+      "placement": "Estimated registration of dated bike plan onto retained car source",
+      "reason": "Unclear linking section estimated from neighbouring negative25; no tall obstacle invented"
+    },
+    {
+      "label": "T6 apex",
+      "startMetres": 2540,
+      "endMetres": 2700,
+      "side": -1,
+      "profile": "positive50",
+      "profileFromPlan": true,
+      "placement": "Estimated registration of dated bike plan onto retained car source",
+      "reason": "Magenta positive50 on inside of shared left turn"
+    },
+    {
+      "label": "T6 exit",
+      "startMetres": 2680,
+      "endMetres": 2810,
+      "side": 1,
+      "profile": "negative25",
+      "profileFromPlan": true,
+      "placement": "Estimated registration of dated bike plan onto retained car source",
+      "reason": "Red negative25 at outside exit"
+    },
+    {
+      "label": "T7 apex",
+      "startMetres": 2835,
+      "endMetres": 2990,
+      "side": -1,
+      "profile": "positive50",
+      "profileFromPlan": true,
+      "placement": "Estimated registration of dated bike plan onto retained car source",
+      "reason": "Magenta positive50 on inside of shared left turn"
+    },
+    {
+      "label": "T7 exit",
+      "startMetres": 2990,
+      "endMetres": 3100,
+      "side": 1,
+      "profile": "doubleNegative",
+      "profileFromPlan": true,
+      "placement": "Estimated registration of dated bike plan onto retained car source",
+      "reason": "Blue/red double negative25/50 at shared exit; combined width inferred as two standard1m strips"
+    },
+    {
+      "label": "T8 approach exit",
+      "startMetres": 3110,
+      "endMetres": 3310,
+      "side": -1,
+      "profile": "negative50",
+      "profileFromPlan": true,
+      "placement": "Estimated registration of dated bike plan onto retained car source",
+      "reason": "Blue negative50 along outside approach/link; terminals estimated"
+    },
+    {
+      "label": "T9 apex",
+      "startMetres": 3600,
+      "endMetres": 3735,
+      "side": 1,
+      "profile": "positive50",
+      "profileFromPlan": true,
+      "placement": "Estimated registration of dated bike plan onto retained car source",
+      "reason": "Magenta positive50 internal right turn; source station placement approximate"
+    },
+    {
+      "label": "T9 exit",
+      "startMetres": 3650,
+      "endMetres": 3820,
+      "side": -1,
+      "profile": "negative50",
+      "profileFromPlan": false,
+      "placement": "Estimated registration of dated bike plan onto retained car source",
+      "reason": "Shared outer blue-profile reference extended by estimate where registration is unclear"
+    },
+    {
+      "label": "T10 apex",
+      "startMetres": 3825,
+      "endMetres": 3915,
+      "side": 1,
+      "profile": "flat",
+      "profileFromPlan": true,
+      "placement": "Estimated registration of dated bike plan onto retained car source",
+      "reason": "Yellow flat kerb inside final turn; ends estimated"
+    },
+    {
+      "label": "T10 exit",
+      "startMetres": 3890,
+      "endMetres": 4080,
+      "side": -1,
+      "profile": "doubleNegative",
+      "profileFromPlan": true,
+      "placement": "Estimated registration of dated bike plan onto retained car source",
+      "reason": "Blue/red negative exit profile; outer station placement estimated"
+    }
+  ]
+}

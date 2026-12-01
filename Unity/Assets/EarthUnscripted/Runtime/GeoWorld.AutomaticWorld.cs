@@ -26,14 +26,19 @@ namespace EarthUnscripted
         System.Collections.IEnumerator PrepareAutomaticFrontier(Vector3 position, System.Action<int,int> progress, System.Func<bool> cancelled)
         {
             DriveFrontierReady = false;
-            automaticWorld.Renderer.SetEmbeddedObserver(position, Observer ? Observer.forward : Vector3.forward, automaticWorld.View);
-            double started = Time.realtimeSinceStartupAsDouble;
+            if(cancelled?.Invoke()==true)yield break;
+            // A boot has no actor yet; preserve the owned bootstrap heading.
+            automaticWorld.Renderer.SetEmbeddedObserver(position, Observer ? Observer.forward : Vector3.zero, automaticWorld.View);
+            var watchdog = new WorldLoadingWatchdog(Time.realtimeSinceStartupAsDouble);
             while (!automaticWorld.Renderer.HasGeometryAt(position))
             {
                 if (cancelled?.Invoke() == true) yield break;
-                if (Time.realtimeSinceStartupAsDouble - started > 300) throw new System.TimeoutException("Nearby automatic terrain is still loading");
+                if (watchdog.Expired(Time.realtimeSinceStartupAsDouble,automaticWorld.Renderer.SourceNetworkingBusy,
+                    automaticWorld.Renderer.DataWorkerIdleSeconds,automaticWorld.Renderer.LoadingActivity))
+                    throw new System.TimeoutException("Nearby automatic terrain stopped making progress");
                 DriveFrontierStatus = automaticWorld.Status; progress?.Invoke(0, 1); yield return null;
             }
+            if(cancelled?.Invoke()==true)yield break;
             DriveFrontierReady = true; DriveFrontierStatus = "Starting roads ready"; progress?.Invoke(1, 1);
         }
     }

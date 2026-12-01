@@ -1,0 +1,284 @@
+{
+  "node": "osm:1573733905",
+  "features": [
+    {
+      "id": "143812348",
+      "category": "rail",
+      "kind": "rail",
+      "tags": {
+        "electrified": "contact_line",
+        "frequency": "0",
+        "gauge": "1435",
+        "level": "-1",
+        "loading_gauge": "3200",
+        "loading_gauge:ref": "Wide",
+        "maxspeed": "60",
+        "oneway": "yes",
+        "operator": "RailCorp",
+        "passenger_lines": "4",
+        "railway": "rail",
+        "railway:ats": "yes",
+        "railway:etcs": "1",
+        "railway:traffic_mode": "passenger",
+        "ref": "Down Illawarra Local",
+        "source": "professional_knowledge;extrapolation",
+        "usage": "main",
+        "voltage": "1500"
+      },
+      "tunnel": false,
+      "bridge": false,
+      "originalXY": [
+        [
+          -1354.439234914995,
+          -2976.0068395361955
+        ],
+        [
+          -1403.9453501620133,
+          -2994.051728993332
+        ],
+        [
+          -1440.9825054672517,
+          -3009.046464403843
+        ],
+        [
+          -1489.0282088037773,
+          -3028.1488890241562
+        ],
+        [
+          -1520.6211703290348,
+          -3041.2845889373007
+        ],
+        [
+          -1571.0608400306435,
+          -3063.8490497212365
+        ],
+        [
+          -1611.8044837982422,
+          -3085.211260004949
+        ],
+        [
+          -1652.5573706813723,
+          -3110.024374502028
+        ],
+        [
+          -1686.2670051692894,
+          -3133.112036892778
+        ],
+        [
+          -1724.0990682243785,
+          -3164.159042874853
+        ],
+        [
+          -1733.9060115165348,
+          -3172.997810444373
+        ],
+        [
+          -1764.713308402769,
+          -3200.7831553454885
+        ],
+        [
+          -1798.6909931799305,
+          -3231.295827771909
+        ],
+        [
+          -1821.9189370971667,
+          -3254.7842403294
+        ],
+        [
+          -1843.954519388451,
+          -3279.4637714389814
+        ]
+      ],
+      "originalNodeIds": [
+        1573733669,
+        1573733674,
+        1573733681,
+        1573733694,
+        1573733711,
+        1573733734,
+        1573733749,
+        1573733772,
+        1573733804,
+        1573733827,
+        12177969311,
+        1573733845,
+        1573733860,
+        1573733868,
+        1573733905
+      ]
+    },
+    {
+      "id": "1210959190",
+      "category": "rail",
+      "kind": "rail",
+      "tags": {
+        "electrified": "contact_line",
+        "gauge": "1435",
+        "maxspeed": "40",
+        "oneway": "yes",
+        "railway": "rail",
+        "railway:ats": "yes",
+        "ref": "682",
+        "service": "crossover",
+        "start_date": "2023 Q4"
+      },
+      "tunnel": false,
+      "bridge": false,
+      "originalXY": [
+        [
+          -1843.954519388451,
+          -3279.4637714389814
+        ],
+        [
+          -1819.4232964871157,
+          -3257.344588617855
+        ]
+      ],
+      "originalNodeIds": [
+        1573733905,
+        1573115159
+      ]
+    },
+    {
+      "id": "1242188202",
+      "category": "rail",
+      "kind": "rail",
+      "tags": {
+        "electrified": "contact_line",
+        "frequency": "0",
+        "gauge": "1435",
+        "level": "0",
+        "loading_gauge": "3200",
+        "loading_gauge:ref": "Wide",
+        "maxspeed": "60",
+        "oneway": "alternating",
+        "operator": "RailCorp",
+        "passenger_lines": "4",
+        "railway": "rail",
+        "railway:ats": "yes",
+        "railway:etcs": "1",
+        "railway:traffic_mode": "passenger",
+        "ref": "Down Illawarra Local",
+        "source": "professional_knowledge;extrapolation",
+        "usage": "main",
+        "voltage": "1500"
+      },
+      "tunnel": false,
+      "bridge": false,
+      "originalXY": [
+        [
+          -1843.954519388451,
+          -3279.4637714389814
+        ],
+        [
+          -1864.5204466560633,
+          -3305.6015878763565
+        ],
+        [
+          -1882.710893782599,
+          -3332.9305228665303
+        ],
+        [
+          -1900.226593632962,
+          -3361.1945415790997
+        ]
+      ],
+      "originalNodeIds": [
+        1573733905,
+        1573733938,
+        1573733943,
+        1573733950
+      ]
+    },
+    {
+      "id": "1242188207",
+      "category": "rail",
+      "kind": "rail",
+      "tags": {
+        "electrified": "contact_line",
+        "frequency": "0",
+        "gauge": "1435",
+        "loading_gauge": "3200",
+        "loading_gauge:ref": "Wide",
+        "maxspeed": "50",
+        "oneway": "yes",
+        "operator": "RailCorp",
+        "passenger_lines": "4",
+        "railway": "rail",
+        "railway:ats": "yes",
+        "railway:etcs": "1",
+        "railway:traffic_mode": "passenger",
+        "ref": "Up Illawarra",
+        "source": "professional_knowledge;extrapolation",
+        "usage": "main",
+        "voltage": "1500"
+      },
+      "tunnel": false,
+      "bridge": false,
+      "originalXY": [
+        [
+          -1841.227800944223,
+          -3282.0797794723453
+        ],
+        [
+          -1819.4232964871157,
+          -3257.344588617855
+        ]
+      ],
+      "originalNodeIds": [
+        1573115161,
+        1573115159
+      ]
+    },
+    {
+      "id": "1242188208",
+      "category": "rail",
+      "kind": "rail",
+      "tags": {
+        "electrified": "contact_line",
+        "frequency": "0",
+        "gauge": "1435",
+        "loading_gauge": "3200",
+        "loading_gauge:ref": "Wide",
+        "maxspeed": "50",
+        "oneway": "yes",
+        "operator": "RailCorp",
+        "passenger_lines": "4",
+        "railway": "rail",
+        "railway:ats": "yes",
+        "railway:etcs": "1",
+        "railway:traffic_mode": "passenger",
+        "ref": "Up Illawarra",
+        "source": "professional_knowledge;extrapolation",
+        "usage": "main",
+        "voltage": "1500"
+      },
+      "tunnel": false,
+      "bridge": false,
+      "originalXY": [
+        [
+          -1819.4232964871157,
+          -3257.344588617855
+        ],
+        [
+          -1795.742440012353,
+          -3234.067683092575
+        ],
+        [
+          -1761.2194115458753,
+          -3204.5123582876463
+        ],
+        [
+          -1739.4149070911196,
+          -3187.1242538255296
+        ]
+      ],
+      "originalNodeIds": [
+        1573115159,
+        1573115157,
+        1573115155,
+        1573115154
+      ]
+    }
+  ]
+}

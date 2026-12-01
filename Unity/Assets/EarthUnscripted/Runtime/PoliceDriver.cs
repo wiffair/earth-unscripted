@@ -59,12 +59,12 @@ namespace EarthUnscripted
                 !Session.World.GeographicWorld||Session.World.GeographicWorld.HasSurface(Car.Body.position)||((State==Duty.Parked||State==Duty.Cruising)&&Time.time-bornAt<2);
             if(!loaded&&!streamingFrozen){Car.enabled=false;Car.Body.isKinematic=true;streamingFrozen=true;}
             else if(loaded&&streamingFrozen){Car.Body.isKinematic=false;Car.enabled=true;streamingFrozen=false;}
-            var surfaceWeather=Session.Conditions.ApplySurface(Car);Car.Visual.WiperRain=Session.Conditions.RainAt(Car.Body.position);Car.Visual.SetAutomaticLights(Session.Conditions.Daylight<.55f||Session.Conditions.Rain>.2f);
+            var surfaceWeather=Session.Conditions.ApplySurface(Car);Car.Visual.WiperRain=Session.Conditions.RainAt(Car.Body.position);Car.Visual.SetAutomaticLights(Session.Conditions.Daylight<.55f||Session.Conditions.Rain>.2f||(Session.Conditions.Shelter?.Index?.Probe(Car.Body.position).Covered??false));
             float progress=Marker.Route.Closest(Car.Body.position,out _,out float roadDistance);Marker.Distance=progress;Marker.Speed=Car.AbsoluteSpeed;
             bool road=roadDistance<Marker.Route.Width(progress)*.5f;
             if(Marker.Route.Region!=null)road=Marker.Route.Region.IsOnRoad(Car.Body.position);
             Car.Grip = (road ? 1 : Car.OffroadGripFactor)
-                * WeatherSurfaceRules.Grip(surfaceWeather,Car.Metrics.Model==3) * Car.TyreFactor;
+                * WeatherSurfaceRules.Grip(surfaceWeather,Car.IsRacingHardware,road) * Car.TyreFactor;
             if(Session.Network.Active){Car.NetworkThrottle=0;Car.NetworkBrake=Car.NetworkHandbrake=1;return;}
             if(Time.timeScale>0)
             {

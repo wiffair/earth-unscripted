@@ -164,7 +164,7 @@ def index_node_filter(osmium):
     # Location caching precedes filters in SimpleHandler.apply_file. Keep ALL
     # referenced node coordinates for ways, but only call Python for node keys
     # that the POI/control importer can use. Untagged relation ways still pass.
-    return osmium.filter.KeyFilter('railway','place','highway','traffic_sign').enable_for(osmium.osm.NODE)
+    return osmium.filter.KeyFilter('railway','place','highway','traffic_sign','barrier','road_marking').enable_for(osmium.osm.NODE)
 
 
 def indexed_extract(path,bounds,controls=False,event=lambda *a,**k:None):
@@ -181,12 +181,12 @@ def _indexed_extract(path,bounds,controls=False,event=lambda *a,**k:None):
     cx=math.floor((west+east)*5)/10;cy=math.floor((south+north)*5)/10
     coverage=box(min(cx-.05,west),min(cy-.05,south),max(cx+.15,east),max(cy+.15,north))
     cx0,cy0,cx1,cy1=coverage.bounds
-    db=path.with_name(path.stem+f'-{cy:.1f}-{cx:.1f}.sqlite');ready=False
+    db=path.with_name(path.stem+f'-{cy:.1f}-{cx:.1f}-parking1.sqlite');ready=False
     for candidate in sorted(path.parent.glob(path.stem+'-*.sqlite'),key=lambda p:-p.stat().st_mtime):
         receipt=candidate.with_suffix('.sqlite.receipt.json')
         if not receipt.exists():continue
         row=json.loads(receipt.read_text())
-        if row.get('railwayFurnitureSchema')==1 and row.get('sourceSha256')==source_sha and source_sha is not None and box(*row['coverage']).covers(requested):
+        if (not controls or row.get('mappedStopLineSchema')==1) and row.get('railwayFurnitureSchema')==1 and row.get('mappedParkingSchema')==1 and row.get('mappedBarrierOpeningSchema')==1 and row.get('sourceSha256')==source_sha and source_sha is not None and box(*row['coverage']).covers(requested):
             # Validate a persistent index once per file version before reuse.
             st=candidate.stat();key=(str(candidate),st.st_size,st.st_mtime_ns)
             if key not in _verified:_verified[key]=hashlib.sha256(candidate.read_bytes()).hexdigest()==row['sha256']
@@ -205,7 +205,7 @@ def _indexed_extract(path,bounds,controls=False,event=lambda *a,**k:None):
                     if not n.location.valid() or not (cx0<=n.location.lon<=cx1 and cy0<=n.location.lat<=cy1):return
                     tags=dict(n.tags)
                     if not tags or not n.location.valid():return
-                    if tags.get('railway') not in ('buffer_stop','station','halt') and tags.get('place') not in ('city','town','village','hamlet','suburb','neighbourhood') and tags.get('highway') not in ('traffic_signals','stop','give_way','crossing') and 'traffic_sign' not in tags:return
+                    if tags.get('railway') not in ('buffer_stop','station','halt','level_crossing') and tags.get('place') not in ('city','town','village','hamlet','suburb','neighbourhood') and tags.get('highway') not in ('traffic_signals','stop','give_way','crossing','street_lamp') and 'traffic_sign' not in tags and tags.get('road_marking')!='stop_line' and tags.get('barrier') not in ('entrance','gate','lift_gate','swing_gate','sliding_gate'):return
                     x,y=n.location.lon,n.location.lat;data=dict(type='node',id=n.id,lon=x,lat=y,tags=tags)
                     connection.execute('INSERT INTO nodes VALUES(?,?,?,?)',(n.id,x,y,zlib.compress(json.dumps(data,separators=(',',':')).encode(),1)))
                     connection.execute('INSERT INTO node_spatial VALUES(?,?,?,?,?)',(n.id,x,x,y,y))
@@ -224,7 +224,7 @@ def _indexed_extract(path,bounds,controls=False,event=lambda *a,**k:None):
                         if temp.stat().st_size>512*1024*1024:raise ValueError('Regional map index exceeds 512 MiB cap')
                 def relation(self,r):
                     tags=dict(r.tags)
-                    if not(any(k in tags for k in ('building','waterway')) or tags.get('railway')=='platform' or tags.get('public_transport')=='platform' or tags.get('natural') in ('wood','water') or tags.get('landuse')=='forest'):return
+                    if not(any(k in tags for k in ('building','waterway')) or tags.get('amenity')=='parking' or tags.get('railway')=='platform' or tags.get('public_transport')=='platform' or tags.get('natural') in ('wood','water') or tags.get('landuse')=='forest'):return
                     members=[dict(type={'w':'way','n':'node','r':'relation'}[m.type],ref=m.ref,role=m.role) for m in r.members]
                     refs={m['ref'] for m in members if m['type']=='way'}
                     if not refs & self.included:return
@@ -241,7 +241,7 @@ def _indexed_extract(path,bounds,controls=False,event=lambda *a,**k:None):
                 Missing().apply_file(str(path),locations=True,idx='sparse_mem_array')
             connection.execute('CREATE INDEX member_way ON members(way)');connection.commit();connection.close()
             if temp.stat().st_size>512*1024*1024:raise ValueError('Regional index exceeds size cap')
-            temp.replace(db);receipt.write_text(json.dumps(dict(railwayFurnitureSchema=1,sourceStamp=stamp,sourceSha256=source_sha,coverage=list(coverage.bounds),url=json.loads(path.with_suffix(path.suffix+'.receipt.json').read_text())['url'],sha256=hashlib.sha256(db.read_bytes()).hexdigest(),fetchedUTC=time.time())))
+            temp.replace(db);receipt.write_text(json.dumps(dict(mappedStopLineSchema=1,railwayFurnitureSchema=1,mappedParkingSchema=1,mappedBarrierOpeningSchema=1,sourceStamp=stamp,sourceSha256=source_sha,coverage=list(coverage.bounds),url=json.loads(path.with_suffix(path.suffix+'.receipt.json').read_text())['url'],sha256=hashlib.sha256(db.read_bytes()).hexdigest(),fetchedUTC=time.time())))
         finally:
             try:connection.close()
             except Exception:pass
@@ -251,14 +251,18 @@ def _indexed_extract(path,bounds,controls=False,event=lambda *a,**k:None):
         objects={};elements=[]
         for blob, in connection.execute('SELECT n.data FROM nodes n JOIN node_spatial s ON s.id=n.id WHERE s.maxx>=? AND s.minx<=? AND s.maxy>=? AND s.miny<=?',(west,east,south,north)):
             row=json.loads(zlib.decompress(blob));tags=row['tags']
-            if (tags.get('highway') in ('traffic_signals','stop','give_way','crossing') or 'traffic_sign' in tags) if controls else (tags.get('railway') in ('buffer_stop','station','halt') or tags.get('place') in ('city','town','village','hamlet','suburb','neighbourhood')):elements.append(row)
+            if (tags.get('highway') in ('traffic_signals','stop','give_way','crossing') or 'traffic_sign' in tags or tags.get('road_marking')=='stop_line' or tags.get('railway')=='level_crossing') if controls else (tags.get('barrier') in ('entrance','gate','lift_gate','swing_gate','sliding_gate') or tags.get('highway')=='street_lamp' or tags.get('railway') in ('buffer_stop','station','halt') or tags.get('place') in ('city','town','village','hamlet','suburb','neighbourhood')):elements.append(row)
+        if controls:
+            for blob, in connection.execute('SELECT o.data FROM objects o JOIN spatial s ON s.id=o.id WHERE s.maxx>=? AND s.minx<=? AND s.maxy>=? AND s.miny<=?',(west,east,south,north)):
+                row=json.loads(zlib.decompress(blob))
+                if row.get('tags',{}).get('road_marking')=='stop_line' and LineString([(p['lon'],p['lat']) for p in row['geometry']]).intersects(envelope):elements.append(row)
         if not controls:
             related=set();selected=set()
             for object_id,blob in connection.execute('SELECT o.id,o.data FROM objects o JOIN spatial s ON s.id=o.id WHERE s.maxx>=? AND s.minx<=? AND s.maxy>=? AND s.miny<=?',(west,east,south,north)):
                 row=json.loads(zlib.decompress(blob))
                 if not LineString([(p['lon'],p['lat']) for p in row['geometry']]).intersects(envelope):continue
                 objects[object_id]=row;tags=row['tags']
-                if any(k in tags for k in ('highway','railway','waterway','building')) or tags.get('public_transport')=='platform' or tags.get('natural') in ('wood','water') or tags.get('landuse')=='forest':selected.add(object_id)
+                if any(k in tags for k in ('highway','railway','waterway','building')) or tags.get('barrier') in ('guard_rail','jersey_barrier','crash_barrier','cable_barrier') or tags.get('public_transport')=='platform' or tags.get('amenity')=='parking' or tags.get('natural') in ('wood','water') or tags.get('landuse')=='forest':selected.add(object_id)
                 related.update(r[0] for r in connection.execute('SELECT relation FROM members WHERE way=?',(object_id,)))
             for relation_id in sorted(related):
                 record=connection.execute('SELECT data FROM relations WHERE id=?',(relation_id,)).fetchone()
@@ -279,7 +283,7 @@ def _indexed_extract(path,bounds,controls=False,event=lambda *a,**k:None):
     return dict(version=0.6,generator='EarthUnscripted indexed Geofabrik fallback',elements=elements)
 
 
-def regional(path,bounds,query,event,original_error=None,city_hint='',cached_sources=None):
+def regional(path,bounds,query,event,original_error=None,city_hint='',cached_sources=None,schedule_nearby=True):
     root=path.parent;key=(str(root),tuple(round(v,6) for v in bounds))
     started=time.monotonic()
     try:local=cached_sources if cached_sources is not None else cached_composite(root,bounds,event)
@@ -327,7 +331,7 @@ def regional(path,bounds,query,event,original_error=None,city_hint='',cached_sou
                         receipts.append(receipt);composite.append(part)
                     source=dict(url=receipts[0]['url'],sha256=hashlib.sha256(json.dumps([r['sha256'] for r in receipts]).encode()).hexdigest(),fetchedUTC=min(r['fetchedUTC'] for r in receipts),regionalSources=receipts)
                     event('regional-composite-source',regions=[r['id'] for r in regions],bytes=used)
-        controls='out body geom' not in query
+        controls='node[highway~' in query and 'node[traffic_sign]' in query
         if composite is not None:
             from regional_parts import merge_elements
             source_data=merge_elements([indexed_extract(part,bounds,controls,event) for part in composite])
@@ -337,15 +341,16 @@ def regional(path,bounds,query,event,original_error=None,city_hint='',cached_sou
         if bad:event('malformed-optional-area-omitted',relationIds=bad)
         data=json.dumps(source_data,separators=(',',':')).encode()
         if len(data)>32*1024*1024:raise ValueError('Extracted map exceeds response budget')
-        if not controls and not json.loads(data)['elements']:raise ValueError('Empty regional road area')
+        # A complete indexed regional extract can legitimately contain no
+        # mapped objects in this bounded area. Raster coverage is independent.
         temp=path.with_suffix('.partial');temp.write_bytes(data);temp.replace(path)
-        receipt=dict(url=source['url'],sha256=hashlib.sha256(data).hexdigest(),fetchedUTC=source['fetchedUTC'],regional=True,railwayFurnitureSchema=1,sourceSha256=source['sha256'])
+        receipt=dict(url=source['url'],sha256=hashlib.sha256(data).hexdigest(),fetchedUTC=source['fetchedUTC'],regional=True,mappedStopLineSchema=1,railwayFurnitureSchema=1,mappedParkingSchema=1,mappedBarrierSchema=1,sourceSha256=source['sha256'])
         if bad:receipt['excludedMalformedAreaRelations']=bad
         if source.get('regionalSources'):receipt['regionalSources']=source['regionalSources']
         receipt_path=path.with_suffix(path.suffix+'.receipt.json');temp=receipt_path.with_suffix('.partial');temp.write_text(json.dumps(receipt));temp.replace(receipt_path)
         result=dict(file=path.name,url=source['url'],bytes=len(data),sha256=receipt['sha256'],cached=False,seconds=time.monotonic()-started,regional=True)
         from osm_prefetch import schedule
-        schedule(root,bounds)
+        if schedule_nearby:schedule(root,bounds)
         _regional_failure.pop(key,None);_regional_hard_failure.discard(key)
         event('source',**result);return result
     except Exception as error:
@@ -374,9 +379,12 @@ def public_recovery(path,bounds,query,event,pipeline,failed_url):
     # are not labelled failed just because they also ship in the static list.
     cooldowns=dict(_failed);now=time.monotonic()
     failed_hosts={host for host,until in cooldowns.items() if until>now}
-    result=recover(path.parent/'PublicOverpassDirectory',query,[attempted],allow_empty='node[highway~' in query,failed_hosts=failed_hosts)
+    result=recover(path.parent/'PublicOverpassDirectory',query,[attempted],allow_empty=True,failed_hosts=failed_hosts)
     if result is None:raise RuntimeError('No discovered public map source succeeded')
     data,url=result;parsed=json.loads(data)
+    if not parsed.get('elements'):
+        from osm_sources import validate_complete_empty
+        validate_complete_empty(parsed)
     if pipeline.incomplete_osm_geometry(parsed,bounds):raise ValueError('Discovered map geometry incomplete')
     digest=hashlib.sha256(data).hexdigest();temporary=path.with_suffix('.partial');temporary.write_bytes(data);temporary.replace(path)
     receipt=dict(url=url,sha256=digest,fetchedUTC=time.time(),publicDirectory=True,querySha256=hashlib.sha256(query.encode()).hexdigest())
@@ -420,12 +428,33 @@ def cached_map_receipt(path,event):
 
 def install(pipeline):
     original=pipeline.fetch
+    def retained_map(path,query,bounds,event,city_hint=''):
+        """Derive a new complete area from retained coverage, with no download."""
+        import official_osm_map
+        if not official_osm_map.eligible(query,bounds):
+            raise FileNotFoundError('Retained area probe outside full bounded map scope')
+        root=path.parent
+        try:local=cached_composite(root,bounds,event)
+        except (OSError,ValueError,TypeError,KeyError):local=None
+        if local is None:
+            from city_extract import fetch_city
+            pbf,source=fetch_city(root,bounds,city_hint,event,cached_only=True)
+            local=([pbf],source)
+        # Supplying validated local files prevents regional() from entering
+        # any catalogue/download branch. Its full geometry and relation checks,
+        # source timestamps, hashes, coordinate system and ODbL receipt remain.
+        result=regional(path,bounds,query,event,city_hint=city_hint,cached_sources=local,schedule_nearby=False)
+        return dict(result,derivedFromRetainedSources=True)
     def fetch_inner(path,url,event,body=None,**kwargs):
         city_hint=kwargs.pop('city_hint','')
-        if body is None or urllib.parse.urlsplit(url).path!='/api/interpreter':return original(path,url,event,body=body,**kwargs)
+        cache_only=kwargs.pop('cache_only',False)
+        if body is None or urllib.parse.urlsplit(url).path!='/api/interpreter':return original(path,url,event,body=body,cache_only=cache_only,**kwargs)
         fields=urllib.parse.parse_qs(body.decode('ascii'),strict_parsing=True)
-        if set(fields)!={'data'}:return original(path,url,event,body=body,**kwargs)
+        if set(fields)!={'data'}:return original(path,url,event,body=body,cache_only=cache_only,**kwargs)
         query=fields['data'][0]
+        stops_requested='road_marking=stop_line' in query
+        parking_requested='amenity=parking' in query
+        barriers_requested='way[barrier' in query or 'node[barrier' in query
         regional_allowed=('way[highway]' in query and 'way[railway]' in query) or ('node[highway~' in query and 'node[traffic_sign]' in query)
         boxes=re.findall(r'\((-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)\)',query)
         if not boxes:raise ValueError('Map query must have bounded geography')
@@ -445,13 +474,17 @@ def install(pipeline):
                 if not pipeline.incomplete_osm_geometry(parsed,bounds):
                     path.touch();event('source',file=path.name,url=receipt['url'],cached=True,publicDirectory=True,seconds=0)
                     return _sanitize(path,event,dict(file=path.name,url=receipt['url'],bytes=path.stat().st_size,sha256=receipt['sha256'],cached=True,publicDirectory=True,seconds=0))
-            if regional_allowed and receipt.get('regional') and receipt.get('railwayFurnitureSchema')==1 and 0<=time.time()-receipt['fetchedUTC']<min(AGE,pipeline.OSM_MAX_AGE_SECONDS) and pipeline.sha(path)==receipt['sha256']:
+            if regional_allowed and receipt.get('regional') and receipt.get('railwayFurnitureSchema')==1 and (not parking_requested or receipt.get('mappedParkingSchema')==1) and (not stops_requested or receipt.get('mappedStopLineSchema')==1) and (not barriers_requested or receipt.get('mappedBarrierSchema')==1) and 0<=time.time()-receipt['fetchedUTC']<min(AGE,pipeline.OSM_MAX_AGE_SECONDS) and pipeline.sha(path)==receipt['sha256']:
                 parsed=json.loads(path.read_bytes())
                 if not pipeline.incomplete_osm_geometry(parsed,bounds):
                     path.touch();event('source',file=path.name,url=receipt['url'],cached=True,regional=True,seconds=0)
                     return _sanitize(path,event,dict(file=path.name,url=receipt['url'],sha256=receipt['sha256'],bytes=path.stat().st_size,cached=True,regional=True,seconds=0))
             elif receipt.get('url')==url and 0<=time.time()-receipt['fetchedUTC']<pipeline.OSM_MAX_AGE_SECONDS and pipeline.sha(path)==receipt['sha256']:
-                return _sanitize(path,event,original(path,url,event,body=None,**kwargs))
+                return _sanitize(path,event,original(path,url,event,body=None,cache_only=cache_only,**kwargs))
+        # A regional/discovered receipt names its actual provider, not a
+        # static API mirror. Validate it before mirror cooldowns, but never
+        # turn this local probe into a download or regional extraction.
+        if cache_only:raise FileNotFoundError('No verified cached map for requested query')
         # Coast/beach and other query types must never receive road-area data.
         if not regional_allowed:
             if time.monotonic()<_failed.get(host,0):raise TimeoutError('Map host cooling down; optional query deferred')
@@ -507,4 +540,9 @@ def install(pipeline):
         from osm_cache import activity
         priority=path.parent.parent/'OpenStreetMap' if path.parent.name=='Raw' and (path.parent.parent/'OpenStreetMap').is_dir() else path.parent
         with activity(priority,'io'):return fetch_inner(path,url,event,body=body,**kwargs)
+    def retained_probe(path,query,bounds,event,city_hint=''):
+        from osm_cache import activity
+        with activity(path.parent,'io'):
+            return retained_map(path,query,bounds,event,city_hint=city_hint)
+    fetch.retained_map=retained_probe
     pipeline.fetch=fetch

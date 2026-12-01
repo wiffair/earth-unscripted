@@ -1,0 +1,1 @@
+{"name":"EarthUnscripted.AudioDeviceContracts","rootNamespace":"EarthUnscriptedAudioDeviceTests","references":["Unity.InputSystem"],"includePlatforms":["Editor"],"excludePlatforms":[],"allowUnsafeCode":true,"overrideReferences":false,"precompiledReferences":[],"autoReferenced":false,"defineConstraints":[],"versionDefines":[],"noEngineReferences":false}

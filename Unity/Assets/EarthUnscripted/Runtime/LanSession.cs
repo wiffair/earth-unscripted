@@ -15,8 +15,8 @@ namespace EarthUnscripted
             public bool parkingBrake,parkingPending;public int parkingCommand;public string vehicleRecipe;public int protocol;public PeerUpdateInterest[] interests;public string type,map,epoch,key,token;public DataFileManifest offer;public float steer,throttle,brake,handbrake,echo,hour,rain,wetness,clouds,wind,fog,hostStamp,hostEcho;
             public State host,guest;public bool paused,dataBudget=true;public OwnedCar build;
         }
-        [Serializable] sealed class State {public int model;public RaceSetup raceSetup;public RaceTyreState raceTyres;public Vector3 position,velocity;public Quaternion rotation;public float[] wheelY;public float steer,damage,inputSteer;public bool reverse,braking,parkingApplied,parkingHolding;public int parkingAcknowledged;public int revision;public System.Collections.Generic.List<SavedDent> dents;}
-        public const int Protocol=12;
+        [Serializable] sealed class State {public int model;public RaceSetup raceSetup;public RaceTyreState raceTyres;public PhysicalVehicleState physicalState;public Vector3 position,velocity;public Quaternion rotation;public float[] wheelY;public float steer,damage,inputSteer;public bool reverse,braking,parkingApplied,parkingHolding;public int lightingMode,lightingIndicator;public bool lightingHazards;public int parkingAcknowledged;public int revision;public System.Collections.Generic.List<SavedDent> dents;}
+        public const int Protocol=13;
         public GameSession Session;
         public bool Hosting {get;private set;} public bool Active=>Hosting||peer!=null||connecting!=null;
         public bool Joined {get;private set;} public string Status {get;private set;}="Offline";
@@ -146,7 +146,7 @@ namespace EarthUnscripted
         {
             Packet p;try{p=JsonUtility.FromJson<Packet>(text);}catch{Stop();return;}
             if(p==null||p.protocol!=Protocol||p.vehicleRecipe!=Core.VehicleDimensions.Recipe){disconnectNotice="Incompatible game version";peer.Dispose();return;}lastPacket=Time.unscaledTime;
-            if((p.type=="hello"||p.type=="welcome")&&(p.build==null||p.build.model<0||p.build.model>=GarageRules.Catalogue.Length||(p.build.model==3&&!RaceWireRules.Valid(p.build.raceSetup,p.build.raceTyres)))){disconnectNotice="Unsupported vehicle build";peer.Dispose();return;}
+            if((p.type=="hello"||p.type=="welcome")&&(p.build==null||p.build.model<0||p.build.model>=GarageRules.Catalogue.Length||(Core.ImportedVehicleCatalogue.IsRacing(p.build.model)&&!RaceWireRules.Valid(p.build.raceSetup,p.build.raceTyres))||!ValidPhysical(p.build.physicalState,p.build.model))){disconnectNotice="Unsupported vehicle build";peer.Dispose();return;}
             if(!Hosting&&p.type=="sync-heartbeat"&&!Joined&&!syncing){syncing=true;syncBegan=Time.unscaledTime;}
             if(Hosting&&p.type=="hello"&&!Joined)
             {
@@ -183,7 +183,7 @@ namespace EarthUnscripted
                 Other.NetworkParkingBrakeRequest=p.parkingBrake;Other.NetworkParkingBrakeCommand=p.parkingCommand;
                 Other.NetworkSteer=Mathf.Clamp(p.steer,-1,1);Other.NetworkThrottle=Mathf.Clamp01(p.throttle);Other.NetworkBrake=Mathf.Clamp01(p.brake);Other.NetworkHandbrake=Mathf.Clamp01(p.handbrake);var route=Session.World.Route;float progress=route.Closest(Other.Body.position,out _,out float separation);bool onRoad=separation<route.Width(progress)*.5f;
                 if(route.Region!=null)onRoad=route.Region.IsOnRoad(Other.Body.position);
-                var surfaceWeather=Session.Conditions.ApplySurface(Other);Other.Grip=(onRoad?1:.53f)*WeatherSurfaceRules.Grip(surfaceWeather,Other.Metrics.Model==3)*Other.TyreFactor;Other.RoadSurface=onRoad;echo=p.echo;ReceivedInputs++;
+                var surfaceWeather=Session.Conditions.ApplySurface(Other);Other.Grip=(onRoad?1:Other.OffroadGripFactor)*WeatherSurfaceRules.Grip(surfaceWeather,Other.IsRacingHardware,onRoad)*Other.TyreFactor;Other.RoadSurface=onRoad;echo=p.echo;ReceivedInputs++;
             }
             else if(!Hosting&&Joined&&p.type=="state"&&Valid(p.host)&&Valid(p.guest)&&Finite(p.hour)&&Finite(p.rain)&&Finite(p.wetness)&&Finite(p.clouds)&&Finite(p.wind)&&Finite(p.fog)&&Finite(p.hostStamp)&&p.hostStamp>=0)
             {latest=p;Status=p.paused?"LAN · host paused":"LAN · joined host";ReceivedStates++;if(p.echo>lastGuestEcho&&p.echo<=Time.unscaledTime){RoundTripMs=Mathf.Max(0,(Time.unscaledTime-p.echo)*1000);lastGuestEcho=p.echo;RttSamples++;}}
@@ -237,7 +237,7 @@ namespace EarthUnscripted
             }).ToArray();
             peer.Send(Encode(new Packet{type="update-interest",interests=interests}));interestsSent=true;
         }
-        static string OsmSourceRoot=>System.IO.Path.Combine(SinglePlayerBeta.ProductRoot,"AutomaticWorldCache","OpenStreetMap");
+        static string OsmSourceRoot=>System.IO.Path.Combine(SinglePlayerBeta.WorldCacheRoot,"OpenStreetMap");
         void ReceiveSourceOffer(DataFileManifest offer)
         {
             if(offer==null||share.ReceivingUpdate||pendingUpdate!=null||LocationLoading.Busy||!PeerOsmSources.Matches(offer)||!DataPackageRules.VerifySignature(offer,HostFingerprint)||!DataPackageRules.NetworkMayRun(Session.Downloads.Busy||AutomaticSourcesBusy,Session.Conditions.NetworkingBusy,LocationLoading.Busy,RoundTripMs,GameplayQueuedBytes))return;
@@ -264,14 +264,16 @@ namespace EarthUnscripted
             return true;
         }
         static bool Finite(float f)=>!float.IsNaN(f)&&!float.IsInfinity(f);
-        static bool Valid(State s)=>s!=null&&s.model>=0&&s.model<GarageRules.Catalogue.Length&&(s.model!=3||RaceWireRules.Valid(s.raceSetup,s.raceTyres))&&s.parkingAcknowledged>=0&&(!s.parkingHolding||s.parkingApplied)&&Finite(s.position.x)&&Finite(s.position.y)&&Finite(s.position.z)&&s.position.sqrMagnitude<100000000&&Finite(s.rotation.x)&&Finite(s.rotation.y)&&Finite(s.rotation.z)&&Finite(s.rotation.w)&&s.rotation.x*s.rotation.x+s.rotation.y*s.rotation.y+s.rotation.z*s.rotation.z+s.rotation.w*s.rotation.w>.5f&&Finite(s.velocity.x)&&Finite(s.velocity.y)&&Finite(s.velocity.z)&&Finite(s.damage)&&Finite(s.steer)&&Finite(s.inputSteer)&&s.velocity.sqrMagnitude<250000&&ValidDents(s.dents)&&s.wheelY!=null&&s.wheelY.Length==4&&s.wheelY.All(y=>Finite(y)&&y>=.14f&&y<=.96f);
-        static State Capture(VehicleController c)=>new State{model=c.Metrics.Model,raceSetup=c.RaceSetup?.Clone(),raceTyres=c.RaceTyres?.Clone(),position=c.Body.position,rotation=c.Body.rotation,velocity=c.Body.linearVelocity,wheelY=c.Visual.Wheels.Select(w=>w.localPosition.y).ToArray(),steer=c.Steering,damage=c.Damage,inputSteer=c.NetworkDriven?c.NetworkSteer:c.Input.Steer,reverse=c.Reverse,braking=c.Braking,parkingApplied=c.ParkingBrakeApplied,parkingHolding=c.ParkingBrakeHolding,parkingAcknowledged=c.ParkingBrakeCommandAck,revision=c.Visual.DamageRevision,dents=c.Visual.RecordedDents};
+        static bool ValidPhysical(PhysicalVehicleState state,int model)
+        {if(state==null)return true;try{state.Validate(Core.ImportedVehicleCatalogue.IsRacing(model));return true;}catch{return false;}}
+        static bool Valid(State s)=>s!=null&&s.model>=0&&s.model<GarageRules.Catalogue.Length&&ValidPhysical(s.physicalState,s.model)&&(!Core.ImportedVehicleCatalogue.IsRacing(s.model)||RaceWireRules.Valid(s.raceSetup,s.raceTyres))&&s.parkingAcknowledged>=0&&(!s.parkingHolding||s.parkingApplied)&&Finite(s.position.x)&&Finite(s.position.y)&&Finite(s.position.z)&&s.position.sqrMagnitude<100000000&&Finite(s.rotation.x)&&Finite(s.rotation.y)&&Finite(s.rotation.z)&&Finite(s.rotation.w)&&s.rotation.x*s.rotation.x+s.rotation.y*s.rotation.y+s.rotation.z*s.rotation.z+s.rotation.w*s.rotation.w>.5f&&Finite(s.velocity.x)&&Finite(s.velocity.y)&&Finite(s.velocity.z)&&Finite(s.damage)&&Finite(s.steer)&&Finite(s.inputSteer)&&s.velocity.sqrMagnitude<250000&&ValidDents(s.dents)&&s.wheelY!=null&&s.wheelY.Length==4&&s.wheelY.All(y=>Finite(y)&&y>=.14f&&y<=.96f);
+        static State Capture(VehicleController c)=>new State{model=c.Metrics.Model,raceSetup=c.RaceSetup?.Clone(),raceTyres=c.RaceTyres?.Clone(),physicalState=c.SnapshotPhysicalState(),position=c.Body.position,rotation=c.Body.rotation,velocity=c.Body.linearVelocity,wheelY=c.Visual.Wheels.Select(w=>w.localPosition.y).ToArray(),steer=c.Steering,damage=c.Damage,inputSteer=c.NetworkDriven?c.NetworkSteer:c.Input.Steer,reverse=c.Reverse,braking=c.Braking,lightingMode=(int)c.Visual.LightMode,lightingIndicator=c.Visual.IndicatorIntent,lightingHazards=c.Visual.Hazards,parkingApplied=c.ParkingBrakeApplied,parkingHolding=c.ParkingBrakeHolding,parkingAcknowledged=c.ParkingBrakeCommandAck,revision=c.Visual.DamageRevision,dents=c.Visual.RecordedDents};
         void Apply(VehicleController c,State s)
         {
             if(s.model!=c.Metrics.Model)return;
             float blend=c.ReplicaRevision<0||Vector3.Distance(c.Body.position,s.position)>15?1:1-Mathf.Exp(-Time.unscaledDeltaTime*22);
             if (blend == 1) VehiclePopulation.VehiclePopulationHooks.PoseWillReset(c);
-            c.Body.position=Vector3.Lerp(c.Body.position,s.position,blend);c.Body.rotation=Quaternion.Slerp(c.Body.rotation,s.rotation,blend);c.transform.SetPositionAndRotation(c.Body.position,c.Body.rotation);if(s.model==3)c.ReplicaRaceCondition(s.raceSetup,s.raceTyres);c.ReplicaVelocity=s.velocity;c.ReplicaDamage(s.damage);c.ReplicaReversing=s.reverse;c.ReplicaParking(s.parkingApplied,s.parkingHolding,s.parkingAcknowledged);c.Visual.Brake(s.braking);if(c.ReplicaRevision!=s.revision){c.Visual.RestoreDents(s.dents);c.ReplicaRevision=s.revision;}
+            c.Body.position=Vector3.Lerp(c.Body.position,s.position,blend);c.Body.rotation=Quaternion.Slerp(c.Body.rotation,s.rotation,blend);c.transform.SetPositionAndRotation(c.Body.position,c.Body.rotation);if(Core.ImportedVehicleCatalogue.IsRacing(s.model))c.ReplicaRaceCondition(s.raceSetup,s.raceTyres);if(s.physicalState!=null)c.ApplyPhysicalState(s.physicalState);c.ReplicaVelocity=s.velocity;c.ReplicaDamage(s.damage);c.ReplicaReversing=s.reverse;c.ReplicaParking(s.parkingApplied,s.parkingHolding,s.parkingAcknowledged);c.Visual.Brake(s.braking);c.Visual.SetLightMode((VehicleLightMode)s.lightingMode);c.Visual.SetIndicatorIntent(s.lightingIndicator);c.Visual.SetHazards(s.lightingHazards);c.Visual.SetSelectedReverse(s.physicalState!=null&&c.PhysicalModelActive?c.PhysicalGear<0:s.reverse);if(c.ReplicaRevision!=s.revision){c.Visual.RestoreDents(s.dents);c.ReplicaRevision=s.revision;}
             for(int i=0;i<4;i++){var p=c.Visual.Wheels[i].localPosition;p.y=Mathf.Lerp(p.y,s.wheelY[i],blend);c.Visual.Wheels[i].localPosition=p;}
             c.Visual.SetSteering(s.inputSteer);c.Visual.AnimateReplica(s.steer,s.velocity.magnitude);
         }

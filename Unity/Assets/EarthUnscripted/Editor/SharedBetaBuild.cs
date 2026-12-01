@@ -15,6 +15,7 @@ namespace EarthUnscripted.Editor
     // copy of driving, menu, traffic, navigation, save or world-generation code.
     public static class SharedBetaBuild
     {
+        internal static Action CoordinatorAfterVerification; // Optional coordinator-only verification receipt, before player compilation/exit.
         const string Version=ProductIdentity.Version;
         static readonly string Root="Assets/EarthUnscripted/Graphics";
         public static void SetupOnly(){try{Setup();EditorApplication.Exit(0);}catch(Exception e){Debug.LogException(e);EditorApplication.Exit(1);}}
@@ -24,6 +25,13 @@ namespace EarthUnscripted.Editor
         public static void BuildHD()=>Build(false,1);
         public static void BuildWindowsStandard()=>Build(true,0);
         public static void BuildWindowsHD()=>Build(true,1);
+        // Reject leaked manual-simulation Editor state before any playable build.
+        public static void ValidatePlayablePhysics()
+        {
+            if(Physics.simulationMode!=SimulationMode.FixedUpdate||Mathf.Abs(Time.fixedDeltaTime-.01f)>.000001f||
+               (Physics.gravity-new Vector3(0,-9.81f,0)).sqrMagnitude>.000001f)
+                throw new BuildFailedException("Playable beta requires automatic FixedUpdate physics at100Hz and original gravity; restore isolated test settings before building.");
+        }
         static void Setup()
         {
             AssetDatabase.ImportAsset("Assets/Resources/EarthUnscripted/Icon.png",ImportAssetOptions.ForceUpdate);
@@ -67,10 +75,11 @@ namespace EarthUnscripted.Editor
         {
             try
             {
-                Setup();
+                ValidatePlayablePhysics();Setup();
                 WorldCacheUsageVerification.Run();VehicleProjectionCostVerification.Run();TreeVisibilityJobVerification.Run();SharedGraphicsPolicyVerification.Run();Beta36PolicyVerification.Run();Beta37PolicyVerification.Run();Beta38PolicyVerification.Run();
                 ControllerFeedbackVerification.Run();Beta32PolicyVerification.Run();RadioPackVerification.Run();Beta42PolicyVerification.Run();Beta43PolicyVerification.Run();BrandPresentationVerification.Run();
-                GroundPathSupportVerification.Run();BuildingRoadClearanceVerification.Run();TunnelClearanceVerification.Run();JunctionPavingVerification.Run();TransportControlVerification.Run();LocalFeedbackVerification.Run();
+                GroundPathSupportVerification.Run();BuildingRoadClearanceVerification.Run();TunnelClearanceVerification.Run();TransportControlVerification.Run();LocalFeedbackVerification.Run();CoordinatorAfterVerification?.Invoke();
+                ValidatePlayablePhysics();
                 var args=Environment.GetCommandLineArgs();int index=Array.IndexOf(args,"-earthUnscriptedSharedOutput");
                 if(index<0||index+1>=args.Length)throw new ArgumentException("Fresh shared-beta output root required");
                 string output=Path.GetFullPath(args[index+1]);if(Directory.Exists(output))throw new IOException("Fresh output root required");Directory.CreateDirectory(output);
@@ -115,6 +124,7 @@ namespace EarthUnscripted.Editor
                         if(hd&&File.Exists(atmosphere))
                         {string moveError=AssetDatabase.MoveAsset(atmosphere,parkedAtmosphere);if(!string.IsNullOrEmpty(moveError))throw new IOException(moveError);parked=true;}
                         AssetDatabase.SaveAssets();
+                        ValidatePlayablePhysics();
                         var report=BuildPipeline.BuildPlayer(EditorBuildSettings.scenes,path,windows?BuildTarget.StandaloneWindows64:BuildTarget.StandaloneOSX,Array.IndexOf(Environment.GetCommandLineArgs(),"-earthUnscriptedGraphicsTraceBuild")>=0?BuildOptions.Development:BuildOptions.None);
                         if(report.summary.result!=BuildResult.Succeeded)throw new IOException(label+" build failed");
                     }

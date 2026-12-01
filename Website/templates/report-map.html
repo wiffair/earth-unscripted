@@ -1,0 +1,27 @@
+<section class="wrap document section">
+  <p class="eyebrow dark">Help improve the world</p>
+  <h1>Report a map issue</h1>
+  <p>Some roads, lifts or car-park sections may be unavailable while the rest of an area remains open. Reports help us investigate the missing connections and geometry.</p>
+  <ol>
+    <li>In the game, open <strong>Help &amp; About → Export map issues</strong>, then <strong>Open reports folder</strong>.</li>
+    <li>Select the <strong>Earth-Unscripted-map-issues…json</strong> file below.</li>
+    <li>Review it, then open a report on GitHub. You can add what you saw before submitting.</li>
+  </ol>
+  <p>The file is read on your device. This page does not upload it or send reports automatically. Reports submitted on GitHub are public and include the selected game-map coordinates and mapped feature IDs. Career files, driver learning and credentials are not part of this report.</p>
+  <label for="map-report-file">Map issue report file</label>
+  <input id="map-report-file" type="file" accept=".json,application/json" />
+  <details>
+    <summary>Paste a report instead</summary>
+    <p>Open the exported map report in a text editor and paste its contents here. It stays on this device until you choose to continue to GitHub.</p>
+    <label for="map-report-paste">Exported map report JSON</label>
+    <textarea id="map-report-paste" class="map-report-preview" rows="6" spellcheck="false"></textarea>
+    <p><button id="map-report-review" class="button dark-button" type="button">Review pasted report</button></p>
+  </details>
+  <p id="map-report-status" role="status" aria-live="polite">Choose a map issue report to review.</p>
+  <label for="map-report-preview">Report preview</label>
+  <textarea id="map-report-preview" class="map-report-preview" rows="16" readonly></textarea>
+  <p><label><input id="map-report-consent" type="checkbox" /> I have reviewed the map information and am happy for it to be included in a public report.</label></p>
+  <p><button id="map-report-open" class="button dark-button" type="button" disabled>Open report on GitHub ↗</button></p>
+  <p id="map-report-note">Opening GitHub does not submit the issue. GitHub may ask you to sign in; review and submit the issue there.</p>
+  <p>An “out of order” lift means it is unavailable in the game. It does not describe the real-world lift’s condition. Two floor labels can share one physical landing.</p>
+</section>

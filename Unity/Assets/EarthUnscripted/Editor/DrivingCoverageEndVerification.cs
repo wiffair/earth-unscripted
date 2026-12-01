@@ -50,9 +50,37 @@ namespace EarthUnscripted.Editor
     for(int tick=0;tick<30;tick++){f.Update();typeof(VehicleController).GetMethod("FixedUpdate",Hidden).Invoke(f.Car,null);Physics.Simulate(.01f);Physics.SyncTransforms();}
     Check(f.Car.ParkingBrakeApplied,"actual automatic parking latch engaged");var start=f.Car.Body.position;float low=start.y;
     f.Car.NetworkThrottle=reverse?0:.6f;f.Car.NetworkBrake=reverse?.8f:0;
+    if(reverse)
+    {
+     void Consume(){typeof(VehicleController).GetMethod("FixedUpdate",Hidden).Invoke(f.Car,null);Physics.Simulate(.01f);Physics.SyncTransforms();f.Update();}
+     f.Car.StartLocked=true;Consume();Check(f.Car.StreamingBrake&&f.Car.CoverageRequestHandbrake==1,"start lock cannot request a reverse escape through the guard");f.Car.StartLocked=false;
+     f.Car.NetworkHandbrake=1;Consume();Check(f.Car.StreamingBrake&&f.Car.CoverageRequestHandbrake==1,"driver handbrake retains direction hold despite reverse pedal");f.Car.NetworkHandbrake=0;
+     f.Asphalt.enabled=false;Physics.SyncTransforms();Consume();Check(f.Car.StreamingBrake&&f.Car.StreamingSpeedLimit==0&&f.Car.CoverageRequestBrake>.5f,"genuine reverse request cannot release hold when its asphalt is absent");
+     f.Asphalt.enabled=true;Physics.SyncTransforms();f.Update();Check(!f.Car.StreamingBrake,"same consumed reverse request releases only after actual asphalt returns");
+    }
     for(int tick=0;tick<450;tick++){f.Update();typeof(VehicleController).GetMethod("FixedUpdate",Hidden).Invoke(f.Car,null);Physics.Simulate(.01f);Physics.SyncTransforms();low=Mathf.Min(low,f.Car.Body.position.y);}
     Check(reverse?f.Car.Body.position.z<start.z-3:f.Car.Body.position.z>1,"actual car physically "+(reverse?"reverses away from guarded frontier":"leaves real asphalt end onto prepared ground"));
     Check(!f.Car.ParkingBrakeApplied&&!f.Car.StreamingBrake,"supported requested direction releases actual parking/coverage hold");Check(low>999.7f&&f.Car.Damage<.1f,"real terrain supports the complete drive without falling/damage");
+   }
+  }
+  static void WrongWayBridgeContinuation()
+  {
+   using(var f=new Fixture())
+   {
+    f.Road.oneWay=-1;f.Road.bridge=true;f.Road.layer=1;
+    var next=new GeoRoad{id="native:opposite-oneway",NativeSourceWay="fixture-next",start=f.Road.end,end="osm:next-end",kind="motorway",width=4,NativeTravelWidth=4,oneWay=-1,bridge=true,layer=1,points=new[]{new Vector3(0,1000,0),new Vector3(0,1000,600)}};
+    f.Region.roads=new[]{f.Road,next};f.Region.RebuildRenderQueryIndexesOnly(true);
+    f.Asphalt.transform.position=new Vector3(0,999.9f,0);f.Asphalt.size=new Vector3(4,.2f,1400);Physics.SyncTransforms();
+    Check(f.Car.TryInitializeSupportedRest(new Vector3(0,1000,-28),Quaternion.identity,out var reason,out _),"opposite-oneway bridge actual rest: "+reason);
+    Check(next.oneWay==-1&&next.start==f.Road.end,"old legal-direction filter would reject the physically connected next bridge section");
+    f.Update();Check(float.IsPositiveInfinity(f.Car.StreamingSpeedLimit)&&f.Host.SupportedAheadMetres>=320,"full asphalt horizon across opposite-oneway bridge is available");
+    Check(!(bool)typeof(AutomaticWorldHost).GetMethod("KnownPreparedRoadEnd",Hidden).Invoke(f.Host,new object[]{f.Road,1}),"opposite-oneway continuation is not a terminal");
+    f.Asphalt.enabled=false;Physics.SyncTransforms();f.Update();Check(f.Car.StreamingSpeedLimit==0&&f.Car.StreamingBrake,"absent bridge asphalt still blocks driving");
+    f.Asphalt.enabled=true;Physics.SyncTransforms();f.Update();var initial=f.Car.Body.position;
+    f.Car.NetworkThrottle=.75f;f.Car.NetworkBrake=f.Car.NetworkHandbrake=0;
+    for(int tick=0;tick<650;tick++){f.Update();typeof(VehicleController).GetMethod("FixedUpdate",Hidden).Invoke(f.Car,null);Physics.Simulate(.01f);Physics.SyncTransforms();}
+    Check(f.Car.Body.position.z>1&&f.Car.Body.position.z>initial.z+30,"actual car drives across the previously refused junction");
+    Check(!f.Car.ParkingBrakeApplied&&!f.Car.StreamingBrake&&f.Car.Damage<.1f,"no parking/safety latch or damage on supported continuation");
    }
   }
   static void DifferentLevelGroundForecast(string kind)
@@ -69,6 +97,48 @@ namespace EarthUnscripted.Editor
     {
      collider.enabled=false;f.Car.Body.position=new Vector3(0,height+.2f,160);Physics.SyncTransforms();f.Update();Check(f.Car.StreamingBrake&&f.Car.StreamingSpeedLimit==0&&f.Requirements[0],kind+" initial source-road missing asphalt remains strictly guarded");
     }
+   }
+  }
+  static void ReverseStreamingServiceBrake()
+  {
+   using(var f=new Fixture())
+   {
+    Check(f.Car.TryInitializeSupportedRest(new Vector3(0,1000,-300),Quaternion.identity,out var reason,out _),"reverse brake actual supported start: "+reason);
+    var fixedUpdate=typeof(VehicleController).GetMethod("FixedUpdate",Hidden);
+    void Step(){fixedUpdate.Invoke(f.Car,null);Physics.Simulate(.01f);Physics.SyncTransforms();}
+    f.Car.NetworkBrake=.8f;
+    for(int tick=0;tick<300;tick++)Step();
+    Check(f.Car.Reverse&&f.Car.Speed< -1,"actual automatic reverse established by ordinary pedal");
+    var pedals=(Core.AutomaticPedals)typeof(VehicleController).GetField("pedals",Hidden).GetValue(f.Car);
+    var start=f.Car.Body.position;float initialSpeed=f.Car.AbsoluteSpeed;
+    f.Car.NetworkBrake=f.Car.NetworkThrottle=0;f.Car.StreamingBrake=true;f.Car.StreamingSpeedLimit=0;
+    for(int tick=0;tick<400;tick++)
+    {
+     Step();Check(pedals.Power==0,"injected streaming service brake must never become reverse engine power");
+     Check(f.Car.CoverageRequestBrake==0&&f.Car.CoverageRequestThrottle==0,"released real driver request retained independently from injected brake");
+    }
+    Check(f.Car.Reverse&&f.Car.AbsoluteSpeed<.2f&&f.Car.AbsoluteSpeed<initialSpeed*.2f,"streaming service brake stops actual reversing body without synthetic direction change");
+    Check(Vector3.Distance(start,f.Car.Body.position)<12&&f.Car.WheelGrounded.All(x=>x)&&f.Car.Damage<.1f,"bounded physical reverse stop retains actual support and no damage");
+    f.Car.NetworkThrottle=.9f;Step();Check(pedals.Power==0&&pedals.Brake>=.9f,"Auto reversing driver's stronger W brake remains service braking under coverage guard");
+    f.Car.StartLocked=true;Step();Check(pedals.Power==0&&pedals.Brake==1,"start lock is service braking even in reverse");
+   }
+  }
+  static void ArrivalParkingHandoff()
+  {
+   using(var f=new Fixture())
+   {
+    var update=typeof(VehicleController).GetMethod("FixedUpdate",Hidden);
+    void Step(){update.Invoke(f.Car,null);Physics.Simulate(.01f);Physics.SyncTransforms();}
+    f.Car.NetworkThrottle=.5f;for(int i=0;i<80;i++)Step();
+    Check(!f.Car.ParkingBrakeApplied,"ordinary powered driving releases parking before arrival");
+    f.Car.NetworkThrottle=0;f.Car.Body.linearVelocity=f.Car.transform.forward*.45f;
+    Check(f.Car.AbsoluteSpeed<.5f&&!AutodriveController.ArrivalHoldReady(f.Car),"old half-metre-per-second handoff cannot return control before parking admission");
+    f.Car.NetworkBrake=1;f.Car.NetworkHandbrake=1;
+    int ticks=0;while(!AutodriveController.ArrivalHoldReady(f.Car)&&ticks++<300)Step();
+    Check(AutodriveController.ArrivalHoldReady(f.Car)&&f.Car.ParkingBrakeHolding,"arrival waits for actual supported stationary parking hold");
+    f.Car.NetworkBrake=f.Car.NetworkHandbrake=0;var parked=f.Car.Body.position;
+    for(int i=0;i<200;i++)Step();
+    Check(Vector3.Distance(parked,f.Car.Body.position)<.005f&&f.Car.ParkingBrakeHolding,"releasing ordinary inputs after arrival retains physical parking hold");
    }
   }
   public static int Run()
@@ -90,10 +160,25 @@ namespace EarthUnscripted.Editor
     {
      var crossing=new GeoRoad{id="continuing-crossing",start="osm:c1",end="osm:c2",kind="service",width=6,points=new[]{new Vector3(-100,1000,64),new Vector3(100,1000,64)}};f.Region.roads=new[]{f.Road,crossing};f.Region.RebuildRenderQueryIndexesOnly(true);f.Update();Check(!float.IsPositiveInfinity(f.Car.StreamingSpeedLimit),"new mapped road requires its own missing asphalt, even after legitimate ground exit");Check(f.Requirements[8],"mapped road re-entry restores per-point strict asphalt authority");
     }
+    using(var f=new Fixture())
+    {
+     var requires=typeof(AutomaticWorldHost).GetMethod("GroundContinuationRequiresRoad",Hidden);
+     bool RoadAt(float x)=>(bool)requires.Invoke(f.Host,new object[]{new Vector3(x,1000,-300),null,1});
+     Check(!RoadAt(5)&&!RoadAt(-5),"supported verges outside actual paved width do not demand nonexistent asphalt");
+     Check(RoadAt(1)&&RoadAt(-1),"entering actual paved width restores strict asphalt authority in both directions");
+     f.Car.Body.position=new Vector3(12,1000.2f,-300);f.Car.Body.rotation=Quaternion.LookRotation(new Vector3(-.1f,0,1));f.Car.transform.SetPositionAndRotation(f.Car.Body.position,f.Car.Body.rotation);f.Car.NetworkThrottle=.6f;Physics.SyncTransforms();f.Update();
+     Check(!f.Car.StreamingBrake&&float.IsPositiveInfinity(f.Car.StreamingSpeedLimit),"off-road approach crosses supported verge and actual asphalt without a phantom apron stop");
+     f.Asphalt.enabled=false;Physics.SyncTransforms();f.Update();Check(!float.IsPositiveInfinity(f.Car.StreamingSpeedLimit),"the same approach still detects missing asphalt inside the road footprint");
+    }
     using(var f=new Fixture()){f.Car.Body.position=new Vector3(50,1000.2f,-2.2f);f.Car.ContactPoints[0]=f.Car.ContactPoints[1]=new Vector3(50,999.98f,-2.2f);f.Car.WheelGrounded[0]=f.Car.WheelGrounded[1]=true;f.Update();Check(!f.Car.StreamingBrake,"actual supported offroad travel remains drivable");f.Ground.enabled=false;Physics.SyncTransforms();f.Update();Check(f.Car.StreamingBrake,"offroad geometry registry alone cannot hide missing physical terrain");}
     using(var f=new Fixture())
     {
-     f.Car.Body.position=new Vector3(0,1000.2f,3);f.Car.NetworkBrake=.8f;f.Update();Check(!f.Requirements[0],"past the true road end uses actual current ground footprint rather than clamped asphalt behind");Check(f.Requirements.Skip(1).Any(required=>required),"reverse forecast re-enters strict asphalt after real ground");f.Ground.enabled=false;Physics.SyncTransforms();f.Update();Check(f.Car.StreamingBrake&&f.Car.StreamingSpeedLimit==0,"unsupported actual footprint past road end cannot borrow asphalt behind it");
+     f.Car.Body.position=new Vector3(0,1000.2f,3);f.Car.NetworkBrake=.8f;Physics.SyncTransforms();f.Update();
+     Check(!f.Requirements[0],"past the true road end uses actual current ground footprint rather than clamped asphalt behind");
+     Check(!f.Car.CoveragePedalsResolved&&!f.Requirements.Skip(1).Any(required=>required),"unconsumed raw brake does not forecast a direction change before the ordinary car step");
+     typeof(VehicleController).GetMethod("FixedUpdate",Hidden).Invoke(f.Car,null);Physics.Simulate(.01f);Physics.SyncTransforms();f.Update();
+     Check(f.Car.CoveragePedalsResolved&&f.Car.CoverageBrake>.5f,"ordinary car step consumed requested reverse pedal before forecast");
+     Check(f.Requirements.Skip(1).Any(required=>required),"reverse forecast re-enters strict asphalt after real ground");f.Ground.enabled=false;Physics.SyncTransforms();f.Update();Check(f.Car.StreamingBrake&&f.Car.StreamingSpeedLimit==0,"unsupported actual footprint past road end cannot borrow asphalt behind it");
     }
     using(var f=new Fixture())
     {
@@ -102,7 +187,7 @@ namespace EarthUnscripted.Editor
      f.Car.Body.position=new Vector3(0,1000.2f,3);f.Update();Check(f.Car.StreamingBrake&&f.Car.StreamingSpeedLimit==0,"slightly beyond section endpoint at junction cannot bypass missing continuation asphalt as terrain");
     }
     DifferentLevelGroundForecast("bridge");DifferentLevelGroundForecast("tunnel");DifferentLevelGroundForecast("ordinary");
-    Physical(false);Physical(true);
+    Physical(false);Physical(true);WrongWayBridgeContinuation();ReverseStreamingServiceBrake();ArrivalParkingHandoff();
     var args=Environment.GetCommandLineArgs();int arg=Array.IndexOf(args,"-earthUnscriptedCoverageFixture");if(arg>=0)
     {
      var map=JsonUtility.FromJson<Native.Map>(File.ReadAllText(args[arg+1]));var feature=map.features.Single(f=>f.category=="road"&&f.sourceId=="173493017");Check(feature.sourceNodeIds.Last()=="osm:1842941152","actual supplied Inverness source has real terminal OSM node");Check(Vector3.Distance(feature.points.Last(),new Vector3(996.1672f,feature.points.Last().y,413.4612f))<3,"actual reported car location lies immediately before native road end");Check(map.features.Count(f=>f.category=="road"&&f.sourceNodeIds!=null&&f.sourceNodeIds.Contains("osm:1842941152"))==1,"actual source terminal has no other road continuation");Debug.Log("COVERAGE END actual explicit prepared fixture exercised");

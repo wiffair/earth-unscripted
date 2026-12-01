@@ -48,7 +48,7 @@ namespace EarthUnscripted.Editor
             return Make(best,bestSurface,bestGap);
         }
         static readonly ConstructorInfo Result=typeof(GeoRegion.VehicleRoadProjection).GetConstructors(Hidden).Single();
-        static GeoRegion.VehicleRoadProjection Make(GeoRegion.RoadProjection p,float y,float gap)=>(GeoRegion.VehicleRoadProjection)Result.Invoke(new object[]{p,y,gap});
+        static GeoRegion.VehicleRoadProjection Make(GeoRegion.RoadProjection p,float y,float gap)=>(GeoRegion.VehicleRoadProjection)Result.Invoke(new object[]{p,y,gap,null});
         public static void Run()
         {
             int checks=0;void Need(bool ok,string why){checks++;if(!ok)throw new Exception("VEHICLE PROJECTION COST "+why);}

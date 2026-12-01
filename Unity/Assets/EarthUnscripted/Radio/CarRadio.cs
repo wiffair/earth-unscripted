@@ -37,6 +37,7 @@ namespace EarthUnscripted.Radio
         public readonly List<string> MediaErrors=new List<string>();
         readonly HashSet<string> failed=new HashSet<string>();
         readonly System.Random random=new System.Random();
+        readonly RadioTrackDisplay trackDisplay=new RadioTrackDisplay();
         Task<RadioCatalog> import;
         Task saving;
         readonly HashSet<CancellationTokenSource> pcmPreparations=new HashSet<CancellationTokenSource>();
@@ -115,7 +116,7 @@ namespace EarthUnscripted.Radio
             // The next selection uses the new playlists; new stations are visible now.
             Status=$"Radio updated · {Catalog.ActiveStations.Count()} stations · {Catalog.songs.Count} songs";
         }
-        public string TrackLabel=>SegmentType=="song"&&Catalog.songs.TryGetValue(Settings.song??"",out var song)?(string)song["artist"]+" — "+(string)song["title"]:SegmentType=="intro"?"Presenter introduction":SegmentType=="jingle"?"Station jingle":SegmentType=="drop"?"Station link":"Tuning…";
+        public string TrackLabel=>HasCurrentSegment?trackDisplay.SongLabel:"";
         void Update()
         {
             if(Ready&&session&&!session.Menu&&Keyboard.current!=null)
@@ -213,7 +214,7 @@ namespace EarthUnscripted.Radio
         {
             if(id!=""&&!Catalog.ActiveStations.Any(s=>(string)s["id"]==id))return;
             if(!string.IsNullOrEmpty(Settings.station))Settings.lastStation=Settings.station;
-            generation++;preview=false;tunePending=id!="";output?.Stop();Settings.station=id;Settings.song="";Settings.seconds=0;Settings.completedSongs=0;NowPlaying=id==""?"Radio off":"Tuning…";Save();
+            generation++;preview=false;tunePending=id!="";output?.Stop();trackDisplay.Clear();Settings.station=id;Settings.song="";Settings.seconds=0;Settings.completedSongs=0;NowPlaying=id==""?"Radio off":"Tuning…";Save();
         }
         public void TogglePower()
         {
@@ -333,7 +334,7 @@ namespace EarthUnscripted.Radio
                 // A single radio source owns the entire sequence: speech never overlaps music.
                 output.Stop();output.clip=clip;output.time=Mathf.Clamp(segment.startFraction>0?segment.startFraction*clip.length:offset,0,Mathf.Max(0,clip.length-.05f));SegmentType=segment.type;
                 string station=Catalog.stations.TryGetValue(segment.station,out var s)?(string)s["name"]:segment.station;
-                NowPlaying=segment.type=="song"?station+" · "+(string)segment.record["artist"]+" — "+(string)segment.record["title"]:station+" · "+(segment.type=="intro"?"Presenter introduction":segment.type=="jingle"?"Station jingle":"Station link");
+                trackDisplay.Begin(segment);NowPlaying=trackDisplay.Summary(station);
                 output.Play();lastAudioSample=output.timeSamples;lastAudioAdvance=Time.realtimeSinceStartupAsDouble;
                 expectedAudioEndDsp=AudioSettings.dspTime+(clip.samples-lastAudioSample)/(double)clip.frequency;playbackClockPaused=MenuPaused||AudioListener.pause;
                 audioConfigurationChanged=false;playingGeneration=token;if(MenuPaused)output.Pause();resumedFrame=Time.frameCount;Played.Add(segment);if(Played.Count>64)Played.RemoveAt(0);
@@ -341,7 +342,15 @@ namespace EarthUnscripted.Radio
                 while(token==generation&&SegmentStillActive())yield return null;
                 finished=token==generation;
             }
-            finally{if(output&&output.clip==clip){output.Stop();output.clip=null;}if(clip)Destroy(clip);}
+            finally
+            {
+                if(output&&output.clip==clip)
+                {
+                    output.Stop();output.clip=null;trackDisplay.Clear();SegmentType="";
+                    if(token==generation)NowPlaying=string.IsNullOrEmpty(Settings.station)?"Radio off":Catalog.stations.TryGetValue(Settings.station,out var station)?(string)station["name"]:Settings.station;
+                }
+                if(clip)Destroy(clip);
+            }
             completed(finished);
         }
         IEnumerator PrepareMp3(RadioSegment segment,string path,int token,Action<AudioClip,RadioAudioPolicy.Level,string> complete)

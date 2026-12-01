@@ -20,6 +20,7 @@ namespace EarthUnscripted
             var old=GUI.color;GUI.color=new Color(.035f,.055f,.07f,.99f);GUI.DrawTexture(new Rect(35,240,1370,620),Texture2D.whiteTexture);GUI.color=old;
             GUI.Label(new Rect(65,265,1250,40),"DATA CREDITS & LICENCES",title);
             string area=session.World.Route.Region?.attribution??"Original fictional county";
+            if(session.World.AutomaticWorld?.Renderer)area+="\n\nGROUND APPEARANCE\n"+session.World.AutomaticWorld.Renderer.GroundAppearanceSource+"\nNASA GIBS / ESDIS imagery acknowledgement. https://nasa-gibs.github.io/gibs-api-docs/\nApproximate annual land cover: barren combines sand, soil and rock; permanent snow/ice is independent of current weather. Elevation and tyre physics use separate sources.";
             string pack=session.GetComponent<RegionalPackActivation>()?.SelectedAttribution;
             string text=notices+"\n\nCURRENT AREA NOTICE\n"+area+(string.IsNullOrEmpty(pack)?"":"\n\nSELECTED DETAIL PACK NOTICE\n"+pack);
             float height=body.CalcHeight(new GUIContent(text),1210)+20;

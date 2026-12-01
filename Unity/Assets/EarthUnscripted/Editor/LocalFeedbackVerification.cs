@@ -23,7 +23,8 @@ namespace EarthUnscripted.Editor
    NewbridgeWorld.Feature Road(string id,Vector3 b,string end)=>new NewbridgeWorld.Feature{id=id,sourceId=id,category="road",kind="primary",width=6,travelWidth=6,level="0",points=new[]{Vector3.zero,b},sourceNodeIds=new[]{"osm:join","osm:"+end}};
    var a=Road("east",new Vector3(30,0,0),"east");var b=Road("north",new Vector3(0,0,30),"north");var map=new NewbridgeWorld.Map{features=new[]{a,b}};
    bool Covered(System.Collections.Generic.List<NewbridgeWorld.PavingPatch> patches,double x,double z)=>patches.Any(p=>!p.island&&Clipper.PointInPolygon(new PointD(x,z),p.outline,3)!=PointInPolygonResult.IsOutside);
-   var patches=NewbridgeWorld.PlanJunctionPaving(map);Check(Covered(patches,4,4),"Rounded corner adds usable tarmac beyond straight road ribbons");Check(!Covered(patches,6,6),"Corner radius remains bounded");
+   Check(!map.smoothJunctionFlaresEnabled&&!Covered(NewbridgeWorld.PlanJunctionPaving(map),4,4),"Default off omits the actual rounded corner");
+   map.smoothJunctionFlaresEnabled=true;var patches=NewbridgeWorld.PlanJunctionPaving(map);Check(Covered(patches,4,4),"Rounded corner adds usable tarmac beyond straight road ribbons");Check(!Covered(patches,6,6),"Corner radius remains bounded");
    var sample=patches.First(p=>!p.island);sample.Contains(0,0);
    // Boehm Mono returns zero from GetAllocatedBytesForCurrentThread. The
    // native GC.Alloc marker counts real allocations on this exact thread.
@@ -34,6 +35,26 @@ namespace EarthUnscripted.Editor
     Check(allocations.Valid&&allocationEvents==0,"Native profiler confirms repeated paving containment does not allocate");
    }
    bool identical=true;for(int i=0;i<500;i++){float x=(i%23)*.317f-3,z=(i%19)*.281f-2;if(sample.Contains(x,z)!=(Clipper.PointInPolygon(new PointD(x,z),sample.outline,3)!=PointInPolygonResult.IsOutside))identical=false;}Check(identical,"Cached integer containment preserves Clipper millimetre precision");
+   var cacheRoot=Path.Combine(folder,"OfflineDetailCache");var cacheStore=new FinishedGeometryStore(cacheRoot);
+   var cacheObject=new GameObject("Owned offline detail cache fixture");
+   try
+   {
+    var world=cacheObject.AddComponent<NewbridgeWorld>();var hidden=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+    typeof(NewbridgeWorld).GetField("finishedStore",hidden).SetValue(world,cacheStore);
+    var cacheMethod=typeof(NewbridgeWorld).GetMethod("CacheJunctionPaving",hidden);
+    var offline=new NewbridgeWorld.Map{features=new[]{a,b},smoothJunctionFlaresEnabled=true};
+    cacheMethod.Invoke(world,new object[]{offline,"owned-offline-fixture-source"});
+    var wait=System.Diagnostics.Stopwatch.StartNew();while(cacheStore.Pending>0&&wait.Elapsed.TotalSeconds<10)Thread.Sleep(10);
+    Check(cacheStore.Pending==0&&cacheStore.Writes>0,"Full offline paving actually written to isolated disk cache");
+    var liveOff=new NewbridgeWorld.Map{features=new[]{a,b},smoothJunctionFlaresEnabled=false};
+    cacheMethod.Invoke(world,new object[]{liveOff,"owned-offline-fixture-source"});
+    Check(cacheStore.Hits>0&&liveOff.smoothJunctionFlaresEnabled&&Covered(liveOff.preparedPaving,4,4),"Realtime off restores and displays full compatible offline flares");
+    var missing=new NewbridgeWorld.Map{features=new[]{a,b},smoothJunctionFlaresEnabled=false};
+    cacheMethod.Invoke(world,new object[]{missing,"different-source-cache-miss"});
+    Check(!missing.smoothJunctionFlaresEnabled&&!Covered(missing.preparedPaving,4,4),"Realtime off cache miss keeps cheaper junction generation");
+    wait.Restart();while(cacheStore.Pending>0&&wait.Elapsed.TotalSeconds<10)Thread.Sleep(10);
+    Check(cacheStore.Pending==0,"Owned cache fixture writes retired");
+   }finally{UnityEngine.Object.DestroyImmediate(cacheObject);}
    map.buildings=new[]{new NewbridgeWorld.Building{points=new[]{new Vector3(3.5f,0,3.5f),new Vector3(6,0,3.5f),new Vector3(6,0,6),new Vector3(3.5f,0,6)}}};Check(!Covered(NewbridgeWorld.PlanJunctionPaving(map),4,4),"Buildings block junction expansion");JunctionPavingVerification.Run();
    a.points=new[]{new Vector3(-8,.1f,0),new Vector3(8,.1f,0)};a.width=8;var mask=NewbridgeWorld.RasterRoadWaterMask(new[]{a},new Vector4(-16,-16,32,32),128);int centre=(64*128+64)*2;Check(mask[centre+1]==1&&Mathf.Abs(mask[centre]-.02f)<.001f,"Water clearance follows low road deck");Check(mask[0+1]==0,"Water remains outside road footprint");Check(.18f>mask[centre]&&-.18f<mask[centre],"Wave crest reaches exclusion threshold; trough remains below deck");
    var root=new GameObject("Numeric sign lifecycle");try{var sign=StandardTrafficSigns.Place(root.transform,"speed","30","GB");var renderer=sign.transform.Find("Front legend").GetComponent<MeshRenderer>();Check(renderer.GetComponent<MeshFilter>().sharedMesh.vertexCount>50,"Speed digits are vector geometry");Check(renderer.sharedMaterial.shader.name!="EarthUnscripted/SignLegend","Speed numerals do not sample a font atlas");UnityEngine.Object.DestroyImmediate(sign);var other=StandardTrafficSigns.Place(root.transform,"speed","30","GB");Check(other.transform.Find("Front legend").GetComponent<MeshFilter>().sharedMesh,"Shared master survives clone unload");}finally{UnityEngine.Object.DestroyImmediate(root);}

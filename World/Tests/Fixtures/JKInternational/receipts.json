@@ -1,0 +1,32 @@
+{
+  "pdok-landing.json": {
+    "url": "https://api.pdok.nl/kadaster/bag/ogc/v2?f=json",
+    "sha256": "51e2c4115fb22d236511dcad01aef7d2e3a51152745edefacf6497dfa2ecb4fe",
+    "bytes": 4310,
+    "provider": "Kadaster / PDOK BAG",
+    "acquiredDate": "2026-11-23",
+    "licence": "Public Domain Mark 1.0",
+    "licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/deed.nl",
+    "fixture": "Public official response; not private telemetry; no live game or source-cache mutation"
+  },
+  "pdok-pand-collection.json": {
+    "url": "https://api.pdok.nl/kadaster/bag/ogc/v2/collections/pand?f=json",
+    "sha256": "ea550011d4cdc164b07b7ef9719f0cb477679b69a59d1cc07048bffeff96cb6a",
+    "bytes": 3359,
+    "provider": "Kadaster / PDOK BAG",
+    "acquiredDate": "2026-11-23",
+    "licence": "Public Domain Mark 1.0",
+    "licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/deed.nl",
+    "fixture": "Public official response; not private telemetry; no live game or source-cache mutation"
+  },
+  "pdok-pand-window.json": {
+    "url": "https://api.pdok.nl/kadaster/bag/ogc/v2/collections/pand/items?f=json&bbox=4.895,52.370,4.896,52.371&limit=1000",
+    "sha256": "0d98b709c94f7bf3b0b9e6c4a582e63fcaaade61cdef4e96def97ebd08262389",
+    "bytes": 40281,
+    "provider": "Kadaster / PDOK BAG",
+    "acquiredDate": "2026-11-23",
+    "licence": "Public Domain Mark 1.0",
+    "licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0/deed.nl",
+    "fixture": "Public official response; not private telemetry; no live game or source-cache mutation"
+  }
+}

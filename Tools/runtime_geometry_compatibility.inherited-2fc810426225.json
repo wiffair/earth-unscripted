@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "file": "Assets/AutomaticWorldRuntime/NewbridgeWorld.cs",
+      "parentFileSha256": "d8565bae9410d22f4f1029854bb5c6da4ea5bff457a45cb33cd6d4af45f58e6e",
+      "runtimeOnlyReplacements": [
+        {
+          "current": "public string name; public bool terrainOnly,startReferenceOnly; public Vector3[] points;",
+          "parent": "public string name; public Vector3[] points;"
+        }
+      ],
+      "reason": "Terrain-only startup orientation flags are route metadata consumed by facade/spawn, not terrain/road/structure mesh generation. Canonical source guard requires a new geometry identity for any other edit."
+    }
+  ],
+  "scope": "New geometry revision: hash all current runtime geometry sources directly. Parent compatibility exclusions retained in adjacent inherited file; unchanged parent source pins verified before removing obsolete exclusions."
+}

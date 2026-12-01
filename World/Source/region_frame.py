@@ -14,6 +14,27 @@ import re
 from pyproj import Transformer
 
 
+def transformed_bounds(bounds, transform, origin=(0.,0.), padding=0.):
+    """Enclose projected edges, including their interior extrema.
+
+    Four transformed corners are insufficient for curved national-grid edges.
+    Densify each edge at 64 intervals; the extra native-metre guard covers
+    subinterval curvature for bounded area/portal requests and float rounding.
+    This is horizontal only and performs no vertical datum conversion.
+    """
+    west,south,east,north=bounds
+    points=[]
+    for step in range(65):
+        t=step/64
+        x=west+(east-west)*t;z=south+(north-south)*t
+        points.extend(((x,south),(x,north),(west,z),(east,z)))
+    projected=[transform.transform(x+origin[0],z+origin[1]) for x,z in points]
+    if not all(math.isfinite(v) for point in projected for v in point):
+        raise ValueError('Non-finite projected acquisition bounds')
+    return [min(p[0] for p in projected)-padding,min(p[1] for p in projected)-padding,
+            max(p[0] for p in projected)+padding,max(p[1] for p in projected)+padding]
+
+
 class GeographicHandoff:
     """Two-dimensional projection through OSM's explicit WGS84 geography.
 
@@ -73,26 +94,24 @@ class RegionFrame:
     def geographic_bounds(self,bounds):
         transform=Transformer.from_crs(self.world_projection,4326,always_xy=True)
         origin=self.world_origin
-        points=[transform.transform(origin[0]+x,origin[1]+z) for x in (bounds[0],bounds[2]) for z in (bounds[1],bounds[3])]
-        return [min(p[0] for p in points),min(p[1] for p in points),max(p[0] for p in points),max(p[1] for p in points)]
+        return transformed_bounds(bounds,transform,origin)
 
     def source_bounds(self,bounds):
         """Enclose game-metre bounds in the native raster projection."""
         if not self.world_crs:
-            return [bounds[index]+self.origin[index%2] for index in range(4)]
+            return [bounds[index]+self.origin[index%2]+(-2. if index<2 else 2.) for index in range(4)]
         transform=geographic_handoff(self.world_crs,self.epsg)
-        points=[transform.transform(x,z) for x in (bounds[0],bounds[2]) for z in (bounds[1],bounds[3])]
-        # One metre covers local projected-edge curvature and pixel rounding.
-        return [min(p[0] for p in points)-1,min(p[1] for p in points)-1,
-                max(p[0] for p in points)+1,max(p[1] for p in points)+1]
+        # Two native metres retain survey interpolation support (DTM up to 2m)
+        # and a conservative curvature/rounding guard. Coarse rasters retain
+        # their own additional full 32m pixel after this transform.
+        return transformed_bounds(bounds,transform,padding=2.)
 
     def world_bounds(self,bounds):
         """Enclose native-raster bounds in game metres, for bounded fallback."""
         if not self.world_crs:
             return [bounds[index]-self.origin[index%2] for index in range(4)]
         transform=geographic_handoff(self.epsg,self.world_crs)
-        points=[transform.transform(x,z) for x in (bounds[0],bounds[2]) for z in (bounds[1],bounds[3])]
-        return [min(p[0] for p in points),min(p[1] for p in points),max(p[0] for p in points),max(p[1] for p in points)]
+        return transformed_bounds(bounds,transform)
 
     @classmethod
     def legacy_map(cls,identifier,name,latitude,longitude,datum,epsg,provider,traffic_side='left'):

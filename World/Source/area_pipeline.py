@@ -31,6 +31,10 @@ from pyproj import Transformer
 from shapely.geometry import LineString, Point, box
 from region_frame import RegionFrame,british_grid_tile
 import elevation_provider
+import os_openmap_buildings
+import international_buildings
+import sampling_requirements as sampling
+import osm_sources
 
 ROOT=Path(__file__).resolve().parent
 CORE_METRES=1536
@@ -100,11 +104,18 @@ def atomic_json(path,value):
     temporary.replace(path)
 
 
-def generator_identity(frame=None):
+def generator_identity(frame=None,os_buildings=False):
     digest=hashlib.sha256()
-    for name in ['area_pipeline.py','build_map.py','canopy.py','gradient_planning.py','profile_safety.py','tunnel_profiles.py','road_layout.py','source_topology.py','transport_metadata.py','elevation_provider.py','coarse_provider.py','region_frame.py','osm_areas.py','Sources/welsh-lidar-catalogue-bbox.geojson']:
+    for name in ['area_pipeline.py','osm_sources.py','bridge_sources.py','vertical_connections.py','parking_sources.py','optional_areas.py','os_openmap_buildings.py','international_buildings.py','build_map.py','canopy.py','gradient_planning.py','profile_safety.py','profile_l1.py','tunnel_profiles.py','convex_extrema.py','lane_transitions.py','road_layout.py','barrier_metadata.py','median_barriers.py','railway_furniture.py','source_topology.py','transport_metadata.py','elevation_provider.py','coarse_provider.py','sampling_requirements.py','structure_mouths.py','surface_portals.py','region_frame.py','osm_areas.py','mapped_parking.py','street_lighting.py','Sources/welsh-lidar-catalogue-bbox.geojson','WorldData/clearances.py','WorldData/clearance-evidence.json']:
         digest.update((ROOT/name).read_bytes())
+    digest.update((ROOT/'official_osm_map.py').read_bytes())
+    # Missing optional source support has its own identity and explicit OSM
+    # fallback; it must not prevent the unchanged road worker from starting.
+    for name in ['OSData/uk_os_OSTN15_NTv2_OSGBtoETRS.tif','OSData/OSTN15-source.json','Sources/uk-countries-2024.geojson']:
+        path=ROOT/name
+        digest.update(path.read_bytes() if path.is_file() else ('missing:'+name).encode())
     digest.update(json.dumps((frame or RegionFrame.load()).identity(),sort_keys=True).encode())
+    digest.update(b"|os-buildings:on" if os_buildings else b"|os-buildings:off")
     return digest.hexdigest()
 
 
@@ -120,7 +131,7 @@ def incomplete_osm_geometry(parsed,geographic_bounds=None):
     for element in parsed.get('elements',[]):
         if not any(point is None for point in element.get('geometry',[])):continue
         tags=element.get('tags',{})
-        if not (tags.get('highway') or tags.get('railway')) and (tags.get('landuse')=='forest' or tags.get('natural') in ('wood','water')):continue
+        if not (tags.get('highway') or tags.get('railway')) and (tags.get('amenity')=='parking' or tags.get('landuse')=='forest' or tags.get('natural') in ('wood','water')):continue
         bounds=element.get('bounds')
         if bounds and geographic_bounds:
             south,west,north,east=geographic_bounds
@@ -129,7 +140,7 @@ def incomplete_osm_geometry(parsed,geographic_bounds=None):
     return failures
 
 
-def fetch(path,url,event,body=None,geographic_bounds=None,max_bytes=DOWNLOAD_LIMIT,content_type=None,allow_empty_osm=False,download_timeout=35,city_hint=None):
+def fetch(path,url,event,body=None,geographic_bounds=None,max_bytes=DOWNLOAD_LIMIT,content_type=None,allow_empty_osm=False,download_timeout=35,city_hint=None,cache_only=False,require_empty_osm_metadata=False):
     """Bounded TLS download; cache hits never open a network connection."""
     started=time.perf_counter()
     receipt_path=path.with_suffix(path.suffix+'.receipt.json')
@@ -146,8 +157,13 @@ def fetch(path,url,event,body=None,geographic_bounds=None,max_bytes=DOWNLOAD_LIM
             # into the topology/profile builder, including from an old cache.
             parsed=json.loads(path.read_bytes())
             cached=not incomplete_osm_geometry(parsed,geographic_bounds)
+            if require_empty_osm_metadata:
+                try:osm_sources.validate_complete_empty(parsed)
+                except ValueError:cached=False
         if cached and path.suffix=='.zip':
             cached=zipfile.is_zipfile(path)
+    if not cached and cache_only:
+        raise FileNotFoundError('No verified cached source for requested identity')
     if not cached:
         headers={'User-Agent':'EarthUnscripted-private-live-area-proof/1.0'}
         if content_type:headers['Content-Type']=content_type
@@ -167,6 +183,7 @@ def fetch(path,url,event,body=None,geographic_bounds=None,max_bytes=DOWNLOAD_LIM
             parsed=json.loads(data)
             if not isinstance(parsed.get('elements'),list) or (not parsed['elements'] and not allow_empty_osm) or parsed.get('remark'):
                 raise ValueError('Incomplete OSM response: '+str(parsed.get('remark')))
+            if require_empty_osm_metadata:osm_sources.validate_complete_empty(parsed)
             incomplete=incomplete_osm_geometry(parsed,geographic_bounds)
             if incomplete:raise ValueError('Incomplete OSM geometry; retry another endpoint: '+str(incomplete[:8]))
         temporary=path.with_suffix(path.suffix+'.partial')
@@ -177,6 +194,15 @@ def fetch(path,url,event,body=None,geographic_bounds=None,max_bytes=DOWNLOAD_LIM
     result=dict(file=path.name,url=url,requestBodySha256=body_identity,bytes=path.stat().st_size,sha256=sha(path),cached=cached,seconds=time.perf_counter()-started)
     event('source',**result)
     return result
+
+
+def elevation_quality(jobs):
+    """Describe actual input kinds, not the number of acquisition windows."""
+    approximate=any(path.name.startswith('00-coarse-') for path,url in jobs)
+    native=any(not path.name.startswith('00-coarse-') for path,url in jobs)
+    if native and approximate:return 'Provider elevation with approximate background where coverage is missing'
+    if native:return 'Provider elevation; quality and height datum per source receipt'
+    return 'approximate terrain' if approximate else 'unavailable elevation'
 
 
 def core_bounds(tile):
@@ -196,16 +222,39 @@ def portal_contexts(source,context,frame):
     envelope=box(*context);result=[];seen=set()
     for element in source.get('elements',[]):
         tags=element.get('tags',{});geometry=element.get('geometry',[])
-        if tags.get('tunnel','no') in ('no','false','0') or not (tags.get('highway') or tags.get('railway')):continue
+        category='rail' if tags.get('railway') in ('rail','light_rail','subway','tram','narrow_gauge') else 'road'
+        if not sampling.is_tunnel(tags,category) or not (tags.get('highway') or tags.get('railway')):continue
         if len(geometry)<2 or any(point is None for point in geometry):continue
         points=np.array([transform.transform(point['lon'],point['lat']) for point in geometry])-frame.world_origin
         if not LineString(points).intersects(envelope):continue
         for point in points[[0,-1]]:
-            window=box(point[0]-48,point[1]-48,point[0]+48,point[1]+48)
+            window=box(*sampling.expand([*point,*point],sampling.PORTAL_WINDOW_RADIUS))
             if envelope.covers(window):continue
             key=tuple(np.round(point,3))
             if key in seen:continue
             seen.add(key);result.append(list(window.bounds))
+    return result
+
+
+def complete_profile_contexts(source,context,frame):
+    """Acquire complete intersecting rail/bridge profiles and their real endpoints.
+
+    A halo clip cannot anchor an unmeasured deck. Fetch the source span's
+    sampling corridor separately; do not enlarge the regular terrain grid or
+    turn a clipped point into a fabricated bridge support.
+    """
+    from bridge_sources import category
+    transform=Transformer.from_crs(4326,frame.world_projection,always_xy=True)
+    envelope=box(*context);result=[]
+    for element in source.get('elements',[]):
+        tags=element.get('tags',{});geometry=element.get('geometry',[])
+        if not sampling.complete_source_profile(tags,category(element)):continue
+        if len(geometry)<2 or any(point is None for point in geometry):continue
+        points=np.array([transform.transform(point['lon'],point['lat']) for point in geometry])-frame.world_origin
+        line=LineString(points)
+        if sampling.selected_profile(line,envelope,element).is_empty and not element.get('_bridgePlanningContext'):continue
+        window=sampling.expand(line.bounds,sampling.CONTEXT_PROBE_RADIUS)
+        if not envelope.covers(box(*window)):result.append(window)
     return result
 
 
@@ -287,12 +336,14 @@ def published_road_anchors(features, neighbours, model):
 def railway_context_anchors(features, neighbours, model):
     """Plan connected rails against owned neighbour profiles before publishing.
 
-    Shared-edge pins alone miss a railway bending through a diagonal neighbour.
-    Sparse samples in its actual core carry that grade into the planning halo;
-    an old halo is never treated as surveyed or committed geometry.
+    A connected track can enter the new core through other source fragments.
+    Keep owned profiles for every retained rail fragment in the planning halo,
+    including every source-aligned profile knot and exact old-core exit.
+    A separate regular grid misses short source-node intervals and can change
+    an owned curve between anchors, leaving incompatible future neighbours.
+    An old halo is never treated as surveyed or committed geometry.
     """
     anchors=[]
-    new_core=box(model['coreMinX'],model['coreMinZ'],model['coreMaxX'],model['coreMaxZ'])
     for old in neighbours:
         core=box(old['coreMinX'],old['coreMinZ'],old['coreMaxX'],old['coreMaxZ'])
         references={}
@@ -301,13 +352,17 @@ def railway_context_anchors(features, neighbours, model):
             xy=np.array([[p['x'],p['z']] for p in previous['points']])
             references.setdefault(previous['sourceId'],[]).append((LineString(xy),np.r_[0.,np.cumsum(np.linalg.norm(np.diff(xy,axis=0),axis=1))],[p['y'] for p in previous['points']]))
         for feature in features:
-            if feature['category']!='rail' or not feature['line'].intersects(new_core):continue
-            for station in np.arange(feature['stations'][0],feature['stations'][-1]+.001,32.):
+            if feature['category']!='rail':continue
+            stations=list(feature['stations'])
+            crossing=feature['line'].intersection(core.boundary)
+            points=[crossing] if crossing.geom_type=='Point' else [point for point in getattr(crossing,'geoms',[]) if point.geom_type=='Point']
+            stations.extend(feature['line'].project(point) for point in points)
+            for station in stations:
                 point=feature['line'].interpolate(float(station))
                 if not core.covers(point):continue
-                for line,stations,heights in references.get(feature['sourceId'],[]):
+                for line,old_stations,heights in references.get(feature['sourceId'],[]):
                     if line.distance(point)<.015:
-                        anchors.append((feature['id'],float(station),float(np.interp(line.project(point),stations,heights))))
+                        anchors.append((feature['id'],float(station),float(np.interp(line.project(point),old_stations,heights))))
     return anchors
 
 
@@ -354,12 +409,10 @@ def fit_neighbour_profiles(features, neighbours, model, fit, protected_tiles=Non
         edges=published_road_anchors(features,references,model)
         road_planning=road_context_anchors(features,references,model)
         planning=railway_context_anchors(features,references,model)
-        if planning:
-            try:return fit(edges+road_planning+planning),edges
-            except ProfileFitInfeasible:pass
-        # Owned road continuations are mandatory, even when their cores only
-        # touch diagonally. Dropping them would publish the same future conflict.
-        return fit(edges+road_planning),edges
+        # Owned road and rail continuations are mandatory, even when their
+        # source fragments only occupy the planning halo. Dropping them would
+        # publish incompatible edges around a future intermediate core.
+        return fit(edges+road_planning+planning),edges
     try:
         result,anchors=attempt(neighbours)
         return result,anchors,neighbours,[]
@@ -372,19 +425,20 @@ def fit_neighbour_profiles(features, neighbours, model, fit, protected_tiles=Non
         return result,anchors,committed,proposals
 
 
-def anchor_unfitted_profiles(features, anchors):
+def anchor_unfitted_profiles(features, anchors, solved_paths=()):
     """Retain committed water/path edges after their final independent fit.
 
-    Road/rail constraints are solved by road_grades. Waterways are fitted later
+    Road/rail and jointly constrained path profiles are owned by road_grades;
+    do not post-adjust their accepted physical solution. Waterways are fitted later
     from local low-channel samples, which otherwise overwrite neighbour anchors.
     Smooth compact corrections preserve the exact interpolated edge height;
     changing the seam tolerance would only hide the resulting visible step.
     """
-    by_id={feature['id']:feature for feature in features}
+    by_id={feature['id']:feature for feature in features};solved_paths=set(solved_paths)
     grouped={}
     for identity,station,height in anchors:
         feature=by_id.get(identity)
-        if feature is not None and feature['category'] in ('water','path'):
+        if feature is not None and feature['category'] in ('water','path') and identity not in solved_paths:
             grouped.setdefault(identity,[]).append((float(station),float(height)))
     for identity,rows in grouped.items():
         feature=by_id[identity];stations=np.asarray(feature['stations']);heights=np.asarray(feature['heights'])
@@ -440,14 +494,22 @@ def check_seams(model,neighbours):
 
 
 class Pipeline:
-    def __init__(self,cache,event,frame=None):
+    def __init__(self,cache,event,frame=None,os_buildings=False):
         self.cache=cache;self.event=event;self.frame=frame or RegionFrame.load()
         self.protected_tiles=None  # area_server supplies delivered/resident ownership
-        self.version=generator_identity(self.frame)
+        if type(os_buildings) is not bool:raise ValueError("OS buildings option must be boolean")
+        self.os_buildings=os_buildings
+        self.version=generator_identity(self.frame,self.os_buildings)
         self.raw=cache/'Raw';self.maps=cache/'OpenStreetMap';self.prepared=cache/'Prepared'/self.frame.identifier/self.version[:16];self.work=cache/'Work'/self.frame.identifier/self.version[:16]
         for folder in [self.raw,self.maps,self.prepared,self.work]:folder.mkdir(parents=True,exist_ok=True)
         compatibility=json.loads((ROOT/'compatible-generators.json').read_text())
-        self.compatible={self.version}
+        self.full_detail_version=generator_identity(self.frame,True)
+        self.full_detail_prepared=cache/'Prepared'/self.frame.identifier/self.full_detail_version[:16]
+        self.compatible={self.version,self.full_detail_version}
+        from legacy_success_cache import parent_versions
+        self.parent_versions=parent_versions(ROOT,self.frame,self.os_buildings)
+        self.parent_prepared=[(version,cache/'Prepared'/self.frame.identifier/version[:16]) for version in self.parent_versions]
+        self.compatible.update(self.parent_versions)
         catalogue=json.loads((ROOT/'Sources/welsh-lidar-catalogue-bbox.geojson').read_text())
         self.catalogue={row['properties']['british_gr']:row['properties'] for row in catalogue['features']}
         specification=importlib.util.spec_from_file_location('live_numeric_builder',ROOT/'build_map.py')
@@ -474,31 +536,113 @@ class Pipeline:
             import osm_cache
             osm_cache.migrate(self.raw,self.maps,self.event)
             try:
-                with osm_cache.activity(self.maps):return self._prepare_locked(tile)
+                import optional_areas
+                import road_fallback
+                self.unavailable_source_ids=set();self.optional_area_issues=[]
+                with osm_cache.activity(self.maps):
+                    for attempt in range(optional_areas.MAX_RETRIES+1):
+                        try:return self._prepare_locked(tile)
+                        except self.builder.gradient_planning.MissingBridgeDeckEvidence as error:
+                            selected=set(error.source_ids)-self.unavailable_source_ids
+                            if not error.pedestrian_only or not selected or len(selected)>256 or attempt==optional_areas.MAX_RETRIES:raise
+                            self.unavailable_source_ids.update(selected)
+                            issue=dict(issueCode='pedestrian-bridge-deck-unresolved',stage='numeric-preparation',
+                                scope='pedestrian-structure',disposition='section-unavailable',sourceIds=sorted(selected),
+                                anchors=error.anchor_count,recipe=optional_areas.RECIPE,
+                                availabilityMeaning='Unavailable in the game; real-world structure condition unknown',
+                                detail='Walking structure lacks enough deck evidence. Source geometry/tags retained as unavailable records; no deck elevation invented. Vehicle roads and railways retain strict validation.')
+                            self.optional_area_issues.append(issue)
+                            self.event('map-section-unavailable',tile=list(tile),**issue)
+                        except self.builder.profile_safety.ProfileFitInfeasible as error:
+                            selected=set(getattr(error,'optional_source_ids',()))-self.unavailable_source_ids
+                            if not selected or attempt==optional_areas.MAX_RETRIES:raise
+                            self.unavailable_source_ids.update(selected)
+                            kinds=getattr(error,'map_issue_certificate',{}).get('selectedComponentKinds',{})
+                            private=any(kinds.get(identity)=='private-underground-access' for identity in selected)
+                            public_road=any(kinds.get(identity)=='unresolved-road' for identity in selected)
+                            walking=all(kinds.get(identity) in ('pedestrian-crossing','pedestrian-bridge') for identity in selected)
+                            footbridge=walking and any(kinds.get(identity)=='pedestrian-bridge' for identity in selected)
+                            issue=dict(issueCode='road-physical-fit' if public_road else 'pedestrian-bridge-physical-fit' if footbridge else 'pedestrian-crossing-physical-fit' if walking else 'private-underground-access-physical-fit' if private else 'car-park-physical-fit',stage='numeric-preparation',
+                                scope='road-section' if public_road else 'pedestrian-structure' if walking else 'optional-service-access-component',disposition='section-unavailable',
+                                sourceIds=sorted(selected),witnessRows=getattr(error,'witness_rows',0),
+                                componentKinds={identity:kinds.get(identity,'car-park') for identity in sorted(selected)},
+                                recipe=road_fallback.RECIPE if public_road else optional_areas.RECIPE,
+                                availabilityMeaning='Temporarily unavailable in the game; real-world road condition unknown',
+                                certificate=getattr(error,'map_issue_certificate',{}),
+                                detail='A bounded set of source roads has a proved physical-fit conflict and is temporarily closed in the game. Source geometry/tags retained; every surviving road is rebuilt and validated.' if public_road else 'Strict physical fit refused; implicated bounded pedestrian-only crossing or bridge unavailable. Source retained; every vehicle road retains the complete physical fit.' if walking else 'Strict physical fit refused; bounded mapped parking or private underground access closed. Source records retained; remaining roads retain the complete physical fit.')
+                            self.optional_area_issues.append(issue)
+                            self.event('map-section-unavailable',tile=list(tile),**issue)
             finally:
                 clear_work_sources(self.work / f"{tile[0]}_{tile[1]}" / "Sources")
                 osm_cache.prune(self.maps,self.event)
 
     def _neighbour_models(self,bounds,allowed=None):
-        neighbours=[]
-        for previous_path in sorted(self.prepared.glob('*.manifest.json')):
-            previous=json.loads(previous_path.read_text())
-            tile=tuple(previous['tile'])
-            if allowed is not None and tile not in allowed:continue
-            if box(*bounds).distance(box(*core_bounds(tile)))>=.01:continue
-            if previous['generator'] not in self.compatible:continue
-            old_file=self.prepared/previous['file']
-            if not old_file.exists() or sha(old_file)!=previous['sha256']:continue
-            neighbours.append(json.loads(old_file.read_text()))
+        neighbours=[];seen=set()
+        folders=[(None,self.prepared)]+self.parent_prepared
+        for expected,folder in folders:
+            for previous_path in sorted(folder.glob('*.manifest.json')):
+                previous=json.loads(previous_path.read_text())
+                tile=tuple(previous['tile'])
+                if tile in seen or allowed is not None and tile not in allowed:continue
+                if box(*bounds).distance(box(*core_bounds(tile)))>=.01:continue
+                if previous['generator'] not in self.compatible or expected is not None and previous['generator']!=expected:continue
+                if Path(previous['file']).name!=previous['file']:continue
+                old_file=folder/previous['file']
+                if not old_file.exists() or sha(old_file)!=previous['sha256']:continue
+                neighbours.append(json.loads(old_file.read_text()));seen.add(tile)
         return neighbours
 
     def _prepare_locked(self,tile):
         started=time.perf_counter();name=f'{tile[0]}_{tile[1]}'
         self.event('preparation-progress',stage='Checking prepared cache',completed=0,total=0)
         output=self.prepared/(name+'.json');manifest_path=self.prepared/(name+'.manifest.json')
+        # Successful parent data remains immutable and correctly attributed.
+        # Only the reviewed recipe is admitted; older pre-bridge generations
+        # cannot enter through a directory-name or manifest relabelling trick.
+        if not output.exists() and not manifest_path.exists():
+            for expected,folder in self.parent_prepared:
+                source=folder/(name+'.json');receipt=folder/(name+'.manifest.json')
+                if not source.is_file() or not receipt.is_file():continue
+                try:
+                    candidate=json.loads(receipt.read_text())
+                    if candidate['generator']!=expected or candidate['file']!=name+'.json' or candidate['sha256']!=sha(source):continue
+                    if time.time()-candidate['createdUTC']>=OSM_MAX_AGE_SECONDS or os_openmap_buildings.retry_due(candidate) or international_buildings.retry_due(candidate):continue
+                    model=json.loads(source.read_text())
+                    check_seams(model,self._neighbour_models(core_bounds(tile),self.protected_tiles))
+                    temporary=output.with_suffix('.json.parent-partial')
+                    try:os.link(source,temporary)
+                    except OSError:shutil.copyfile(source,temporary)
+                    temporary.replace(output);atomic_json(manifest_path,candidate)
+                    self.event('prepared-cache-hit',tile=name,sha256=candidate['sha256'],compatibleParentGenerator=expected,originalGeneratorPreserved=True)
+                    return model,candidate,True
+                except (OSError,ValueError,KeyError,TypeError):
+                    self.event('parent-cache-declined',tile=name,reason='Invalid, stale or incompatible parent cache entry')
+        # Realtime preferences never filter a complete offline-produced area.
+        # Adopt verified bytes into the served namespace; retain their true
+        # generator/source identity and leave the original offline entry intact.
+        if not self.os_buildings and self.full_detail_prepared!=self.prepared:
+            full_output=self.full_detail_prepared/(name+'.json')
+            full_manifest=self.full_detail_prepared/(name+'.manifest.json')
+            if full_output.is_file() and full_manifest.is_file():
+                try:
+                    candidate=json.loads(full_manifest.read_text())
+                    valid=(candidate['generator']==self.full_detail_version and candidate['sha256']==sha(full_output)
+                           and time.time()-candidate['createdUTC']<OSM_MAX_AGE_SECONDS
+                           and candidate.get('osOpenMapBuildingSource',{}).get('status') in ('os-selected','os-covered-empty')
+                           and not os_openmap_buildings.retry_due(candidate) and not international_buildings.retry_due(candidate))
+                    if valid:
+                        model=json.loads(full_output.read_text())
+                        if self.protected_tiles is not None:check_seams(model,self._neighbour_models(core_bounds(tile),self.protected_tiles))
+                        temporary=output.with_suffix('.json.partial')
+                        temporary.write_bytes(full_output.read_bytes());temporary.replace(output)
+                        atomic_json(manifest_path,candidate)
+                        self.event('prepared-cache-hit',tile=name,sha256=candidate['sha256'],offlineFullDetailPreserved=True)
+                        return model,candidate,True
+                except (OSError,ValueError,KeyError,TypeError):
+                    self.event('offline-detail-cache-declined',tile=name,reason='Incompatible, incomplete or invalid cache entry')
         if output.exists() and manifest_path.exists():
             manifest=json.loads(manifest_path.read_text())
-            if manifest['generator'] in self.compatible and manifest['sha256']==sha(output) and time.time()-manifest['createdUTC']<OSM_MAX_AGE_SECONDS:
+            if manifest['generator'] in self.compatible and manifest['sha256']==sha(output) and time.time()-manifest['createdUTC']<OSM_MAX_AGE_SECONDS and not os_openmap_buildings.retry_due(manifest) and not international_buildings.retry_due(manifest):
                 model=json.loads(output.read_text())
                 try:
                     if self.protected_tiles is not None:
@@ -515,16 +659,22 @@ class Pipeline:
         inverse=Transformer.from_crs(self.frame.world_projection,4326,always_xy=True)
         corners=[inverse.transform(x,z) for x in [absolute[0]-10,absolute[2]+10] for z in [absolute[1]-10,absolute[3]+10]]
         bbox=','.join(str(value) for value in [min(p[1] for p in corners),min(p[0] for p in corners),max(p[1] for p in corners),max(p[0] for p in corners)])
-        query='[out:json][timeout:25];('+''.join(f'way[{tag}]({bbox});' for tag in ['highway','railway','public_transport=platform','waterway','building','landuse=forest','natural=wood','natural=water'])+''.join(f'relation[{tag}]({bbox});' for tag in ['building','railway=platform','public_transport=platform','natural=water','waterway=riverbank','natural=wood','landuse=forest'])+f'node[railway~"^(buffer_stop|station|halt)$"]({bbox});node[place~"^(city|town|village|hamlet|suburb|neighbourhood)$"]({bbox}););out body geom;'
-        osm=self.maps/(self.frame.identifier+'-'+name+f'-osm-areas-v2-h{HALO_METRES}.json');errors=[]
-        endpoints=['https://overpass.osm.ch/api/interpreter','https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter'] if self.frame.provider in ('switzerland','swiss-or-coarse') else ['https://overpass.atownsend.org.uk/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass-api.de/api/interpreter']
-        for endpoint in endpoints:
-            try:
-                osm_receipt=fetch(osm,endpoint,self.event,urllib.parse.urlencode({'data':query}).encode(),geographic_bounds=[float(value) for value in bbox.split(',')],city_hint=self.frame.name);break
-            except Exception as exception:
-                errors.append(str(exception));self.event('source-retry',tile=name,error=str(exception))
-        else:raise RuntimeError(str(errors))
-        contexts=[context]+portal_contexts(json.loads(osm.read_text()),context,self.frame)
+        query='[out:json][timeout:25];('+''.join(f'way[{tag}]({bbox});' for tag in ['highway','railway','public_transport=platform','amenity=parking','waterway','building','landuse=forest','natural=wood','natural=water','barrier~"^(guard_rail|jersey_barrier|crash_barrier|cable_barrier)$"'])+''.join(f'relation[{tag}]({bbox});' for tag in ['building','amenity=parking','railway=platform','public_transport=platform','natural=water','waterway=riverbank','natural=wood','landuse=forest'])+f'node[railway~"^(buffer_stop|station|halt)$"]({bbox});node[place~"^(city|town|village|hamlet|suburb|neighbourhood)$"]({bbox});node[highway=street_lamp]({bbox});node[barrier~"^(entrance|gate|lift_gate|swing_gate|sliding_gate)$"]({bbox}););out body geom;'
+        osm=self.maps/(self.frame.identifier+'-'+name+f'-osm-areas-v3-parking-h{HALO_METRES}.json')
+        osm_receipt=osm_sources.acquire(osm,self.frame,query,fetch,self.event,[float(value) for value in bbox.split(',')],allow_empty_osm=True,require_empty_osm_metadata=True)
+        source_document=json.loads(osm.read_text())
+        import bridge_sources
+        source_document,bridge_receipts,approach_windows=bridge_sources.acquire(
+            source_document,context,self.frame,self.maps,self.frame.identifier+'-'+name,fetch,self.event)
+        import vertical_connections
+        source_document,vertical_receipts=vertical_connections.acquire(source_document,self.frame,self.maps,fetch,self.event)
+        import parking_sources
+        source_document,parking_receipts=parking_sources.acquire(source_document,self.frame,self.maps,self.frame.identifier+'-'+name,
+            [float(value) for value in bbox.split(',')],fetch,self.event)
+        contexts=([sampling.expand(context,sampling.CONTEXT_PROBE_RADIUS)]+
+                  portal_contexts(source_document,context,self.frame)+complete_profile_contexts(source_document,context,self.frame)+
+                  [sampling.expand(window,sampling.CONTEXT_PROBE_RADIUS) for window in approach_windows])
+        for window in approach_windows:contexts.extend(portal_contexts(source_document,window,self.frame))
         if self.frame.provider=='welsh':
             jobs=[]
             cells=set()
@@ -556,30 +706,54 @@ class Pipeline:
                 jobs.extend(new_jobs);receipts.extend(new_receipts)
             jobs=list({str(path):(path,url) for path,url in jobs}.values())
             receipts=list({row['file']:row for row in receipts}.values())
+        receipts.extend(bridge_receipts)
+        receipts.extend(vertical_receipts)
+        receipts.extend(parking_receipts)
         # Supplement controls separately: existing large OSM way downloads and
         # terrain rasters remain reusable when adding traffic-control support.
-        control_path=self.maps/(self.frame.identifier+'-'+name+f'-controls-v1-h{HALO_METRES}.json')
-        control_query=f'[out:json][timeout:10];(node[highway~"^(traffic_signals|stop|give_way|crossing)$"]({bbox});node[traffic_sign]({bbox}););out body;'
+        control_path=self.maps/(self.frame.identifier+'-'+name+f'-controls-v2-h{HALO_METRES}.json')
+        control_query=f'[out:json][timeout:10];(node[highway~"^(traffic_signals|stop|give_way|crossing)$"]({bbox});node[traffic_sign]({bbox});node[railway=level_crossing]({bbox});node[road_marking=stop_line]({bbox});way[road_marking=stop_line]({bbox}););out body geom;'
         control_data={'elements':[]};control_receipts=[];control_available=False
-        for endpoint in endpoints:
-            try:
-                receipt=fetch(control_path,endpoint,self.event,urllib.parse.urlencode({'data':control_query}).encode(),allow_empty_osm=True,download_timeout=12,max_bytes=4*1024*1024,city_hint=self.frame.name)
-                control_data=json.loads(control_path.read_text());control_receipts=[receipt];control_available=True;break
-            except Exception as exception:self.event('traffic-control-source-retry',tile=name,error=str(exception))
+        try:
+            receipt=osm_sources.acquire(control_path,self.frame,control_query,fetch,self.event,
+                [float(value) for value in bbox.split(',')],allow_empty_osm=True,download_timeout=12,max_bytes=4*1024*1024)
+            control_data=json.loads(control_path.read_text());control_receipts=[receipt];control_available=True
+        except Exception as exception:self.event('traffic-control-source-retry',tile=name,error=str(exception))
         if not control_available:self.event('traffic-controls-unavailable',tile=name,scope='Roads/terrain remain usable; mapped controls unavailable')
         acquired=time.perf_counter()
         job_root=self.work/name;source=job_root/'Sources';source.mkdir(parents=True,exist_ok=True)
         osm_link=source/'osm-area-complete.json'
         if osm_link.is_symlink():osm_link.unlink()
         if osm_link.exists():osm_link.unlink()
-        combined=json.loads(osm.read_text());known={(row['type'],row['id']) for row in combined['elements']}
+        combined=source_document;known={(row['type'],row['id']) for row in combined['elements']}
         combined['elements'].extend(row for row in control_data['elements'] if (row['type'],row['id']) not in known)
+        # Building source preference runs in this leased background worker, never
+        # in Unity/render admission. Every non-building input stays unchanged.
+        if self.os_buildings:
+            combined,building_receipts=os_openmap_buildings.prefer(combined,self.frame,context,self.raw,self.event)
+        else:
+            building_receipts=[]
+            combined=dict(combined,osOpenMapBuildingSource=dict(recipe=os_openmap_buildings.RECIPE,status="osm-selected",provider="OpenStreetMap",coverageSquares=[],fallback=False,experimentalOsBuildingsEnabled=False))
+            self.event("building-source-selected",provider="OpenStreetMap",status="osm-selected",experimentalOsBuildingsEnabled=False)
+        receipts.extend(building_receipts)
+        combined,international_receipts=international_buildings.prefer(combined,self.frame,context,self.raw,self.event)
+        receipts.extend(international_receipts)
+        international_source=combined.get('internationalBuildingSource')
+        building_source=combined.get('osOpenMapBuildingSource')
+        acquired=time.perf_counter()
         osm_link.write_text(json.dumps(combined,separators=(',',':')))
         for path,url in jobs:
             link=source/path.name
             if link.is_symlink():link.unlink()
             if not link.exists():link_cached_source(link,path)
         self.builder.ROOT=job_root;self.builder.BOUNDS=tuple(context)
+        self.builder.UNAVAILABLE_SOURCE_IDS=self.unavailable_source_ids
+        self.builder.UNAVAILABLE_SOURCE_REASONS={identity:{'car-park':'car-park-physical-fit',
+            'private-underground-access':'private-underground-access-physical-fit',
+            'pedestrian-crossing':'pedestrian-crossing-physical-fit',
+            'unresolved-road':'road-physical-fit',
+            'pedestrian-bridge':'pedestrian-bridge-physical-fit'}.get(issue.get('componentKinds',{}).get(identity),issue['issueCode'])
+            for issue in self.optional_area_issues for identity in issue['sourceIds']}
         self.builder.ROUTE_PLAN=dict(name='Runtime area',edges=[])
         model,report,features=self.builder.derive()
         recovery=False
@@ -593,12 +767,18 @@ class Pipeline:
             self.event('automatic-recovery-passed',tile=name,crossings=len(report['clearances']))
         if not all(row['passes'] for row in report['tunnelCoverChecks']):
             raise ValueError('Tunnel roof cover remains unresolved after connected-approach fitting')
+        model.setdefault('mapIssues',[]).extend(self.optional_area_issues)
         # Only core terrain is retained. Profiles keep the context halo for
         # cuttings, exact source joins and neighbour anchoring, but duplicating
         # the full halo terrain would inflate every prepared cache entry.
         grid=np.asarray(model['heights']).reshape(model['nz'],model['nx'])
         offset=int(HALO_METRES/model['gridStep']);count=int(CORE_METRES/model['gridStep'])+1
         model['heights']=grid[offset:offset+count,offset:offset+count].ravel().tolist()
+        if 'terrainSampleQuality' in model:
+            import base64
+            support=model['terrainSampleQuality']
+            quality=np.frombuffer(base64.b64decode(support['values']),dtype='uint8').reshape(support['nz'],support['nx'])
+            model['terrainSampleQuality']=self.builder.terrain_quality_grid(quality[offset:offset+count,offset:offset+count],count,count)
         model.update(minX=bounds[0],minZ=bounds[1],maxX=bounds[2],maxZ=bounds[3],nx=count,nz=count)
         # Visual canopy keeps the already sampled 768 m context halo. It can
         # appear on distant terrain before a core's drivable meshes are needed.
@@ -606,16 +786,27 @@ class Pipeline:
         # colliders and query authority still belong exclusively to the core.
         model.update(frame=self.frame.identity(),format='LiveWorldNumeric1',coreMinX=bounds[0],coreMinZ=bounds[1],coreMaxX=bounds[2],coreMaxZ=bounds[3],tileX=tile[0],tileZ=tile[1])
         estimated=any(path.name.startswith('00-coarse-') for path,url in jobs)
-        model['elevationQuality']='survey where available; approximate background' if estimated and len(jobs)>2 else 'approximate terrain' if estimated else 'measured survey'
+        model['elevationQuality']=elevation_quality(jobs)
+        support=model.get('terrainSampleQuality')
+        if support and support['counts'].get('2',0):
+            model['elevationQuality']+='; local native nodata reconstruction is labelled separately and is not measured'
         notices={'welsh':'Welsh Government / NRW LiDAR (OGL)',
                  'england':'Environment Agency 2022 LiDAR (OGL)',
                  'switzerland':'swisstopo measured terrain/surface data',
                  'britain':'Welsh Government / NRW and Environment Agency surveys; Mapzen terrain background',
                  'swiss-or-coarse':'swisstopo surveys; Mapzen terrain background',
                  'coarse':'Mapzen Terrarium terrain estimate'}
+        if self.frame.provider=='au-nsw-stereo5m-v1':
+            extraction_dates=sorted({row['extractionDateUTC'] for row in receipts if row.get('provider')=='terrain.au.nsw.stereo5m' and row.get('extractionDateUTC')})
+            notices[self.frame.provider]=('© Spatial Services '+','.join(extraction_dates)+
+                '; NSW5m photogrammetric ground elevation (NOT LiDAR); CC-BY-3.0-AU; native height datum unverified; Mapzen approximate background where native coverage is missing') if extraction_dates else 'Mapzen terrain estimate; no validated NSW numeric coverage for this area'
+        if building_source:model['osOpenMapBuildingSource']=building_source
+        if international_source:model['internationalBuildingSource']=international_source
         model['trafficControlsAvailable']=control_available
         model['attribution']='© OpenStreetMap contributors (ODbL); '+notices.get(self.frame.provider,self.frame.provider)
         if urllib.parse.urlsplit(osm_receipt.get('url','')).hostname=='download.bbbike.org':model['attribution']+='; city extract by BBBike.org'
+        if building_source and building_source.get('coverageSquares'):model['attribution']+='; '+os_openmap_buildings.ATTRIBUTION.format(year=building_source['release'][:4])
+        if international_source and international_source.get('selectedWholeParts'):model['attribution']+='; '+international_buildings.ATTRIBUTION
         neighbours=self._neighbour_models(bounds)
         # A lake is one plane across streamed tile boundaries. Keep the first
         # admitted local-source level rather than refitting it per clipped core.
@@ -643,7 +834,7 @@ class Pipeline:
             # Keep them for the independent census instead of rounding and
             # solving the identical city-wide problem a second time.
             final_fit = report['finalRoadFit']
-        anchor_unfitted_profiles(features, anchors)
+        anchor_unfitted_profiles(features, anchors, final_fit.get('constrainedPathIds',()))
         # Validate the final published profiles, not the pre-anchor proposal.
         by_id = {feature['id']: feature for feature in features}
         for crossing in crossings:
@@ -657,7 +848,12 @@ class Pipeline:
                 point['y'] = round(float(height), 6)
             for control in serialized.get('controls',[]):
                 control['y']=float(np.interp(control['station'],feature['stations'],feature['heights']))
+                if control.get('signalStopMapped'):control['signalStopY']=float(np.interp(control['signalStopStation'],feature['stations'],feature['heights']))
         seams=check_seams(model,neighbours)
+        if model.get('unavailableFeatures'):
+            import optional_areas
+            model['mappedBarriers']=[b for b in model.get('mappedBarriers',[]) if not b.get('closure')]
+            model['mappedBarriers'].extend(optional_areas.entrance_barriers(model['unavailableFeatures'],features,model))
         tunnel_checks=self.builder.tunnel_profiles.cover_report(features)
         if not all(row['passes'] for row in tunnel_checks):
             raise ValueError('Anchored tunnel roof cover is unresolved')
@@ -675,11 +871,30 @@ class Pipeline:
                 old_manifest=self.prepared/f'{old_tile[0]}_{old_tile[1]}.manifest.json'
                 old_manifest.unlink(missing_ok=True);retired.append(list(old_tile))
         if retired:self.event('prepared-cache-proposals-retired',tile=name,retired=retired)
+        model['mapDataCoverage']=dict(status='no-mapped-features-in-complete-query' if not source_document.get('elements') else 'mapped-features-acquired',
+            boundedQueryComplete=True,queryBoundsWGS84=[float(value) for value in bbox.split(',')],
+            sourceURL=osm_receipt['url'],sourceSHA256=osm_receipt['sha256'],
+            mappedRoadFeatures=sum(f['category']=='road' for f in model['features']),
+            quality='Mapped feature absence is not terrain absence; terrain coverage and nodata remain independently validated')
+        # Preserve the inferred profile policy alongside the geometry, not only
+        # in an external preparation log. Future detailed source profiles can
+        # distinguish these game estimates from measured road-deck elevations.
+        model['roadProfileInference']={key:final_fit[key] for key in (
+            'profileQuality','verticalCurveRecipe','tunnelRampRecipe',
+            'inferredTunnelRampSourceIds','inferredTunnelMaximumGrade',
+            'inferredTunnelMaximumVerticalCurvature','lowSpeedAccessCurveRecipe',
+            'maximumCorrectionMetres') if key in final_fit}
         self.event('preparation-progress',stage='Saving prepared area',completed=0,total=0)
         atomic_json(output,model)
         manifest=dict(automaticRecovery=recovery,format=CACHE_FORMAT,generator=self.version,tile=list(tile),file=output.name,sha256=sha(output),bytes=output.stat().st_size,sourceReceipts=[osm_receipt]+control_receipts+receipts,trafficControlsAvailable=control_available,seconds=time.perf_counter()-started,acquisitionSeconds=acquired-started,preparationSeconds=time.perf_counter()-acquired,seams=seams,anchoredPoints=correction_count,bridgeChecks=len(report['clearances']),tunnelCoverChecks=tunnel_checks,createdUTC=time.time(),neighbours=[dict(tile=[old['tileX'],old['tileZ']]) for old in neighbours])
+        if building_source:manifest['osOpenMapBuildingSource']=building_source
+        if international_source:manifest['internationalBuildingSource']=international_source
+        if source_document.get('parkingEntrances'):manifest['parkingEntranceSource']=source_document['parkingEntrances']
         manifest['dataIdentity']=hashlib.sha256(json.dumps([(row['url'],row['sha256']) for row in manifest['sourceReceipts']],sort_keys=True).encode()).hexdigest()
         manifest['finalRoadFit']=final_fit
+        if 'terrainSampleQuality' in model:
+            manifest['terrainSampleQuality']={key:value for key,value in model['terrainSampleQuality'].items() if key!='values'}
+        manifest['inferredBridgeDeckSpans']=report.get('inferredBridgeDeckSpans',[])
         manifest['stackedDeckRecoveries']=report['stackedDeckRecoveries']
         manifest['stackedBridgeCrossings']=report['stackedBridgeCrossings']
         manifest['atGradePathFits']=report['atGradePathFits']

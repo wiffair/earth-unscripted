@@ -112,7 +112,8 @@ namespace EarthUnscripted
         VehicleController PreparePlayerActor(string regionId,BootActorState suspended)
         {
             using var populationFactory = BeginActualVehicleFactory(this, "player", VehiclePopulation.ActualVehicleRosterDomain.Role.Player);
-            var player=OwnBootRoot(new GameObject("Player sports coupe"));player.layer=8;player.transform.SetPositionAndRotation(World.Route.At(35,World.Route.LaneOffset(35))+Vector3.up*.7f,World.Route.Rotation(35));
+            float startingStation=World.Route.Region?.StartingStation??35;
+            var player=OwnBootRoot(new GameObject("Player sports coupe"));player.layer=8;player.transform.SetPositionAndRotation(World.Route.At(startingStation,World.Route.LaneOffset(startingStation))+Vector3.up*.7f,World.Route.Rotation(startingStation));
             if (World.ScopedSession800 != null)
                 player.transform.SetPositionAndRotation(World.Route.At(World.ScopedSession800.ActorDistance(0)) + Vector3.up * .7f, World.Route.Rotation(0));
             AddBootCollider(player);
@@ -122,15 +123,16 @@ namespace EarthUnscripted
             using(BootTelemetry.Measure("main.actor.player.tuning"))result.ApplyTuning(owned);
             // Recover while dynamic, as before; writing kinematic velocity would
             // produce Unity warnings. Freeze BEFORE the first coroutine yield.
+            DenseRouteDiagnosticAdmission.VerifyBootPosition(Profile,regionId,"before-actor-position",BootSourceSha);
             if(Profile.customStart&&Profile.startRegion==regionId&&World.Route.Region!=null&&!World.IsCircuit)
             {var region=World.Route.Region;var road=region.Nearest(new Vector3(Profile.startX,0,Profile.startZ),out var point,out _);if(road!=null){point=region.DrivingLanePoint(road,point,Vector3.forward,out var forward);result.Recover(point,Quaternion.LookRotation(forward,Vector3.up));World.GeographicWorld.Refresh(point,true);}}
             if(World.AutomaticWorld)
             {
-                if(!PlaceClearAutomaticStart(result))throw new InvalidOperationException("Could not find a clear supported road with room to drive away. Choose a nearby road and retry.");
+                if(!PlaceClearAutomaticStart(result))throw new InvalidOperationException(World.Route.Region.terrainOnly?"No clear supported terrain with room to drive away at this point. Choose a nearby terrain start.":"Could not find a clear supported road with room to drive away. Choose a nearby road and retry.");
             }
             else using(BootTelemetry.Measure("main.actor.player.supported-rest"))
                 if(!result.TryInitializeSupportedRest(result.Body.position-Vector3.up*.7f,result.Body.rotation,out var restError,out bool supportMissing))
-                {Debug.Log("Initial vehicle keeps safe loading drop"+(supportMissing?" (missing footprint support)":"")+": "+restError);}
+                {if(!PlaceClearRoadSite(result,result.Body.position-Vector3.up*.7f,result.Body.rotation,true))throw new InvalidOperationException("Could not find clear supported starting space: "+restError);}
             suspended.SuspendVehicle(result);
             populationFactory.Commit();
             return result;
@@ -138,7 +140,7 @@ namespace EarthUnscripted
         void CompletePreparedActorFields(string regionId,string[] args,VehicleController preparedPlayer)
         {
             Weather=Profile.weatherMode;if(Array.IndexOf(args,"-earthUnscriptedLive")>=0){Weather=5;Profile.clockMode=2;}
-            Car=preparedPlayer;Input=gameObject.AddComponent<DriverInput>();Input.Profile=Profile;Car.Input=Input;Car.Crashed+=OnCrash;
+            Car=preparedPlayer;Input=gameObject.AddComponent<DriverInput>();Input.Profile=Profile;Car.Input=Input;Car.BindPhysicalDrivingAssistProfile(Profile);Car.Crashed+=OnCrash;
             var tyreEffects=Car.gameObject.AddComponent<TyreEffects>();tyreEffects.Car=Car;
             Feedback=gameObject.AddComponent<FeedbackDriver>();Feedback.Profile=Profile;Feedback.Car=Car;Feedback.Input=Input;
             // DrivingAudio.Awake no longer starts output for a non-ready owner.
@@ -153,7 +155,7 @@ namespace EarthUnscripted
             using(BootTelemetry.Measure("main.actor.gate"))BuildGate();using(BootTelemetry.Measure("main.actor.weather"))BuildWeather();
             using(BootTelemetry.Measure("main.actor.services"))
             {
-                Conditions=gameObject.AddComponent<EnvironmentController>();Conditions.Session=this;Conditions.Shelter=gameObject.AddComponent<TunnelWeatherController>();Conditions.Shelter.Session=this;
+                Conditions=gameObject.AddComponent<EnvironmentController>();Conditions.Session=this;Conditions.Shelter=gameObject.AddComponent<TunnelWeatherController>();Conditions.Shelter.Session=this;gameObject.AddComponent<TunnelLightingController>().Session=this;
                 Network=gameObject.AddComponent<LanSession>();Network.Session=this;Racing=gameObject.AddComponent<CircuitSession>();Racing.Session=this;Pits=gameObject.AddComponent<PitService>();Pits.Initialize(this);Downloads=gameObject.AddComponent<GlobalRegions>();if (!IsScopedReaderSession800) gameObject.AddComponent<LivingScenery>().Initialize(this);
                 if(Array.IndexOf(args,"-earthUnscriptedLanProof")>=0&&!FindAnyObjectByType<LanVerificationDriver>())OwnBootRoot(new GameObject("Standalone LAN proof")).AddComponent<LanVerificationDriver>().Session=this;
                 if(!IsScopedReaderSession800)gameObject.AddComponent<RegionalPackActivation>().Initialize(this);
@@ -195,6 +197,7 @@ namespace EarthUnscripted
         }
         IEnumerable<int> SpawnTrafficStages(VehicleController player,BootActorState suspended)
         {
+            if(!(actualVehicles?.OrdinaryTrafficEnabledAtBoot??(Profile==null||Profile.ambientTraffic))){ResetDeferredAutomaticTraffic();yield break;}
             if(BenchmarkDrives.Active&&!BenchmarkDrives.LiveTraffic){ResetDeferredAutomaticTraffic();yield break;}
             // A repeated compatibility call must not discard required cohort0 slots.
             if(deferredAutomaticActors.Count>0&&ReferenceEquals(World,automaticTrafficOwnerWorld)&&ReferenceEquals(player,automaticTrafficOwnerPlayer))yield break;
@@ -211,7 +214,7 @@ namespace EarthUnscripted
                 if(automaticSites!=null&&i>=trafficSites)
                 {
                     int slot=i;int dir=slot%2==0?1:-1;float d=World.Route.Length*(slot+.5f)/fleet.Length;var colour=Color.HSVToRGB((float)random.NextDouble(),.38f,.65f);
-                    deferredAutomaticActors.Enqueue(site=>{using var factory=BeginActualVehicleFactory(this,ActualTrafficSlot(populationCohort,slot,false),VehiclePopulation.ActualVehicleRosterDomain.Role.Traffic);var car=MakeBootTraffic("Traffic "+slot,d,dir,colour,Car,null,site.Point,site.Forward);car.Speed=5;fleet[slot]=car;RefreshAutomaticTrafficObservations();factory.Commit();});
+                    deferredAutomaticActors.Enqueue(site=>{if(actualVehicles!=null&&!actualVehicles.OrdinaryTrafficEnabledAtBoot)return;using var factory=BeginActualVehicleFactory(this,ActualTrafficSlot(populationCohort,slot,false),VehiclePopulation.ActualVehicleRosterDomain.Role.Traffic);var car=MakeBootTraffic("Traffic "+slot,d,dir,colour,Car,null,site.Point,site.Forward);car.Speed=5;fleet[slot]=car;RefreshAutomaticTrafficObservations();factory.Commit();});
                     continue;
                 }
                 using(BootTelemetry.Enter(suspended==null?BootTelemetry.Current:bootTiming,"main.actor.traffic.car",i.ToString()))

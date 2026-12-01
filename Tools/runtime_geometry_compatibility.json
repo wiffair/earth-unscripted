@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "file": "Assets/AutomaticWorldRuntime/EmbeddedWorld.cs",
+      "runtimeOnlyAddition": "        // Deliberately excludes elapsed/idle display clocks: a changing timer\n        // alone must never disguise stalled geometry as productive work.\n        public string LoadingActivity => $\"{areas.Count}:{buildPassCompleted}:{buildPassTotal}:{CurrentBuildStage}\";\n",
+      "parentFileSha256": "cbea5e932a4686bdb9a11f53a22f0158100994c1c462dbe2e9d975ae74a9630f"
+    }
+  ],
+  "scope": "Runtime loading-progress observation only; geometry generator unchanged, exact canonical source verified. Existing categorical terrain geometry identity retained."
+}

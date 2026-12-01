@@ -8,7 +8,9 @@ namespace EarthUnscripted
     [Serializable]
     public sealed class PlayerProfile
     {
-        public const int CurrentVersion=9;
+        public bool aiRoadUseWorldCache=true;public string aiRoadOptionsJson="";
+
+        public const int CurrentVersion=10;
         [NonSerialized] public string LoadIssue="";
         public bool LoadBlocked=>!string.IsNullOrEmpty(LoadIssue);
         [Serializable] sealed class SchemaHeader {public int version;}
@@ -26,17 +28,46 @@ namespace EarthUnscripted
         public System.Collections.Generic.List<string> rewardedEvents=new System.Collections.Generic.List<string>();
         public System.Collections.Generic.List<ModelLayoutLapRecord> modelLayoutBests=new System.Collections.Generic.List<ModelLayoutLapRecord>();
         public int trackMode=1,raceLaps=1,raceDifficulty=1;
+        // Additive accessibility/listening preferences. Spectator mute never
+        // changes AI engineering decisions or learning.
+        public bool raceRadioPreferencesInitialized,aiRadioChat,humanEngineerRadio=true;
+        public int engineerRadioVoice=1,driverRadioVoice;
         public bool detailedHud;
         public bool performanceStats;
         public bool detailedPerformanceCapture;public bool benchmarkLiveTraffic;
+        public bool smoothJunctionFlares,osMapBuildings;public bool experimentalPreparedRoadClearance,experimentalReuseWaterMask,experimentalReuseFittedHeights,experimentalReuseTerrainNeighbours,experimentalReuseJunctionQueries,experimentalSkipEmptyTunnelProbes,experimentalProducerPriority,experimentalFastTerrainFootprints,experimentalParallelPaths; // Experimental generation options default off, including older saves.
+        public bool generation33eHybridJunctions = true;
+        public bool generation33fLiveTerrain = true;
+        public bool generation33dRouteJunctions = true; // Local required base; full offline cache remains preferred.
+        public bool generation33cParallelOwners = true; // Bounded independent owner preparation; reload applies.
+        public bool generation33b = true; // Exact reuse/early rejection; world reload applies changes.
+        public bool generateRoadsideBarriers = true, generateRoadSigns = true, generateTrafficLightProps = true;
+        public int generation33bDiagnostics; // 0 Off (default), 1 Summary, 2 Detailed.
+        public string offlineCache33bPath = ""; // Explicit local EWC directory/ZIP for nonphysical preview.
+        public bool treeScenery=true,buildingFacades=true,streetLampProps=true,streetLighting=true,tunnelLighting=true,ambientTraffic=true,peopleScenery=true,animalScenery=true;
         public bool customStart;public string startRegion="";public float startX,startZ;public int clarity=0;public bool livingScenery=true;public bool simulatedTrains=true;public bool detailedScenery=false;
         public string careerName="",careerSavedUtc="";
-        public int version=9, credits=1200, quality=2;
+        public int version=10, credits=1200, quality=2;
         public float bestLap, volume=.65f, engineVolume=.35f, rumble=.65f, engineRumble=0, wheelStrength=.25f;
         public int displayWidth,displayHeight,displayMode=1;
         public bool wheelEnabled, wheelForceEnabled, invertForce;
         public string steerPath="", gasPath="", brakePath="", wheelName="G29";
         public float steerLeft=-1,steerCentre=0,steerRight=1,gasRest=1,gasFull=-1,brakeRest=1,brakeFull=-1;
+        // Additive control preferences; career schema and owned hardware are unchanged.
+        public int transmissionMode;
+        public bool absDisabled; // Additive preference: missing/false retains the actual factory ABS fit.
+        public string clutchPath="",shiftUpPath="",shiftDownPath="",engineStartPath="";
+        public float clutchRest=1,clutchFull=-1;
+        public bool hPatternEnabled;
+        public string[] hPatternGearPaths=new string[8]; // R,N,1,2,3,4,5,6
+        void NormalizeTransmissionSettings()
+        {
+            if(transmissionMode<0||transmissionMode>2)transmissionMode=0;
+            clutchRest=Finite(clutchRest,1,-1,1);clutchFull=Finite(clutchFull,-1,-1,1);
+            clutchPath=clutchPath??"";shiftUpPath=shiftUpPath??"";shiftDownPath=shiftDownPath??"";engineStartPath=engineStartPath??"";
+            if(hPatternGearPaths==null||hPatternGearPaths.Length!=8){var old=hPatternGearPaths;hPatternGearPaths=new string[8];if(old!=null)Array.Copy(old,hPatternGearPaths,Math.Min(8,old.Length));}
+            for(int i=0;i<8;i++)hPatternGearPaths[i]=hPatternGearPaths[i]??"";
+        }
         public static string StorageOverride;
         public static string StoragePath=>PathName;
         static string PathName => string.IsNullOrEmpty(StorageOverride)?Path.Combine(EarthUnscripted.SinglePlayerBeta.ProductRoot,"earth-unscripted-save.json"):StorageOverride;
@@ -58,6 +89,15 @@ namespace EarthUnscripted
                 try{contents=File.ReadAllText(PathName);}catch(FileNotFoundException){return new PlayerProfile();}catch(DirectoryNotFoundException){return new PlayerProfile();}
                 parsed=JsonUtility.FromJson<PlayerProfile>(contents);
                 if(parsed==null)throw new InvalidDataException("Career is empty or invalid");
+                if(!contents.Contains("\"generation33b\""))parsed.generation33b=true;
+                if(!contents.Contains("\"generation33fLiveTerrain\""))parsed.generation33fLiveTerrain=true;
+                if(!contents.Contains("\"generation33eHybridJunctions\""))parsed.generation33eHybridJunctions=true;
+                if(!contents.Contains("\"generation33dRouteJunctions\""))parsed.generation33dRouteJunctions=true;
+                if(!contents.Contains("\"generation33cParallelOwners\""))parsed.generation33cParallelOwners=true;
+                if(!contents.Contains("\"generation33bDiagnostics\"")||parsed.generation33bDiagnostics<0||parsed.generation33bDiagnostics>2)parsed.generation33bDiagnostics=0;
+                if(parsed.offlineCache33bPath==null)parsed.offlineCache33bPath="";
+                foreach(var field in new[]{"treeScenery","buildingFacades","streetLampProps","streetLighting","tunnelLighting","ambientTraffic","peopleScenery","animalScenery","generateRoadsideBarriers","generateRoadSigns","generateTrafficLightProps"})
+                    if(!contents.Contains("\""+field+"\""))typeof(PlayerProfile).GetField(field).SetValue(parsed,true);
                 if (!contents.Contains("\"simulatedTrains\"")) parsed.simulatedTrains=true;
                 if (!contents.Contains("\"surfaceTracks\"")) parsed.surfaceTracks=true;
                 if (!contents.Contains("\"trainFleetLimit\"")) parsed.trainFleetLimit=4;
@@ -68,10 +108,10 @@ namespace EarthUnscripted
                 if (!contents.Contains("\"engineVolume\"")) parsed.engineVolume=.35f;
                 var p=parsed;p.version=JsonUtility.FromJson<SchemaHeader>(contents).version;
                 if(p.version>CurrentVersion)return Refuse(p,"This career uses a newer schema ("+p.version+"). Open it with a compatible build; this build will not save it.");
-                if(p.version<CurrentVersion&&!File.Exists(PathName+(p.version<7?".pre-lap-economy-v7.bak":p.version<8?".pre-vehicle-packs-v8.bak":".pre-paint-sky-v9.bak")))
-                {try{File.Copy(PathName,PathName+(p.version<7?".pre-lap-economy-v7.bak":p.version<8?".pre-vehicle-packs-v8.bak":".pre-paint-sky-v9.bak"));}catch(Exception backup){return Refuse(p,"Career retained, but migration backup failed. Startup and saving are blocked: "+backup.Message);}}
+                if(p.version<CurrentVersion&&!File.Exists(PathName+(p.version<7?".pre-lap-economy-v7.bak":p.version<8?".pre-vehicle-packs-v8.bak":p.version<9?".pre-paint-sky-v9.bak":".pre-physical-tyres-v10.bak")))
+                {try{File.Copy(PathName,PathName+(p.version<7?".pre-lap-economy-v7.bak":p.version<8?".pre-vehicle-packs-v8.bak":p.version<9?".pre-paint-sky-v9.bak":".pre-physical-tyres-v10.bak"));}catch(Exception backup){return Refuse(p,"Career retained, but migration backup failed. Startup and saving are blocked: "+backup.Message);}}
                 if(p.version<2){p.clockMode=0;p.fixedHour=14;p.clockOffset=0;p.dayMinutes=24;p.weatherMode=0;p.region="";p.version=2;}
-                if(p.garage==null)p.garage=GarageRules.CreateDefault();GarageRules.Validate(p.garage);if(p.version<5)p.livingScenery=true;p.version=9;p.clarity=Mathf.Clamp(p.clarity,0,2);
+                if(p.garage==null)p.garage=GarageRules.CreateDefault();GarageRules.Validate(p.garage);if(p.version<5)p.livingScenery=true;p.version=10;p.clarity=Mathf.Clamp(p.clarity,0,2);
                 if(p.records==null)p.records=new System.Collections.Generic.List<TrialRecord>();if(p.rewardedEvents==null)p.rewardedEvents=new System.Collections.Generic.List<string>();
                 p.records.RemoveAll(r=>r==null||string.IsNullOrEmpty(r.key)||float.IsNaN(r.lap)||float.IsInfinity(r.lap)||r.lap<0||r.lap>86400||float.IsNaN(r.peak)||float.IsInfinity(r.peak)||r.peak<0||r.peak>200||r.sectors==null||r.sectors.Length!=3);if(p.records.Count>1000)p.records.RemoveRange(0,p.records.Count-1000);if(p.rewardedEvents.Count>256)p.rewardedEvents.RemoveRange(0,p.rewardedEvents.Count-256);
                 if(p.modelLayoutBests==null)p.modelLayoutBests=new System.Collections.Generic.List<ModelLayoutLapRecord>();
@@ -91,10 +131,17 @@ namespace EarthUnscripted
                 if(string.IsNullOrEmpty(p.regionTimeZone))p.regionTimeZone="Europe/London";
                 p.steerLeft=Finite(p.steerLeft,-1,-1,1);p.steerCentre=Finite(p.steerCentre,0,-1,1);p.steerRight=Finite(p.steerRight,1,-1,1);
                 p.gasRest=Finite(p.gasRest,1,-1,1);p.gasFull=Finite(p.gasFull,-1,-1,1);p.brakeRest=Finite(p.brakeRest,1,-1,1);p.brakeFull=Finite(p.brakeFull,-1,-1,1);
+                if(!contents.Contains("\"clutchRest\""))p.clutchRest=1;if(!contents.Contains("\"clutchFull\""))p.clutchFull=-1;
+                p.NormalizeTransmissionSettings();
                 // Force must always be armed deliberately each session.
                 p.wheelForceEnabled=false;return p;
             }
             catch(Exception e){return Refuse(parsed,"Career could not be loaded safely. Startup and saving are blocked: "+e.Message);}
+        }
+        void ValidatePhysicalState()
+        {
+            if(garage?.cars==null)return;
+            foreach(var car in garage.cars)car?.physicalState?.Validate(Core.ImportedVehicleCatalogue.IsRacing(car.model,car.packVehicleId));
         }
         public static bool SupportsSchema(string json){try{var header=JsonUtility.FromJson<SchemaHeader>(json);return header!=null&&header.version<=CurrentVersion;}catch{return false;}}
         static float Finite(float v,float fallback,float min,float max)=>float.IsNaN(v)||float.IsInfinity(v)?fallback:Mathf.Clamp(v,min,max);
@@ -104,6 +151,7 @@ namespace EarthUnscripted
         public void QueueAutosave()
         {
             if(LoadBlocked||version>CurrentVersion)return;
+            try{ValidatePhysicalState();}catch(Exception error){Debug.LogWarning("Automatic progress save refused: "+error.Message);return;}
             long revision=System.Threading.Interlocked.Increment(ref saveRevision);string path=PathName,json=JsonUtility.ToJson(this,true);
             _=System.Threading.Tasks.Task.Run(()=>{try{lock(saveGate){if(revision!=System.Threading.Volatile.Read(ref saveRevision))return;WriteSnapshot(path,json);}}catch(Exception error){Debug.LogWarning("Automatic progress save failed: "+error.Message);}});
         }
@@ -111,7 +159,7 @@ namespace EarthUnscripted
         {
             using var telemetry=WorkTelemetry.Measure("career-save");
             if(LoadBlocked||version>CurrentVersion){Debug.LogWarning("Career was not saved: "+LoadIssue);return false;}
-            try{System.Threading.Interlocked.Increment(ref saveRevision);string path=PathName,json=JsonUtility.ToJson(this,true);lock(saveGate)WriteSnapshot(path,json);return true;}
+            try{ValidatePhysicalState();System.Threading.Interlocked.Increment(ref saveRevision);string path=PathName,json=JsonUtility.ToJson(this,true);lock(saveGate)WriteSnapshot(path,json);return true;}
             catch(Exception e){Debug.LogWarning("Progress could not be saved: "+e.Message);return false;}
         }
     }

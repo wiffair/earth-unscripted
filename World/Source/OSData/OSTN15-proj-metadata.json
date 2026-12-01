@@ -1,0 +1,49 @@
+[
+  {
+    "type": "Feature",
+    "properties": {
+      "url": "https://cdn.proj.org/uk_os_OSTN15_NTv2_OSGBtoETRS.tif",
+      "name": "uk_os_OSTN15_NTv2_OSGBtoETRS.tif",
+      "area_of_use": "United Kingdom",
+      "type": "HORIZONTAL_OFFSET",
+      "source_crs_code": "EPSG:4277",
+      "source_crs_name": "OSGB36",
+      "target_crs_code": "EPSG:4258",
+      "target_crs_name": "ETRS89",
+      "source": "Ordnance Survey",
+      "source_country": "United Kingdom",
+      "source_id": "uk_os",
+      "source_url": "https://www.ordnancesurvey.co.uk/",
+      "description": "OSGB 1936 (EPSG:4277) to ETRS89 (EPSG:4258)",
+      "file_size": 3035814,
+      "sha256sum": "5d6ed64d2119952c4c559fa1fccbc594b6520fc3ec3ef2fc10be13202c4384fa"
+    },
+    "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            -9.0,
+            49.0
+          ],
+          [
+            2.0,
+            49.0
+          ],
+          [
+            2.0,
+            61.0
+          ],
+          [
+            -9.0,
+            61.0
+          ],
+          [
+            -9.0,
+            49.0
+          ]
+        ]
+      ]
+    }
+  }
+]

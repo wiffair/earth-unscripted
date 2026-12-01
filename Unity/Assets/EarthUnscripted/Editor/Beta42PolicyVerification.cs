@@ -30,7 +30,7 @@ namespace EarthUnscripted.Editor
             Need(WeatherSurfaceRules.Sheltered(outside,default,-3).Wet==1,"outdoor conditions preserved");
             Need(WeatherSurfaceRules.Grip(dry)>WeatherSurfaceRules.Grip(wet),"dry tunnel has more grip than wet/icy portal");
             Need(WeatherSurfaceRules.Grip(new WeatherSurfaceState(0,0,0,0,0))==1,"ordinary dry handling unchanged");
-            Need(Mathf.Abs(WeatherSurfaceRules.Grip(new WeatherSurfaceState(1,0,0,0,0))-.62f)<.0001f,"existing rain grip preserved outdoors");
+            Need(Mathf.Abs(WeatherSurfaceRules.Grip(new WeatherSurfaceState(1,0,0,0,0))-RoadTyreSurface.WetAsphaltRelativeGrip)<.0001f,"calibrated road tyre rain response outdoors");
             var downhill=new List<TunnelWeatherIndex.Source>{S(-220,12,-200,12,false),S(200,0,220,0,false)};
             for(int x=-200;x<200;x+=10){float Y(float v)=>v<0?-v*.06f:0;downhill.Add(S(x,Y(x),x+10,Y(x+10),true));}
             var slope=new TunnelWeatherIndex(downhill);Need(slope.Probe(new Vector3(-70,4.7f,0)).Wet>index.Probe(new Vector3(-70,.5f,0)).Wet+.07f,"downhill runoff reaches beyond splash zone");

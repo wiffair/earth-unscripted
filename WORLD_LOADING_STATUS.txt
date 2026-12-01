@@ -1,0 +1,39 @@
+CURRENT USER INSTRUCTIONS AND VERIFIED CANDIDATE
+Use production Fred in top-spec Brook for ALL remaining drives. Use existing NORMAL
+profile and learning storage; do not create more profiles or driving controllers.
+If a different vehicle is demonstrably necessary, ask user and continue another
+area pending input. Existing profile/learning/source backups retained.
+
+Latest staged/runtime source a172e9b22dfcefdb79f238d4d08a8285e6db6c0d9651a29345e3a031198998a0
+Worker9f5907833707c3a7ebb1a4b20302cff9dd9d2e96a8e4b1dc8247d5da90cd05f7 unchanged.
+App /private/tmp/earth-worldwide-20261129/Player-a172e9b22dfc/Earth Unscripted Beta HD.app
+Existing candidate normal launcher now uses actual normal profile/private storage
+from baseline session settings; candidate source/geometry cache remains separate
+from protected baseline cache. Source/current main launcher pointer NOT promoted.
+
+Service-brake routing fix implemented: injected start/coverage brake is service
+braking, not Auto reverse throttle. Existing real reverse W braking preserved.
+878actual-physics coverage checks,296pedal-direction checks,83structural attribution
+checks pass; player compiled, signed/deep-verified and staged with exact old worker
+archive reused by verified manifest/hash.134Python checks ran,0failures,1legacy skip.
+Normal candidate launch in Sydney98.937s with actual Prepared cache hit. After normal
+reverse input release, observed64.37s stationary reverse,4contacts,unchanged damage;
+bounded128sample export omits active brake phase, so this is scoped post-release
+native evidence, with active-brake physics regression separately verified.
+Sydney next0_-1still hard-profile infeasible and visible terrain walls persist.
+No whole Sydney/Fred/boundary qualification. Main launch path stays baseline.
+
+Bristol63912native: startup556.56s; custom-controller drive51.21m, crossedboundary
+but lost4wheel asphalt near end. Not a pass or confirmed world-geometry defect.
+Bristola172reuse-b6f72118cancelled before driving per user direction,101.31s;
+classify USER CANCELLATION, not a source/runtime failure. Bespoke-controller
+results/harness now historical only; do not resume their use. No Fred results yet.
+Normal profile already has Fred selected, topBrookmodel0 with all six upgrades3,
+damage0, obey all mapped road rules, learning enabled, no speed maximum.
+Actual normal-profile candidate launch currently running Sydney. Continue through
+normal UI/Fred, retaining source/geometry caches for subsequent areas.
+
+See USER_STEERING.txt,normal-launch-a172-result.json,streaming-brake-candidate-physical.json,
+nsw-packaged-original-area.json,location-matrix.json. Original Sydney packaged model
+uses26unique NSW crops,870bridge checks,1249tunnel checks with0failures;maxprofile
+correction31.96m remains significant and no survey/deck accuracy claim is made.

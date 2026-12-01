@@ -19,6 +19,10 @@ namespace EarthUnscripted
     public sealed class DrivingHaptics
     {
         double distanceMetres;
+        readonly Core.GripHapticRules physicalGrip=new Core.GripHapticRules();Core.GripHapticInput physicalGripInput;bool havePhysicalGrip;
+        public Core.GripHapticOutput LastPhysicalGrip {get;private set;}
+        public void SetPhysicalGrip(Core.GripHapticInput input){physicalGripInput=input;havePhysicalGrip=true;}
+        public void ClearPhysicalGrip(){havePhysicalGrip=false;physicalGrip.Reset();LastPhysicalGrip=default;}
         float impact, menuTime, menuDuration;
         MenuPulse menuKind;
         public void Impact(float normalSpeed)
@@ -28,7 +32,7 @@ namespace EarthUnscripted
             menuKind = kind; menuTime = 0;
             menuDuration = kind == MenuPulse.Move ? .035f : kind == MenuPulse.Confirm ? .085f : kind == MenuPulse.Back ? .055f : .16f;
         }
-        public void Reset() { impact = menuDuration = menuTime = 0; }
+        public void Reset() { impact = menuDuration = menuTime = 0;physicalGrip.Reset();LastPhysicalGrip=default; }
 
         public static HapticSurface Surface(string name, bool onRoad, float wetness, float waterDepth)
         {
@@ -72,13 +76,16 @@ namespace EarthUnscripted
                     // Ignore small spring chatter; only meaningful suspension movement is a bump.
                     float bump = Mathf.Clamp01((suspensionSpeed - .65f) / 3f);
                     low += bump * .42f; high += bump * .7f;
-                    high += Mathf.Clamp01((slip - .8f) / 7) * .16f * moving;
+                    if(!havePhysicalGrip)high += Mathf.Clamp01((slip - .8f) / 7) * .16f * moving;
                 }
+                // Actual grip is a separate layer: its breakaway dip never silences a bump or impact.
+                if(havePhysicalGrip){LastPhysicalGrip=physicalGrip.Tick(seconds,grounded,physicalGripInput);low+=LastPhysicalGrip.LeftLow;high+=LastPhysicalGrip.RightHigh;}
                 // Restrained engine/load feedback; no continuous idle rumble.
                 float engine = float.IsNaN(engineStrength) ? 0 : Mathf.Clamp01(engineStrength);
                 low += Mathf.Clamp01(throttle) * (.025f + fast * .035f) * .25f * engine;
                 low += impact; high += impact * .8f;
             }
+            if(!driving&&havePhysicalGrip){physicalGrip.Reset();LastPhysicalGrip=default;}
             if (menuTime < menuDuration)
             {
                 bool gap = menuKind == MenuPulse.Unavailable && menuTime > .055f && menuTime < .10f;

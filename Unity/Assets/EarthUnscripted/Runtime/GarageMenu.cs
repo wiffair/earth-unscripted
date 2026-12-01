@@ -26,7 +26,7 @@ namespace EarthUnscripted
         const int SpecificationPanelLeftReferencePixels = 760;
         const int SpecificationPanelTopReferencePixels = 55;
         const int SpecificationPanelWidthReferencePixels = 625;
-        const int SpecificationPanelHeightReferencePixels = 165;
+        const int SpecificationPanelHeightReferencePixels = 195;
         const int OwnedListTopReferencePixels = 350;
         const int OwnedViewportHeightReferencePixels = 315;
         const int ContentOriginXReferencePixels = 0;
@@ -54,7 +54,7 @@ namespace EarthUnscripted
         const int SpecificationTextWidthReferencePixels = 575;
         const int SpecificationNameHeightReferencePixels = 35;
         const int SpecificationDetailsTopReferencePixels = 115;
-        const int SpecificationDetailsHeightReferencePixels = 78;
+        const int SpecificationDetailsHeightReferencePixels = 108;
         const int PaintLabelTopReferencePixels = 348;
         const int StyleLabelWidthReferencePixels = 600;
         const int StyleLabelHeightReferencePixels = 25;
@@ -137,7 +137,9 @@ namespace EarthUnscripted
 
         // One draft editor per menu. Reset on context/active-car/fit changes so an old engineer
         // suggestion or setup edit cannot silently become the next owned car's draft.
+        readonly VehicleSetupMenu vehicleSetupMenu = new VehicleSetupMenu();
         readonly RaceSetupMenu raceSetupMenu = new RaceSetupMenu();
+        readonly RoadTyreSetupMenu roadTyreSetupMenu = new RoadTyreSetupMenu();
         int selectedPage, previewModel, previewPaint, previewWheels, previewBodyKit, previewFinish;
         string selectedOwnedCarId = "", pendingTransactionLabel = "";
         Vector2 ownedScrollPosition;
@@ -251,7 +253,7 @@ namespace EarthUnscripted
             RebuildPreview(activeOwnedCar);
             pendingTransactionFactory = null;
             pendingTransactionLabel = "";
-            raceSetupMenu.ResetDraft();
+            raceSetupMenu.ResetDraft();vehicleSetupMenu.ResetDraft();
         }
 
         // sourceBuild may be an owned clone, a styling draft or an unowned dealership build DTO.
@@ -383,7 +385,7 @@ namespace EarthUnscripted
                 "2 UPGRADES",
                 "3 STYLING",
                 "4 DEALERSHIP",
-                "5 RACE SETUP" },
+                "5 SETUP" },
                 toolbar);
             if (nextPage != selectedPage)
             {
@@ -411,8 +413,7 @@ namespace EarthUnscripted
                 Styling();
             else if (selectedPage == DealershipPage)
                 DrawDealership();
-            else
-                raceSetupMenu.Draw(session, ResetFromActiveOwnedCar);
+            else vehicleSetupMenu.Draw(session, ResetFromActiveOwnedCar);
             DrawLabel(PanelContentLeftReferencePixels,
                 NoticeTopReferencePixels,
                 WideContentWidthReferencePixels,
@@ -493,7 +494,7 @@ namespace EarthUnscripted
                     SpecificationDetailsTopReferencePixels,
                     SpecificationTextWidthReferencePixels,
                     SpecificationDetailsHeightReferencePixels,
-                    $"{(shownCarSnapshot.model >= ImportedVehicleCatalogue.BuiltInCount ? "IMPORTED CAR" : "REAR-WHEEL DRIVE")} · {shownSpecification.Mass:F0} kg\nDrive force {GarageRules.Power(shownCarSnapshot) * DisplayKilonewtonsPerPowerUnit:F1} kN · grip ×{GarageRules.Grip(shownCarSnapshot):F2}\nGearing limit {GarageRules.Speed(shownCarSnapshot) * Core.DrivingMath.MphPerMetreSecond:F0} mph · condition {100 - shownCarSnapshot.damage:F0}%",
+                    GarageHardwareSummary.HardwareSummary(shownCarSnapshot),
                     detailStyle);
             }
         }
@@ -562,12 +563,12 @@ namespace EarthUnscripted
             var activeOwnedCar = session.Profile.garage.Active;
             string[] effects =
             {
-                "+13% engine force per level",
-                "+6% gearing limit and improved delivery",
-                "+12% tyre grip per level",
-                "+17% braking force per level",
+                "+13% engine torque curve per level",
+                "Sport / close / touring ratio sets",
+                "+4% tyre capacity per level; seasonal road sets",
+                "+17% brake torque per level; tyre limited",
                 "Firmer springs and controlled damping",
-                "Better rear traction reserve under power"
+                "Clutch LSD preload and coupling"
             };
             for (int partIndex = 0; partIndex < UpgradePartCount; partIndex++)
             {
@@ -741,7 +742,7 @@ namespace EarthUnscripted
                     rowTopReferencePixels + DealerDescriptionOffsetReferencePixels,
                     DealerDescriptionWidthReferencePixels,
                     DealerDescriptionHeightReferencePixels,
-                    $"{catalogueSpecification.Mass:F0} kg · rear-wheel drive · {catalogueSpecification.Power * DisplayKilonewtonsPerPowerUnit:F1} kN drive force · base grip ×{catalogueSpecification.Grip:F2}",
+                    GarageHardwareSummary.HardwareSummary(new OwnedCar{model=catalogueIndex}).Split('\n')[0],
                     detailStyle);
             }
 

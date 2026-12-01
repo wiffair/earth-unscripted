@@ -126,6 +126,7 @@ namespace EarthUnscripted.VehiclePopulation
 
         internal long Revision { get; private set; }
         internal int MemberCount => members.Count;
+        internal bool TargetBootSealedForObservation => bootSealed;
         internal bool IsComplete => !revoked && bootSealed && poisonReason == null &&
                                     pending.Count == 0 && members.Values.All(member =>
                                         !member.Retiring && !member.ShapePending && !member.PosePending && !member.LayoutPending);
@@ -144,11 +145,15 @@ namespace EarthUnscripted.VehiclePopulation
         internal ActualVehicleRosterDomain(bool actualCircuitWorld) : this(actualCircuitWorld,false) { }
 
         // Only the session wrapper supplies actualReviewedScopedWorld from its actual World.
-        internal ActualVehicleRosterDomain(bool actualCircuitWorld,bool actualReviewedScopedWorld)
+        internal ActualVehicleRosterDomain(bool actualCircuitWorld,bool actualReviewedScopedWorld) : this(actualCircuitWorld,actualReviewedScopedWorld,true) { }
+
+        // Session wrapper captures the real boot profile/benchmark choice. This is
+        // a declared producer cohort, never an empty-scene readiness override.
+        internal ActualVehicleRosterDomain(bool actualCircuitWorld,bool actualReviewedScopedWorld,bool actualAmbientTraffic)
         {
             requiredBootSlots = new HashSet<string>(StringComparer.Ordinal) { "player" };
             if (actualCircuitWorld) return;
-            for (int index = 0; index < RoadTrafficSlots; index++)
+            for (int index = 0; index < (actualAmbientTraffic ? RoadTrafficSlots : 0); index++)
                 requiredBootSlots.Add("traffic/" + index);
             for (int index = 0; index < (actualReviewedScopedWorld ? ScopedRoadPoliceSlots : RoadPoliceSlots); index++)
                 requiredBootSlots.Add("police/" + index);
@@ -206,6 +211,28 @@ namespace EarthUnscripted.VehiclePopulation
         internal IReadOnlyList<Member> OrderedMembers => orderedMembers ??
             (orderedMembers=Array.AsReadOnly(members.Values.OrderBy(member=>member.Slot,StringComparer.Ordinal).ToArray()));
         internal Member[] CopyMembers() => OrderedMembers.ToArray();
+        // Current committed live-member census, NOT target boot/scoped completeness.
+        // Only SessionVehiclePopulation's actual activation/owner boundary admits
+        // this view for driving. Uninstantiated deferred target slots have no body.
+        // OrderedMembers allocates only on membership changes. Shape/Pose pending
+        // remain owned by scoped sampling; driving observes fresh geometry itself.
+        internal bool TryReadTrafficObservationMembers(out IReadOnlyList<Member> current,out string reason)
+        {
+            current=null;
+            reason=revoked?"WorldRevoked":poisonReason??(pending.Count!=0?"FactoryPending":null);
+            if(reason!=null)return false;
+            if(!slots.TryGetValue("player",out var player)||player.VehicleRole!=Role.Player)
+            {reason="RegisteredPlayerUnavailable";return false;}
+            var view=OrderedMembers;
+            for(int i=0;i<view.Count;i++)
+            {
+                var member=view[i];
+                if(member.Retiring||member.LayoutPending)
+                {reason="ActualRosterMutationPending";return false;}
+            }
+            current=view;return true;
+        }
+
 
         internal void BeginRetirement(object root)
         {

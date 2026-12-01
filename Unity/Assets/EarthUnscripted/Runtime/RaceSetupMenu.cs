@@ -698,7 +698,7 @@ namespace EarthUnscripted
         {
             EnsureStyles();
             var activeCar = session.DrivenCar;
-            if (activeCar.model != 3)
+            if (!Core.ImportedVehicleCatalogue.IsRacing(activeCar.model))
             {
                 GUI.Label(new Rect(PanelLeftReferencePixels,
                     UnavailableTopReferencePixels,

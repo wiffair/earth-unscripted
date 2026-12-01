@@ -98,9 +98,15 @@ namespace EarthUnscripted.NewbridgePrototype
                     var p=contour[i];var q=contour[(i+1)%contour.Count];
                     var a=new Vector3((float)p.x,foundation,(float)p.y);var b=new Vector3((float)q.x,foundation,(float)q.y);
                     var ta=a;var tb=b;ta.y=Height(ta);tb.y=Height(tb);
-                    // Clipper reverses holes: the same winding rule gives
-                    // road-facing walls along a cut through a building.
-                    walls.Quad(b,a,ta,tb);
+                    // Split a gable-crossing edge at the ridge. Interpolating
+                    // only its two eaves leaves the triangular gable end open.
+                    float da=Vector3.Dot(a,side)-mid,db=Vector3.Dot(b,side)-mid;
+                    if(pitched&&da*db<0)
+                    {
+                        var bottom=Vector3.Lerp(a,b,da/(da-db));var peak=bottom;peak.y=Height(peak);
+                        walls.Quad(bottom,a,ta,peak);walls.Quad(b,bottom,peak,tb);
+                    }
+                    else walls.Quad(b,a,ta,tb);
                 }
             }
             if(contours.Count==0)return;

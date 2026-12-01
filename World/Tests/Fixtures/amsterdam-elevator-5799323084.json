@@ -1,0 +1,69 @@
+{
+  "source": "Actual retained Amsterdam OSM plus official API node; original tags preserved",
+  "node": {
+    "changeset": 61235130,
+    "id": 5799323084,
+    "lat": 52.3599571,
+    "lon": 4.8908791,
+    "tags": {
+      "highway": "elevator",
+      "level": "-2.-1"
+    },
+    "timestamp": "2018-07-31T16:13:54Z",
+    "type": "node",
+    "uid": 1895218,
+    "user": "mnegrini",
+    "version": 1
+  },
+  "ways": [
+    {
+      "type": "way",
+      "id": 612714727,
+      "nodes": [
+        5799323082,
+        5799323084
+      ],
+      "tags": {
+        "highway": "footway",
+        "layer": "-1",
+        "level": "-2",
+        "tunnel": "yes"
+      },
+      "geometry": [
+        {
+          "lon": 4.8909052,
+          "lat": 52.3600887
+        },
+        {
+          "lon": 4.8908791,
+          "lat": 52.3599571
+        }
+      ]
+    },
+    {
+      "type": "way",
+      "id": 612714728,
+      "nodes": [
+        5799323084,
+        5799323083
+      ],
+      "tags": {
+        "highway": "footway",
+        "layer": "-1",
+        "level": "-1",
+        "lit": "yes",
+        "tunnel": "yes"
+      },
+      "geometry": [
+        {
+          "lon": 4.8908791,
+          "lat": 52.3599571
+        },
+        {
+          "lon": 4.8908294,
+          "lat": 52.3597062
+        }
+      ]
+    }
+  ]
+}

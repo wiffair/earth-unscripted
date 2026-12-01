@@ -11,7 +11,11 @@ traffic along the way.
 
 ## Play the beta
 
-**Current release: Beta 32 (0.24.0-beta.32).**
+**Current release: Beta 34 (0.24.1-beta.34).**
+
+This beta improves worldwide loading, terrain selection and bounded road closures.
+Some complex roads remain unavailable; the loading screen and exported map report
+identify them. See [release status](Docs/RELEASE_STATUS.md) for verified scope and open incidents.
 
 Download the complete game from the [latest beta release](https://earthunscripted.com/download):
 
@@ -52,6 +56,7 @@ release downloads.
 Keep gameplay shared between Standard and HD, version changes to save and pack formats, and favour
 fixes that work across locations. Bug reports are most useful with the beta
 version, graphics mode, platform and a location where the problem can be repeated.
+Export a map report in the game and review it at [Report a map issue](https://earthunscripted.com/report-map). The website shows the report before opening GitHub; you choose whether to submit it.
 
 ## Licences
 

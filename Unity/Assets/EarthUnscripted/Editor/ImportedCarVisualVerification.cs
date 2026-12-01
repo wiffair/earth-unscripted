@@ -17,12 +17,73 @@ namespace EarthUnscripted.Editor
                 result+=(vertex.x*.31+vertex.y*.17+vertex.z*.53)*(index++%7919+1);
             return result;
         }
+        static void CheckAuthoredNeutral(Transform owner,Transform shaft)
+        {
+            // Use real bilateral rim/hub vertices, rather than an invented
+            // upper-rim vector which passes even when the source is crooked.
+            foreach(var filter in shaft.GetComponentsInChildren<MeshFilter>(true).Where(f=>f.name.StartsWith("InteriorSteeringWheel",StringComparison.Ordinal)))
+            {
+                var vertices=filter.sharedMesh.vertices;bool found=false;
+                foreach(var right in vertices.Where(v=>v.x>.005f))
+                {
+                    var left=vertices.FirstOrDefault(v=>Mathf.Abs(v.x+right.x)<.0001f&&Mathf.Abs(v.y-right.y)<.0001f&&Mathf.Abs(v.z-right.z)<.0001f);
+                    if(left.x>=-.005f)continue;
+                    var span=owner.InverseTransformVector(filter.transform.TransformVector(right-left)).normalized;
+                    Check(Vector3.Dot(span,Vector3.right)>.999999f,"actual authored "+filter.name+" bilateral landmark is horizontal at zero input");found=true;break;
+                }
+                Check(found,"actual authored "+filter.name+" provides a bilateral rim/hub landmark");
+            }
+            Check(shaft.GetComponentsInChildren<MeshFilter>(true).Count(f=>f.name.StartsWith("InteriorSteeringWheel",StringComparison.Ordinal))==4,"all four authored rim/hub meshes are checked for neutral alignment");
+        }
+        // Non-exiting focused verifier for the central beta verification runner.
+        public static void VerifySteeringAlignment()
+        {
+            GameObject owner=null;
+            try
+            {
+                var asset=Resources.Load<GameObject>("Vehicles/CarConcept");Check(asset,"steering alignment source asset exists");
+                double fingerprint=Fingerprint(asset);
+                var sourceShaft=asset.GetComponentsInChildren<Transform>(true).Single(t=>t.name=="InteriorSteeringCylinder");
+                var sourceRotation=sourceShaft.localRotation;var sourcePosition=sourceShaft.localPosition;
+                var sourceAxis=asset.transform.InverseTransformDirection(sourceShaft.up).normalized;
+                owner=new GameObject("Actual coupe steering alignment proof");owner.transform.SetPositionAndRotation(new Vector3(12,3,-4),Quaternion.Euler(10,73,-2));
+                var visual=owner.AddComponent<CarVisual>();visual.Build(Color.blue,true,0);
+                Check(visual.ImportedAppearance,"steering alignment uses the actual Brook Coupe imported adapter");
+                var shaft=visual.SteeringWheel;var neutral=shaft.localRotation;var position=shaft.localPosition;
+                Check(Vector3.Dot(owner.transform.InverseTransformDirection(shaft.up).normalized,sourceAxis)>.999999f,"neutral correction preserves the source shaft axis and column rake");
+                CheckAuthoredNeutral(owner.transform,shaft);
+                var normal=shaft.TransformDirection(Vector3.up).normalized;
+                var upper=Vector3.ProjectOnPlane(owner.transform.up,normal).normalized;var landmark=shaft.InverseTransformDirection(upper);
+                var angleField=typeof(CarVisual).GetField("wheelAngle",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
+                var update=typeof(CarVisual).GetMethod("Update",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
+                Check(angleField!=null&&update!=null,"actual cosmetic steering Update is available");
+                // Set the settled accumulator, then invoke the actual Update. This
+                // verifies SetSteering/Update routing, not elapsed-time smoothing.
+                foreach(float input in new[]{.02f,-.02f,0f})
+                {
+                    visual.SetSteering(input);angleField.SetValue(visual,-input*450);update.Invoke(visual,null);
+                    if(input==0){Check(Quaternion.Angle(neutral,shaft.localRotation)<.001f,"actual Update returns to corrected neutral at zero input");CheckAuthoredNeutral(owner.transform,shaft);}
+                    else
+                    {
+                        var moved=owner.transform.InverseTransformDirection(shaft.TransformDirection(landmark));
+                        Check(input>0?moved.x>.1f:moved.x<-.1f,"actual SetSteering/Update rotates the upper rim in the requested direction");
+                        Check(Math.Abs(Quaternion.Angle(neutral,shaft.localRotation)-9)<.01f,"actual Update retains the requested axial angle");
+                    }
+                    Check(Vector3.Dot(owner.transform.InverseTransformDirection(shaft.up).normalized,sourceAxis)>.999999f&&shaft.localPosition==position,"animation preserves shaft axis, column rake and adapted position");
+                }
+                Check(sourceShaft.localRotation==sourceRotation&&sourceShaft.localPosition==sourcePosition&&Math.Abs(Fingerprint(asset)-fingerprint)<.000001,"steering adaptation leaves source transform and mesh assets immutable");
+            }
+            finally
+            {
+                if(owner)UnityEngine.Object.DestroyImmediate(owner);
+            }
+        }
         public static void Run()
         {
             GameObject instance=null;
             try
             {
-                ProjectSetup.Configure();var asset=Resources.Load<GameObject>("Vehicles/CarConcept");Check(asset,"licensed appearance prefab is present");double fingerprint=Fingerprint(asset);var sourceMaterials=asset.GetComponentsInChildren<MeshRenderer>(true).SelectMany(r=>r.sharedMaterials).Distinct().ToArray();var sourceColours=sourceMaterials.Select(m=>m.color).ToArray();
+                ProjectSetup.Configure();VerifySteeringAlignment();var asset=Resources.Load<GameObject>("Vehicles/CarConcept");Check(asset,"licensed appearance prefab is present");double fingerprint=Fingerprint(asset);var sourceMaterials=asset.GetComponentsInChildren<MeshRenderer>(true).SelectMany(r=>r.sharedMaterials).Distinct().ToArray();var sourceColours=sourceMaterials.Select(m=>m.color).ToArray();
                 instance=new GameObject("Isolated imported visual proof");instance.transform.SetPositionAndRotation(new Vector3(12,3,-4),Quaternion.Euler(10,73,-2));
                 var visual=instance.AddComponent<CarVisual>();visual.Build(Color.blue,true);Check(visual.ImportedAppearance,"starter coupe uses the licensed appearance adapter");
                 Check(instance.GetComponentsInChildren<Collider>().Length==0,"appearance adds no collider or physics component");

@@ -1,0 +1,4 @@
+PUBLIC RELEASE: Earth Unscripted 0.24.1-beta.34
+See Docs/RELEASE_STATUS.md and Docs/WORLDWIDE_LOADING_MATRIX.md.
+Global loading repairs are included; full worldwide and Monaco through-route acceptance is incomplete.
+No careers, driver learning, credentials or protected caches are included in this source release.

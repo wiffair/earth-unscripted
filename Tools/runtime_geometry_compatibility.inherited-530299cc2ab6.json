@@ -1,0 +1,94 @@
+{
+  "entries": [
+    {
+      "file": "Assets/AutomaticWorldRuntime/TrafficControls.cs",
+      "runtimeOnlyAddition": "            EarthUnscripted.TransportControlCollisions.Add(structure.transform,c.kind);\n",
+      "parentFileSha256": "f555522636672d60d08cd3c94d3346535dd4a8433db4a5be7485d828b3d6ef62",
+      "reason": "Signal post/housing primitive colliders are constructed after cached meshes are restored; no prepared source, control placement, triangle, normal or cache serialization changes. Zebra posts retain their original primitive collider before publication.",
+      "runtimeOnlyReplacements": [
+        {
+          "current": "if(!EarthUnscripted.TransportControlCollisions.IsZebraPost(name))Remove(o.GetComponent<Collider>());return o;",
+          "parent": "Remove(o.GetComponent<Collider>());return o;"
+        }
+      ]
+    },
+    {
+      "file": "Assets/AutomaticWorldRuntime/NewbridgeWorld.cs",
+      "parentFileSha256": "24728c190ff1c77930b7724877b86f78e44afc38f4319a0af314f02e62edb8a6",
+      "runtimeOnlyReplacements": [
+        {
+          "current": "                yield return batch.PublishSliced(root.transform,timing,!(deferCachedBuildingCollision&&(batch==houses||batch==roofs)),\n                    (stage,milliseconds)=>{cpuMs+=milliseconds;RecordGenerationSlice(stage+\": \"+batch.name,milliseconds);});\n                cpu.Restart();",
+          "parent": "                cpu.Restart();timing.colliderMilliseconds+=deferCachedBuildingCollision&&(batch==houses||batch==roofs)?batch.PublishVisual(root.transform,timing):batch.Publish(root.transform,timing);cpuMs+=cpu.Elapsed.TotalMilliseconds;\n                RecordGenerationSlice(\"Mesh/collider publication: \"+batch.name,cpu.Elapsed.TotalMilliseconds);"
+        },
+        {
+          "current": "            FinishedGeometryStore.Part[] completeParts=null;\n            if(finishedKey!=null&&(restored==null||transportOnly))\n            {\n                // Numeric lists are frozen until this coroutine completes. Snapshot\n                // them off-thread instead of allocating/copying every mesh in one frame.\n                var snapshot=Task.Run(()=>batches.Select(batch=>batch.CaptureNumeric()).ToArray());\n                while(!snapshot.IsCompleted)yield return null;completeParts=snapshot.GetAwaiter().GetResult();\n            }",
+          "parent": "            var completeParts=finishedKey!=null&&(restored==null||transportOnly)?batches.Select(batch=>batch.Capture()).ToArray():null;"
+        }
+      ],
+      "reason": "Only publication scheduling and off-thread snapshot allocation change. Same frozen numeric vertices/indices, normals qualified against Unity; chunk remains inactive until colliders ready."
+    },
+    {
+      "file": "Assets/AutomaticWorldRuntime/DeferredChunkScenery.cs",
+      "parentFileSha256": "00dd96c5ac9ac5f8c43b14441fa2dc9e0a17fe92fe330101a9c79e06b17574f3",
+      "runtimeOnlyReplacements": [
+        {
+          "current": "                    yield return batch.PublishSliced(scenery.transform,timing,false,(stage,ms)=>RecordGenerationSlice(\"Deferred building \"+stage,ms));yield return null;",
+          "parent": "                    var watch=Stopwatch.StartNew();batch.PublishVisual(scenery.transform,timing);RecordGenerationSlice(\"Deferred building mesh publication\",watch.Elapsed.TotalMilliseconds);yield return null;"
+        }
+      ],
+      "reason": "Same deferred building numeric meshes and cache bytes; splits Unity uploads across frames and computes normals on numeric worker."
+    },
+    {
+      "file": "Assets/AutomaticWorldRuntime/DistantBuildings.cs",
+      "parentFileSha256": "8030b1b15e9e192a09ee00ae628efcfa473dcc68babb69b709dd7ba577f508a4",
+      "runtimeOnlyReplacements": [
+        {
+          "current": "                        yield return sides.PublishSliced(root.transform,timing,false,(stage,ms)=>RecordGenerationSlice(\"Distant building walls \"+stage,ms));\n                        yield return tops.PublishSliced(root.transform,timing,false,(stage,ms)=>RecordGenerationSlice(\"Distant building roofs \"+stage,ms));\n                        if(!spatialByMap.ContainsKey(entry.Value)){ownedRoots.Remove(root);DestroyChunk(root);continue;}",
+          "parent": "                        using(EarthUnscripted.WorkTelemetry.Measure(\"distant-building.walls\",EarthUnscripted.WorkTelemetry.Enabled?\"vertices=\"+sides.VertexCount+\"; indices=\"+sides.Indices.Count:null,4))sides.Publish(root.transform,timing);\n                        RecordGenerationSlice(\"Distant building walls\",publishing.Elapsed.TotalMilliseconds);yield return null;publishing.Restart();\n                        using(EarthUnscripted.WorkTelemetry.Measure(\"distant-building.roofs\",EarthUnscripted.WorkTelemetry.Enabled?\"vertices=\"+tops.VertexCount+\"; indices=\"+tops.Indices.Count:null,4))tops.Publish(root.transform,timing);\n                        RecordGenerationSlice(\"Distant building roofs\",publishing.Elapsed.TotalMilliseconds);"
+        }
+      ],
+      "reason": "Same distant building geometry; slices large upload phases and retains source ownership across yields."
+    },
+    {
+      "file": "Assets/AutomaticWorldRuntime/MappedWater.cs",
+      "parentFileSha256": "206cc8bad6d3ac455b37fa58514d29d52f00f5fe384565438066d25c6cd13ec5",
+      "runtimeOnlyReplacements": [
+        {
+          "current": "                    yield return batch.PublishSliced(root.transform,new ChunkTiming(),false,(stage,ms)=>RecordGenerationSlice(\"Mapped water \"+stage,ms));\n                    if(!spatialByMap.ContainsKey(map)){ownedRoots.Remove(root);DestroyChunk(root);continue;}",
+          "parent": "                    batch.Publish(root.transform,new ChunkTiming());"
+        }
+      ],
+      "reason": "Same mapped water triangles and material; sliced publication and stale-source rejection before activation."
+    },
+    {
+      "file": "Assets/AutomaticWorldRuntime/DistantTerrain.cs",
+      "parentFileSha256": "55cd1991614f2ba921c538650ec78ad0392167d1e809bc21ba227809789b8b09",
+      "runtimeOnlyReplacements": [
+        {
+          "current": "            var root=new GameObject(\"Distant terrain \u2014 visual only\");root.SetActive(false);ownedRoots.Add(root);\n            var batch=new Batch(\"Visible distant terrain\",grass,vertices,triangles);\n            yield return batch.PublishSliced(root.transform,new ChunkTiming(),false,(stage,ms)=>RecordGenerationSlice(\"Distant terrain \"+stage,ms));\n            if(coastAtStart!=coastalRevision||!ReferenceEquals(patch,farPatch)){ownedRoots.Remove(root);DestroyChunk(root);yield break;}\n            var renderer=root.GetComponentInChildren<MeshRenderer>(true);renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;root.SetActive(true);",
+          "parent": "            var mesh=new Mesh{name=\"Visible distant terrain\",indexFormat=IndexFormat.UInt32};mesh.SetVertices(vertices);mesh.SetTriangles(triangles,0);mesh.RecalculateNormals();mesh.RecalculateBounds();\n            var root=new GameObject(\"Distant terrain \u2014 visual only\");root.AddComponent<MeshFilter>().sharedMesh=mesh;root.AddComponent<EarthUnscripted.GeneratedMeshOwner>().Mesh=mesh;\n            var renderer=root.AddComponent<MeshRenderer>();renderer.sharedMaterial=grass;renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;"
+        },
+        {
+          "current": "farRoot=root;publishedFarFallback=residentFallback;publishedCoastRevision=coastAtStart;",
+          "parent": "farRoot=root;publishedFarFallback=residentFallback;publishedCoastRevision=coastAtStart;ownedRoots.Add(root);"
+        }
+      ],
+      "reason": "Same far terrain vertex/index lists, grass material and shadow settings; ownership before yields, stale coast check before activation. Ground-query arrays retained unchanged; renderer moved to owned child."
+    },
+    {
+      "file": "Assets/AutomaticWorldRuntime/StandardTrafficSigns.cs",
+      "parentFileSha256": "f03895de0ef4420f4e0e9779377fda4f3213334fc9d0729d7219cfcbc5da3475",
+      "runtimeOnlyReplacements": [
+        {
+          "current": "            if(EarthUnscripted.TrafficSignVectorLegend.Supports(legend.words)){EarthUnscripted.TrafficSignVectorLegend.Build(legend.mesh,legend.words,legend.size);return;}\n            EnsureLettering();\n            var vertices=new List<Vector3>();",
+          "parent": "            EnsureLettering();\n            var vertices=new List<Vector3>();"
+        },
+        {
+          "current": "(words.All(char.IsDigit)||EarthUnscripted.TrafficSignVectorLegend.Supports(words))?TrafficControlVisual.Mat",
+          "parent": "words.All(char.IsDigit)?TrafficControlVisual.Mat"
+        }
+      ],
+      "reason": "Fresh runtime sign-prop legends only. Shared vector words remove streaming font-atlas dependence; cached source, placement and finished world meshes unchanged."
+    }
+  ]
+}

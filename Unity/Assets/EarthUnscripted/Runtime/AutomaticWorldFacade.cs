@@ -18,7 +18,7 @@ namespace EarthUnscripted
                 latitude = source.latitude, longitude = source.longitude, datum = source.datum,
                 countryCode = source.countryCode, timeZone = source.timeZone,
                 drivingSide = source.drivingSide, preparedWidths = true,
-                railwayProfilesPrepared = true, route = (Vector3[])guide.points.Clone(),
+                railwayProfilesPrepared = true, terrainOnly=guide.terrainOnly, route = (Vector3[])guide.points.Clone(),
                 NativeWorld = renderer, waters = Array.Empty<GeoWater>(),
                 areas = Array.Empty<GeoArea>(), buildings = Array.Empty<GeoBuilding>() };
             Refresh(region, renderer);
@@ -93,7 +93,8 @@ namespace EarthUnscripted
                         var nodes=points.Select(Node).ToArray();
                         string id = "native:" + map.tileX + ":" + map.tileZ + ":" + feature.id + ":" + part++;
                         if (feature.category == "road")
-                            roads.Add(new GeoRoad { id = id, NativeTravelWidth = feature.travelWidth,
+                            roads.Add(new GeoRoad { id = id, NativeTravelWidth = feature.travelWidth,NativeMotorcarRoutingForbidden=feature.motorcarRoutingForbidden,
+                                NativeLaneSections=feature.laneSections,NativeLaneDirections=feature.laneDirections,NativeLaneThroughMap=feature.laneThroughMap,NativeLaneStations=feature.laneSections==null?null:points.Select(p=>LaneProfile.StationAt(feature,p)).ToArray(),
                                 NativeSourceWay = feature.sourceId, NativeForwardLimitMps=feature.speedLimitForwardMps, NativeBackwardLimitMps=feature.speedLimitBackwardMps, NativeControls = feature.controls, NativeTurnLanes=feature.turnLanes, NativeTurnLanesBackward=feature.turnLanesBackward, start = nodes[0], end = nodes[nodes.Length-1], sourceNodeIds = nodes,
                                 name = feature.name, kind = feature.kind, width = feature.width,
                                 limit = Mathf.RoundToInt(feature.speedLimitMps * 2.2369363f),

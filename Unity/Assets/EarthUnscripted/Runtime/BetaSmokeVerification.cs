@@ -20,16 +20,25 @@ namespace EarthUnscripted
         readonly List<string> errors = new List<string>();
         readonly JArray driverHistory=new JArray();
         GameSession session;
+        SustainedAcceptanceObserver sustained;
+        TerrainSideEvidence terrainSideEvidence;
         Keyboard keyboard;
         float drivenMetres, physicalDistance, speedIntegral;
         double drivingWall, drivingSimulation;
+        double traversalWallLimitSeconds;
+        int firstDriverUnityFrame=-1,lastDriverUnityFrame=-1;long driverIntervalSamples;
+        double firstDriverIntervalStartRealtime=-1,lastDriverIntervalEndRealtime=-1;
         float worstFrame;int slowFrames,bridgeChecks,unpublishedBridgeSamples;
         float guideStartAdjustment,requestedStartStation;
         int fastTrafficFrames,fastAheadTrafficFrames,fastOpposingFrames;float peakDrivingMph;
         float benchmarkTrafficWait;BenchmarkEndurance endurance;
         float diagnosticProgress,diagnosticLookAhead,diagnosticTargetSpeed,diagnosticLane,stuckSeconds;
         Vector3 diagnosticAim,diagnosticAimLocal;
-        float airborneSeconds;
+        readonly QaCornerExitControl cornerExitControl=new QaCornerExitControl();
+        QaCornerExitControl.Command diagnosticCornerControl;
+        StigRoadDriverV2 studyDriver;StigRoadStudyTelemetry studyTelemetry;JObject studyConditioning;
+        float diagnosticHeadingError,diagnosticLateralError,diagnosticRouteCurvature,diagnosticSideslip;
+        float airborneSeconds;int peakTunnelLights;
         bool keyboardPassed;
         bool cameraPassed;
         bool careerPassed;
@@ -87,8 +96,19 @@ namespace EarthUnscripted
                 yield return null;
             }
             Require(session.World.AutomaticWorld && session.World.AutomaticWorld.Ready, "Automatic world did not start");
+            if(SustainedAcceptanceObserver.Requested)
+            {
+                sustained=gameObject.AddComponent<SustainedAcceptanceObserver>();sustained.SessionBind(session);
+                session.Profile.livingScenery=true;session.Profile.volume=.6f;
+                var radio=session.GetComponent<Radio.CarRadio>();if(radio)radio.Settings.volume=.7f;
+                AudioListener.volume=1;
+            }
             Require(!session.Car.NetworkDriven && session.Input.enabled, "Normal startup must use human input");
             Require(PlayerProfile.StoragePath.StartsWith(SinglePlayerBeta.DataRoot + Path.DirectorySeparatorChar, StringComparison.Ordinal), "Beta save escaped its own data folder");
+            // Observe ordinary ready-camera rendering before explicit QA work.
+            // The census and screenshot below are test preparation, not loading
+            // or GPU handoff, and must not contaminate that diagnostic window.
+            for(int readyFrame=0;readyFrame<24;readyFrame++)yield return new WaitForEndOfFrame();
             // Probe the actual generated crossing colliders while paused. This
             // is independent of the acceptance driver's route and steering.
             foreach(var road in DrivingRoute.Region.roads)
@@ -121,7 +141,16 @@ namespace EarthUnscripted
                     }
                 }
             }
-            junctionGeometry=session.World.AutomaticWorld.Renderer.InspectJunctionGeometry(session.Car.Body.position,120);
+            junctionGeometry=new EarthUnscripted.NewbridgePrototype.NewbridgeWorld.JunctionGeometryEvidence();
+            var geometryStages=session.World.AutomaticWorld.Renderer.InspectJunctionGeometryStages(session.Car.Body.position,120,junctionGeometry);
+            while(true)
+            {
+                bool more;
+                using(WorkTelemetry.Measure("qa.junction-geometry-slice",null,8))more=geometryStages.MoveNext();
+                if(!more)break;
+                Progress("qa-preparation","Inspecting published physical junction geometry");
+                yield return null;
+            }
             File.WriteAllText(Path.Combine(SinglePlayerBeta.VerificationOutput,"junction-geometry.json"),JsonUtility.ToJson(junctionGeometry,true));
             Require(junctionGeometry.roadColliderSamples>0,"No physical road samples");
             Require(junctionGeometry.failures.Count==0,"Junction geometry: "+string.Join("; ",junctionGeometry.failures));
@@ -173,7 +202,8 @@ namespace EarthUnscripted
                 renderer.SetPlannedRoute(interfaceView.Navigation.Current.points);
                 File.WriteAllText(Path.Combine(SinglePlayerBeta.VerificationOutput,"source-priority-start.json"),new JObject{["missingPoint"]=XYZ(missingSourceProbe),["sourceResident"]=false,["plannedStart"]=XYZ(other)}.ToString());
             }
-            if(BenchmarkEndurance.Active){endurance=new BenchmarkEndurance(session);sourcePriorityGuide=BenchmarkEndurance.Guide;typeof(DrivingNavigation).GetProperty("Current").SetValue(interfaceView.Navigation,new NavigationRoute(sourcePriorityGuide.Points));}
+            if(BenchmarkEndurance.Active||sustained){endurance=new BenchmarkEndurance(session);sourcePriorityGuide=BenchmarkEndurance.Guide;typeof(DrivingNavigation).GetProperty("Current").SetValue(interfaceView.Navigation,new NavigationRoute(sourcePriorityGuide.Points));}
+            DenseRouteDiagnosticAdmission.CaptureGuide(DrivingRoute);
             session.ResumeDrive();
             began = Time.realtimeSinceStartupAsDouble;
             while (session.Menu || session.PreparingStart)
@@ -221,71 +251,145 @@ namespace EarthUnscripted
             }
             float guideStart=ClosestNear(DrivingRoute,initial,requestedStartStation,100);
             if(stationArg>=0)Require(Vector3.ProjectOnPlane(DrivingRoute.At(guideStart)-initial,Vector3.up).sqrMagnitude<100*100,"Diagnostic car must spawn within 100m of its requested route station");
+            DenseRouteDiagnosticAdmission.RecordPrePlacement(DrivingRoute,requestedStartStation,guideStart,initial);
             float alignedStart=endurance!=null?guideStart:SupportedGuideStart(DrivingRoute,guideStart);
             guideStartAdjustment=alignedStart-guideStart;guideStart=alignedStart;
             initial=DrivingRoute.At(guideStart,DrivingRoute.LaneOffset(guideStart));
             initialRotation=DrivingRoute.Rotation(guideStart);
             if(endurance!=null){Require(endurance.TryLane(guideStart,out initial),"M4 starting road not prepared");}
+            if(ComparableRoadStudy.Active)studyConditioning=ComparableRoadStudy.PrepareInitialPhysicalState(session);
             session.Car.Recover(initial,initialRotation);
             Require(session.Car.TryInitializeSupportedRest(initial,initialRotation,out var restError,out _),"Keyboard check rest reset: "+restError);
+            if(ComparableRoadStudy.Active)
+            {
+                Require(Time.timeScale==1,"Ordinary time1 required for comparable conditioning");
+                double settleFixed=Time.fixedTimeAsDouble,settleWall=Time.realtimeSinceStartupAsDouble;
+                session.Input.Throttle=session.Input.Steer=0;session.Input.Brake=session.Input.Handbrake=1;
+                while(Time.fixedTimeAsDouble-settleFixed<.5){Require(Time.realtimeSinceStartupAsDouble-settleWall<30,"Comparable supported conditioning did not advance normally");yield return null;}
+                studyConditioning["driveBoundaryCondition"]=ComparableRoadStudy.CompleteInitialPhysicalState(session);
+                studyConditioning["actualIdleWithin850PlusMinus20"]=Mathf.Abs(session.Car.PhysicalEngineRpm-850)<=20;studyConditioning["actualRotorsBelowOneRadPerSecond"]=session.Car.PhysicalWheelOmega.All(x=>Mathf.Abs(x)<1);studyConditioning["actualFourSupportedWheels"]=session.Car.WheelGrounded.All(x=>x);
+                studyConditioning["actualSettlingFixedSeconds"]=Time.fixedTimeAsDouble-settleFixed;studyConditioning["actualSettlingWallSeconds"]=Time.realtimeSinceStartupAsDouble-settleWall;studyConditioning["actualInitialPhysicalState"]=VehiclePhysicsTelemetry.Capture(session.Car);
+                File.WriteAllText(Path.Combine(SinglePlayerBeta.VerificationOutput,"comparable-conditioning.json"),studyConditioning.ToString());
+                Require((bool)studyConditioning["actualIdleWithin850PlusMinus20"]&&(bool)studyConditioning["actualRotorsBelowOneRadPerSecond"]&&(bool)studyConditioning["actualFourSupportedWheels"],"Comparable initial supported idle/rotor state failed");
+            }
 
             float start = ClosestNear(DrivingRoute,session.Car.Body.position,guideStart,30);
-            float targetMetres=international?1200:180;var arguments=Environment.GetCommandLineArgs();int metresArgument=Array.IndexOf(arguments,"-earthUnscriptedBetaDriveMetres");if(metresArgument>=0&&metresArgument+1<arguments.Length&&float.TryParse(arguments[metresArgument+1],out float requestedMetres))targetMetres=Mathf.Clamp(requestedMetres,500,endurance!=null?50000:3000);
+            float targetMetres=international?1200:180;var arguments=Environment.GetCommandLineArgs();int metresArgument=Array.IndexOf(arguments,"-earthUnscriptedBetaDriveMetres");if(metresArgument>=0&&metresArgument+1<arguments.Length&&float.TryParse(arguments[metresArgument+1],out float requestedMetres))targetMetres=Mathf.Clamp(requestedMetres,500,endurance!=null?100000:3000);
             float proofSpeed=6;int speedArgument=Array.IndexOf(arguments,"-earthUnscriptedBetaDriveSpeedMph");
             if(speedArgument>=0&&speedArgument+1<arguments.Length&&float.TryParse(arguments[speedArgument+1],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out float requestedSpeed))proofSpeed=Mathf.Clamp(requestedSpeed,5,100)*.44704f;
             float end = Mathf.Min(start + targetMetres, DrivingRoute.Length - 20);
+            DenseRouteDiagnosticAdmission.RecordInterval(start,end,targetMetres,DrivingRoute.Length);
             if(international)Require(DrivingRoute.Region.countryCode=="NL"&&end-start>=480,"International traversal requires a complete Dutch driving route");
             if(international&&targetMetres>500)foreach(var traffic in FindObjectsByType<TrafficCar>(FindObjectsSortMode.None))traffic.gameObject.SetActive(false);
             if(international){var ui=FindFirstObjectByType<DrivingUI>();typeof(DrivingNavigation).GetProperty("Current").SetValue(ui.Navigation,new NavigationRoute(DrivingRoute.Points));session.World.AutomaticWorld.Renderer.SetPlannedRoute(ui.Navigation.Current.points);}
             began = Time.realtimeSinceStartupAsDouble;
             double nextProgress = 0, previousWall=began, previousFixed=Time.fixedTimeAsDouble;
             double simulationBegan=previousFixed;
+            if(sustained)
+            {
+                Require(!international,"Sustained population acceptance must retain ordinary traffic");
+                targetMetres=Mathf.Clamp(targetMetres,15000,20000);proofSpeed=Mathf.Min(proofSpeed,70*.44704f);
+                Require(DrivingRoute.Length-start-20>=targetMetres,"Sustained guide is too short for requested physical distance");end=start+targetMetres;
+                sustained.BeginPhysicalDrive();
+            }
+            if(ComparableRoadStudy.Active)
+            {
+                Require(endurance!=null&&!sustained&&!international,"Comparable study requires full ordinary road benchmark");
+                studyDriver=ComparableRoadStudy.CreateDriver(session);
+                if(StigRoadPractice.Requested)
+                {
+                    var practice=StigRoadPractice.Run(session,DrivingRoute,endurance,studyDriver);
+                    while(practice.MoveNext())yield return practice.Current;
+                    yield break;
+                }
+                studyTelemetry=gameObject.AddComponent<StigRoadStudyTelemetry>();studyTelemetry.Bind(session,studyDriver);
+            }
+            terrainSideEvidence=TerrainSideEvidence.BindIfRequested(this,session);
+            var tunnelLights=session.GetComponent<TunnelLightingController>();
+            traversalWallLimitSeconds=BenchmarkDrives.TraversalWallLimitSeconds(sustained?1800:BenchmarkDrives.BristolWye?7200:endurance!=null?3600:420,endurance!=null&&!sustained&&!international);
             var previousPosition=session.Car.Body.position;float previousProgress=start;
             while (true)
             {
+                if(ComparableRoadStudy.Active)BenchmarkDamageRepair.ThrowIfFailed();
                 double now=Time.realtimeSinceStartupAsDouble, fixedNow=Time.fixedTimeAsDouble;
+                if(sustained)Require(sustained.PlayerPoseRevisionChanges==0,"Actual roster reports a player placement during sustained physical travel");
+                if(tunnelLights)peakTunnelLights=Mathf.Max(peakTunnelLights,tunnelLights.ActiveLights);
                 float moved=Vector3.Distance(previousPosition,session.Car.Body.position);physicalDistance+=moved;
-                endurance?.Observe(moved,(float)(fixedNow-previousFixed),previousPosition);
+                if(terrainSideEvidence)terrainSideEvidence.ObservePhysicalDistance(physicalDistance);
+                if(sustained)Require(moved<=Mathf.Max(2,session.Car.AbsoluteSpeed*(float)(now-previousWall)*1.5f+2),"Discontinuous physical travel during sustained acceptance");
+
                 speedIntegral+=session.Car.Body.linearVelocity.magnitude*(float)(fixedNow-previousFixed);
+                if(driverIntervalSamples==0){firstDriverUnityFrame=Time.frameCount;firstDriverIntervalStartRealtime=previousWall;}
+                driverIntervalSamples++;lastDriverUnityFrame=Time.frameCount;lastDriverIntervalEndRealtime=now;
                 float frame=(float)((now-previousWall)*1000);worstFrame=Mathf.Max(worstFrame,frame);if(frame>100)slowFrames++;
                 drivingWall=now-began;drivingSimulation=fixedNow-simulationBegan;
-                previousPosition=session.Car.Body.position;previousFixed=fixedNow;previousWall=now;
+
                 float progress = ClosestNear(DrivingRoute,endurance!=null?new Vector3(session.Car.Body.position.x,0,session.Car.Body.position.z):session.Car.Body.position,previousProgress,Mathf.Max(25,session.Car.AbsoluteSpeed*.2f+10));
-                previousProgress=progress;
+                endurance?.Observe(moved,(float)(fixedNow-previousFixed),previousPosition,progress);
+                DenseRouteDiagnosticAdmission.ObserveStation(progress);
+                previousPosition=session.Car.Body.position;previousFixed=fixedNow;previousWall=now;
+                previousProgress=progress;if(studyTelemetry){studyTelemetry.Station=progress;Require(!studyTelemetry.HoldExceeded,"Stationary road-study hold exceeded600seconds; raw heartbeat and hold classification retained");}
                 drivenMetres = progress - start;
                 if (international?physicalDistance>=targetMetres&&drivenMetres>=targetMetres-20:progress>=end) break;
-                Require(Time.realtimeSinceStartupAsDouble - began < (endurance!=null?3600:420), "Human-input vehicle traversal stalled");
+                BenchmarkDrives.RequireTraversalWallRemaining(Time.realtimeSinceStartupAsDouble - began,traversalWallLimitSeconds);
                 Require(session.Car.Damage < .1f, "Beta vehicle hit generated geometry");
-                float lookAhead=Mathf.Max(12,session.Car.AbsoluteSpeed*.8f+6);
+                float lookAhead=studyDriver!=null?studyDriver.LookAheadMetres(session.Car.AbsoluteSpeed):Mathf.Max(12,session.Car.AbsoluteSpeed*.8f+6);
                 var aim = DrivingRoute.At(progress + lookAhead, DrivingRoute.LaneOffset(progress));
                 bool aimReady=endurance==null||endurance.Aim(progress+lookAhead,out aim);
                 var local = session.Car.transform.InverseTransformPoint(aim);
                 diagnosticProgress=progress;diagnosticLookAhead=lookAhead;diagnosticLane=DrivingRoute.LaneOffset(progress);diagnosticAim=aim;diagnosticAimLocal=local;
                 float angle = Mathf.Atan2(2 * session.Car.Metrics.Wheelbase * local.x, Mathf.Max(1, local.x * local.x + local.z * local.z)) * Mathf.Rad2Deg;
                 session.Input.Steer = Mathf.Clamp(angle / Mathf.Lerp(30, 10, Mathf.Clamp01(session.Car.AbsoluteSpeed / 48)), -1, 1);
-                float targetSpeed = aimReady?(endurance!=null?BenchmarkEndurance.TargetMph(progress)*.44704f:Mathf.Min(proofSpeed, session.Limit / 2.2369363f)):0;
+                float targetSpeed = aimReady?(endurance!=null&&!sustained?BenchmarkEndurance.TargetMph(progress)*.44704f:Mathf.Min(proofSpeed, session.Limit / 2.2369363f)):0;
                 foreach(float ahead in new[]{16f,32f,64f})
                 {
                     float bend=Vector3.Angle(DrivingRoute.Forward(progress+2),DrivingRoute.Forward(progress+ahead))*Mathf.Deg2Rad;
                     if(bend>.01f)targetSpeed=Mathf.Min(targetSpeed,Mathf.Sqrt((endurance!=null?4.5f:2.8f)*ahead/bend));
                 }
+                if(ComparableRoadStudy.Active)targetSpeed=Mathf.Min(targetSpeed,endurance.StigPreviewTarget(progress));
+                else if(BenchmarkDrives.BristolWye)targetSpeed=Mathf.Min(targetSpeed,BenchmarkCornerSpeed(DrivingRoute,progress));
                 if(international&&Vector3.Angle(DrivingRoute.Forward(progress+3),DrivingRoute.Forward(progress+16))>30)targetSpeed=Mathf.Min(targetSpeed,3);
                 int aheadCars=0,opposingCars=0;peakDrivingMph=Mathf.Max(peakDrivingMph,session.Car.AbsoluteSpeed*2.23694f);
                 foreach (var traffic in FindObjectsByType<TrafficCar>(FindObjectsSortMode.None))
                 {
                     var relative = session.Car.transform.InverseTransformPoint(traffic.PhysicsPosition);
                     if(!traffic.Police&&!traffic.ManagedPolice&&relative.z>25&&relative.z<900){aheadCars++;if(Vector3.Dot(traffic.transform.forward,session.Car.transform.forward)<-.5f)opposingCars++;}
-                    if (relative.z > 0 && relative.z < 25 && Mathf.Abs(relative.x) < 1.9f && Mathf.Abs(relative.y) < 2)
+                    if (studyDriver==null && relative.z > 0 && relative.z < 25 && Mathf.Abs(relative.x) < 1.9f && Mathf.Abs(relative.y) < 2)
                         targetSpeed = Mathf.Min(targetSpeed, Mathf.Max(0, (relative.z - 8) / 1.8f));
                 }
                 if(session.Car.AbsoluteSpeed*2.23694f>=55){fastTrafficFrames++;if(aheadCars>0)fastAheadTrafficFrames++;if(opposingCars>0)fastOpposingFrames++;}
                 if(BenchmarkDrives.Active&&targetSpeed<.1f&&session.Car.AbsoluteSpeed<.25f&&!session.Car.StreamingBrake)benchmarkTrafficWait+=Time.unscaledDeltaTime;else benchmarkTrafficWait=0;
-                Require(benchmarkTrafficWait<30,"Benchmark traffic blocked progress for 30 seconds while road coverage was ready");
-                diagnosticTargetSpeed=targetSpeed;
-                session.Input.Throttle = session.Car.AbsoluteSpeed < targetSpeed ? (endurance!=null?1f:.4f) : 0;
-                session.Input.Brake = session.Car.AbsoluteSpeed > targetSpeed + .5f ? .4f : 0;
+                Require(benchmarkTrafficWait<(ComparableRoadStudy.Active?600:30),"Benchmark traffic blocked progress while road coverage was ready; delay retained");
+                var bodyForward=Vector3.ProjectOnPlane(session.Car.transform.forward,Vector3.up).normalized;
+                var routeForward=DrivingRoute.PlanarForward(progress);
+                var lanePoint=DrivingRoute.At(progress,DrivingRoute.LaneOffset(progress));
+                bool laneReady=endurance==null||endurance.TryLane(progress,out lanePoint);
+                var laneRight=Vector3.Cross(Vector3.up,routeForward).normalized;
+                float span=Mathf.Max(2,session.Car.Metrics.Wheelbase);
+                float routeCurvature=Vector3.SignedAngle(DrivingRoute.PlanarForward(progress-span),DrivingRoute.PlanarForward(progress+span),Vector3.up)*Mathf.Deg2Rad/(2*span);
+                var planarVelocity=Vector3.ProjectOnPlane(session.Car.Body.linearVelocity,Vector3.up);
+                diagnosticHeadingError=Vector3.SignedAngle(bodyForward,routeForward,Vector3.up)*Mathf.Deg2Rad;
+                diagnosticLateralError=Vector3.Dot(session.Car.Body.position-lanePoint,laneRight);
+                diagnosticRouteCurvature=routeCurvature;
+                diagnosticSideslip=planarVelocity.sqrMagnitude>1?Vector3.SignedAngle(bodyForward,planarVelocity,Vector3.up)*Mathf.Deg2Rad:0;
+                if(studyDriver==null)diagnosticCornerControl=cornerExitControl.Step(new QaCornerExitControl.Sample{
+                    PreviewTarget=aimReady&&laneReady?targetSpeed:0,Speed=session.Car.AbsoluteSpeed,
+                    HeadingError=diagnosticHeadingError,LateralError=diagnosticLateralError,
+                    YawRate=session.Car.Body.angularVelocity.y,RouteCurvature=routeCurvature,
+                    SteeringCurvature=Mathf.Tan(session.Car.Steering*Mathf.Deg2Rad)/session.Car.Metrics.Wheelbase,
+                    RearSlip=Mathf.Max(Mathf.Abs(session.Car.WheelSlip[0]),Mathf.Abs(session.Car.WheelSlip[2])),Sideslip=diagnosticSideslip,
+                    LateralAcceleration=3.5f*Mathf.Max(.01f,session.Car.Grip),
+                    DeltaSeconds=Time.unscaledDeltaTime,MaximumThrottle=endurance!=null?1f:.4f});
+                diagnosticTargetSpeed=diagnosticCornerControl.Target;
+                session.Input.Throttle=diagnosticCornerControl.Throttle;
+                session.Input.Brake=diagnosticCornerControl.Brake;
+                if(studyDriver!=null)
+                {
+                    studyDriver.Step(session,aim,targetSpeed,aimReady&&laneReady,diagnosticHeadingError,diagnosticLateralError,routeCurvature,diagnosticSideslip,Time.unscaledDeltaTime,0,endurance?.TrafficPreview,endurance?.TrafficRoute);
+                    diagnosticTargetSpeed=(float)studyDriver.LastCommand.Target;
+                }
                 stuckSeconds=session.Input.Throttle>.2f&&session.Car.AbsoluteSpeed<.25f&&session.World.AutomaticWorld.PreparationSpeedLimitMph>5&&!session.Car.StreamingBrake&&!session.Car.ParkingBrakeApplied?stuckSeconds+Time.unscaledDeltaTime:0;
-                if(stuckSeconds>20){File.WriteAllText(Path.Combine(SinglePlayerBeta.VerificationOutput,"stalled-diagnostics.json"),DriverDiagnostic().ToString());throw new IOException("QA physical driver stalled under throttle; inspect stalled-diagnostics.json");}
+                if(stuckSeconds>(ComparableRoadStudy.Active?600:20)){File.WriteAllText(Path.Combine(SinglePlayerBeta.VerificationOutput,"stalled-diagnostics.json"),DriverDiagnostic().ToString());throw new IOException("QA physical driver stalled under throttle; inspect stalled-diagnostics.json");}
                 if (!session.Car.Grounded && Time.realtimeSinceStartupAsDouble - began > 2) airborneSeconds += Time.unscaledDeltaTime;
                 if (Time.realtimeSinceStartupAsDouble >= nextProgress)
                 { nextProgress = Time.realtimeSinceStartupAsDouble + .5; Progress("driving", drivenMetres.ToString("F1") + " metres"); }
@@ -293,7 +397,13 @@ namespace EarthUnscripted
             }
             session.Input.Throttle = 0; session.Input.Brake = 1; session.Input.Steer = 0;
             session.Input.enabled = true;
-            if(endurance!=null)Require(endurance.Qualified,"Endurance route finished without required speed/building/over-and-under bridge coverage; inspect enduranceCoverage");
+            if(sustained)
+            {
+                sustained.EndPhysicalDrive("requested physical drive completed; action and encounter coverage remain separately reported");
+                Require(session.Car.Damage<.1f&&physicalDistance>=targetMetres*.98f&&Mathf.Abs(physicalDistance-speedIntegral)<=Mathf.Max(10,physicalDistance*.03f)&&sustained.ActualRosterSamples>0&&sustained.PlayerPoseRevisionChanges==0,"Sustained physical distance or actual roster ownership did not qualify");
+            }
+            if(studyTelemetry)Require(studyTelemetry.EvidenceValid,"Comparable study physical trace/fullscreen/knowledge identity failed");
+            if(endurance!=null&&!sustained)Require(endurance.Qualified,"Endurance route finished without required speed/building/over-and-under bridge coverage; inspect enduranceCoverage");
             Require(!session.Car.NetworkDriven && airborneSeconds < .1f, "Normal vehicle support failed");
             session.Network.Host(); session.Network.Join("127.0.0.1");
             lanRefused = !session.Network.Active && !session.Network.Hosting;
@@ -355,6 +465,7 @@ namespace EarthUnscripted
 
         void Progress(string stage, string status)
         {
+            if(DriveTimeOnlyMode.Enabled&&stage=="driving")return;
             JObject snapshot=stage=="driving"?DriverDiagnostic():null;
             if(snapshot!=null){snapshot["realtimeSeconds"]=Time.realtimeSinceStartupAsDouble;driverHistory.Add(snapshot);if(driverHistory.Count>64)driverHistory.RemoveAt(0);}
             File.WriteAllText(Path.Combine(SinglePlayerBeta.VerificationOutput, "progress.json"),
@@ -368,7 +479,7 @@ namespace EarthUnscripted
             var car=session.Car;var contacts=new JArray();
             for(int wheel=0;wheel<4;wheel++)contacts.Add(new JObject{["grounded"]=car.WheelGrounded[wheel],["surface"]=car.ContactSurfaceNames[wheel],["point"]=XYZ(car.ContactPoints[wheel]),["normal"]=XYZ(car.ContactNormals[wheel]),["slip"]=car.WheelSlip[wheel]});
             var nearby=new JArray();foreach(var collider in Physics.OverlapSphere(car.Body.position,5,~(1<<8),QueryTriggerInteraction.Ignore))if(nearby.Count<30)nearby.Add(new JObject{["name"]=collider.name,["aabbClosest"]=XYZ(collider.bounds.ClosestPoint(car.Body.position))});
-            return new JObject{["progress"]=diagnosticProgress,["routeLength"]=DrivingRoute.Length,["routeForward"]=XYZ(DrivingRoute.PlanarForward(diagnosticProgress)),["bodyPosition"]=XYZ(car.Body.position),["bodyEuler"]=XYZ(car.Body.rotation.eulerAngles),["bodyForward"]=XYZ(car.transform.forward),["velocity"]=XYZ(car.Body.linearVelocity),["angularVelocity"]=XYZ(car.Body.angularVelocity),["steerInput"]=session.Input.Steer,["wheelSteeringDegrees"]=car.Steering,["throttle"]=session.Input.Throttle,["brake"]=session.Input.Brake,["lookAhead"]=diagnosticLookAhead,["laneOffset"]=diagnosticLane,["aim"]=XYZ(diagnosticAim),["aimLocal"]=XYZ(diagnosticAimLocal),["targetMps"]=diagnosticTargetSpeed,["readinessSpeedLimitMph"]=float.IsInfinity(session.World.AutomaticWorld.PreparationSpeedLimitMph)?-1:session.World.AutomaticWorld.PreparationSpeedLimitMph,["supportedAhead"]=session.World.AutomaticWorld.SupportedAheadMetres,["coverageReason"]=session.World.AutomaticWorld.CoverageReason,["streamingBrake"]=car.StreamingBrake,["road"]=session.CurrentRoad?.id,["roadSource"]=session.CurrentRoad?.NativeSourceWay,["lastImpact"]=car.LastImpactObject,["collisionContactEvents"]=JArray.FromObject(car.DiagnosticContactEvents),["contacts"]=contacts,["nearbyColliders"]=nearby};
+            return new JObject{["progress"]=diagnosticProgress,["routeLength"]=DrivingRoute.Length,["routeForward"]=XYZ(DrivingRoute.PlanarForward(diagnosticProgress)),["bodyPosition"]=XYZ(car.Body.position),["bodyEuler"]=XYZ(car.Body.rotation.eulerAngles),["bodyForward"]=XYZ(car.transform.forward),["velocity"]=XYZ(car.Body.linearVelocity),["angularVelocity"]=XYZ(car.Body.angularVelocity),["steerInput"]=session.Input.Steer,["wheelSteeringDegrees"]=car.Steering,["throttle"]=session.Input.Throttle,["brake"]=session.Input.Brake,["lookAhead"]=diagnosticLookAhead,["laneOffset"]=diagnosticLane,["aim"]=XYZ(diagnosticAim),["aimLocal"]=XYZ(diagnosticAimLocal),["targetMps"]=diagnosticTargetSpeed,["qaCornerControl"]=new JObject{["headingErrorRadians"]=diagnosticHeadingError,["laneErrorMetres"]=diagnosticLateralError,["routeCurvature"]=diagnosticRouteCurvature,["sideslipRadians"]=diagnosticSideslip,["yawResidual"]=diagnosticCornerControl.YawResidual,["stabilityBudget"]=diagnosticCornerControl.StabilityBudget,["lateralUtilization"]=diagnosticCornerControl.LateralUtilization,["heldCornerMps"]=float.IsPositiveInfinity(diagnosticCornerControl.HeldCornerSpeed)?-1:diagnosticCornerControl.HeldCornerSpeed,["holdingCorner"]=diagnosticCornerControl.HoldingCorner},["readinessSpeedLimitMph"]=float.IsInfinity(session.World.AutomaticWorld.PreparationSpeedLimitMph)?-1:session.World.AutomaticWorld.PreparationSpeedLimitMph,["supportedAhead"]=session.World.AutomaticWorld.SupportedAheadMetres,["readinessFailure"]=session.World.AutomaticWorld.ReadinessFailure==null?JValue.CreateNull():JObject.Parse(JsonUtility.ToJson(session.World.AutomaticWorld.ReadinessFailure)),["coverageReason"]=session.World.AutomaticWorld.CoverageReason,["streamingBrake"]=car.StreamingBrake,["road"]=session.CurrentRoad?.id,["roadSource"]=session.CurrentRoad?.NativeSourceWay,["lastImpact"]=car.LastImpactObject,["collisionContactEvents"]=JArray.FromObject(car.DiagnosticContactEvents),["contacts"]=contacts,["nearbyColliders"]=nearby};
         }
 
         // The worker acquisition guide may prepend a short lateral connector
@@ -387,14 +498,27 @@ namespace EarthUnscripted
             return nearest;
         }
 
-        // Test-driver stationing is continuous across route loops. A nearest
-        // point elsewhere on the guide cannot count as physical travel.
+        // Anticipate future local bends and brake before arriving at the corner.
+        public static float BenchmarkCornerSpeed(RoutePath route,float station)
+        {
+            float target=120*.44704f;
+            for(float ahead=0;ahead<=300;ahead+=8)
+            {
+                float bend=Vector3.Angle(route.PlanarForward(station+ahead),route.PlanarForward(station+ahead+12))*Mathf.Deg2Rad;
+                if(bend<.01f)continue;float corner=Mathf.Sqrt(3.5f*12/bend);
+                target=Mathf.Min(target,Mathf.Sqrt(corner*corner+2*3.2f*Mathf.Max(0,ahead-12)));
+            }
+            return target;
+        }
+        // A future loop crossing cannot stand in for real physical travel.
         public static float ClosestNear(RoutePath route,Vector3 point,float previous,float ahead)
         {
             float low=Mathf.Max(0,previous-8),high=Mathf.Min(route.Length,previous+ahead),best=float.PositiveInfinity,result=previous;
-            for(int i=1;i<route.Points.Length;i++)
+            int left=1,right=route.Points.Length-1;
+            while(left<right){int mid=(left+right)/2;if(route.DistanceAtPoint(mid)<low)left=mid+1;else right=mid;}
+            for(int i=left;i<route.Points.Length;i++)
             {
-                float a=route.DistanceAtPoint(i-1),b=route.DistanceAtPoint(i);if(b<low||a>high||b-a<.0001f)continue;
+                float a=route.DistanceAtPoint(i-1),b=route.DistanceAtPoint(i);if(a>high)break;if(b<low||b-a<.0001f)continue;
                 var delta=route.Points[i]-route.Points[i-1];float f=Mathf.Clamp(Vector3.Dot(point-route.Points[i-1],delta)/Mathf.Max(.0001f,delta.sqrMagnitude),Mathf.Clamp01((low-a)/(b-a)),Mathf.Clamp01((high-a)/(b-a)));
                 float gap=(point-(route.Points[i-1]+delta*f)).sqrMagnitude;if(gap<best){best=gap;result=Mathf.Lerp(a,b,f);}
             }
@@ -406,12 +530,25 @@ namespace EarthUnscripted
 
         void Finish(bool passed, string error)
         {
+            if(passed&&ComparableRoadStudy.Active)
+            {
+                try{BenchmarkDamageRepair.ThrowIfFailed();}
+                catch(Exception repairError){passed=false;error="Benchmark damage evidence failed: "+repairError.Message;}
+            }
+            if(passed)
+            {
+                try{if(TerrainSideEvidenceAdmission.Requested){if(!terrainSideEvidence)throw new IOException("Terrain side observer was not bound");terrainSideEvidence.RequireComplete();}}
+                catch(Exception evidenceError){passed=false;error="Terrain side evidence incomplete: "+evidenceError.Message;}
+            }
+            if(sustained)sustained.EndPhysicalDrive(passed?"driver completed":"driver failed: "+error);
             if(passed&&Array.IndexOf(Environment.GetCommandLineArgs(),"-earthUnscriptedBetaInternational")>=0)
                 File.WriteAllText(Path.Combine(SinglePlayerBeta.DataRoot,"shared-progress-proof.json"),new JObject{["activeId"]=session.Profile.garage.activeId,["credits"]=session.Economy.Credits}.ToString());
             var art = FindFirstObjectByType<AutomaticScenery>();
             File.WriteAllText(Path.Combine(SinglePlayerBeta.VerificationOutput,"traffic-census.json"),new JObject{{"peakMph",peakDrivingMph},{"framesAt55MphOrAbove",fastTrafficFrames},{"fastFramesWithTrafficAhead",fastAheadTrafficFrames},{"fastFramesWithOpposingTrafficAhead",fastOpposingFrames}}.ToString());
             File.WriteAllText(Path.Combine(SinglePlayerBeta.VerificationOutput, "result.json"), new JObject
             {
+                ["benchmarkDamageRepair"]=ComparableRoadStudy.Active?BenchmarkDamageRepair.Diagnostic():null,
+                ["comparableConditioning"]=studyConditioning,["comparableRoadStudy"]=studyTelemetry?studyTelemetry.End(passed?"completed":"failed: "+error):null,
                 ["passed"] = passed, ["error"] = error, ["runtimeErrors"] = JArray.FromObject(errors),["driverDiagnostic"]=DriverDiagnostic(),["driverHistory"]=driverHistory,
                 ["bundleIdentifier"] = Application.identifier, ["version"] = Application.version,
                 ["normalHumanVehicle"] = session && session.Car && !session.Car.NetworkDriven,
@@ -419,14 +556,20 @@ namespace EarthUnscripted
                 ["nativeGeometryReuseAndBoundsPassed"] = geometryReusePassed,
                 ["distanceMetres"] = drivenMetres,
                 ["bridgeColliderChecks"]=bridgeChecks,["unpublishedBridgeSamples"]=unpublishedBridgeSamples,["initialGuideAlignmentMetres"]=guideStartAdjustment,["requestedStartStationMetres"]=requestedStartStation,["physicalDistanceMetres"]=physicalDistance,["speedIntegralMetres"]=speedIntegral,
+                ["traversalWallLimitSeconds"]=traversalWallLimitSeconds>0?(JToken)new JValue(traversalWallLimitSeconds):JValue.CreateNull(),
                 ["drivingWallSeconds"]=drivingWall,["drivingSimulationSeconds"]=drivingSimulation,
+                ["frameWindowDefinition"]="Actual physical-driver coroutine resume-to-resume wall intervals after traversal setup, ending at final progress observation. Excludes earlier boot/ready-view/setup and later QA export. Boundaries differ from LateUpdate telemetry; neither maximum replaces the other.",
+                ["firstMeasuredUnityFrame"]=firstDriverUnityFrame,["lastMeasuredUnityFrame"]=lastDriverUnityFrame,["intervalSamples"]=driverIntervalSamples,
+                ["firstIntervalStartRealtimeSeconds"]=firstDriverIntervalStartRealtime,["lastIntervalEndRealtimeSeconds"]=lastDriverIntervalEndRealtime,
                 ["worstFrameMilliseconds"]=worstFrame,["framesOver100ms"]=slowFrames, ["airborneSeconds"] = airborneSeconds,
-                ["enduranceCoverage"]=endurance?.Report(),["damage"] = session && session.Car ? session.Car.Damage : -1,["benchmarkTrafficBlockedSeconds"]=benchmarkTrafficWait,
+                ["acceptanceKind"]=sustained?"sustained physical driver; feature/action coverage separately qualified":"benchmark or ordinary smoke",["sustainedAcceptance"]=sustained?sustained.Report():null,["sustainedAcceptanceScope"]="Explicit normal-population driver only; radio/garage/swap/police coverage is separate and missing observations never become a full acceptance pass",["peakTunnelLights"]=peakTunnelLights,["enduranceCoverage"]=endurance?.Report(),["damage"] = session && session.Car ? session.Car.Damage : -1,["benchmarkTrafficBlockedSeconds"]=benchmarkTrafficWait,
                 ["lanRefused"] = lanRefused, ["careerSavedAndRead"] = careerPassed,
                 ["profilePath"] = PlayerProfile.StoragePath, ["careerFolder"] = CareerStorage.Folder,
                 ["dataRoot"] = SinglePlayerBeta.DataRoot, ["persistentDataPath"] = Application.persistentDataPath,
                 ["treeRecords"] = art ? art.AvailableTrees : 0
             }.ToString());
+            if(!passed && session && session.Car) session.Car.ExportCollisionGeometryEvidence();
+            DenseRouteDiagnosticAdmission.CaptureEnd(passed,error);
             BenchmarkDrives.Complete(session,passed,error);
             Application.Quit(passed ? 0 : 3);
         }

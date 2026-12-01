@@ -25,6 +25,7 @@ def road_graph(models,major_only=False,route_policy=None,forecast_only=False):
     for model in models:
         for feature in model['features']:
             if feature['category']!='road':continue
+            if not forecast_only and feature.get('motorcarRoutingForbidden',False):continue
             if major_only and feature['kind'] not in ['primary','primary_link','trunk','trunk_link','motorway','motorway_link']:continue
             reference=set(feature['ref'].split(';'))
             if route_policy and route_policy.get('allowedRefs'):
@@ -66,6 +67,10 @@ def road_graph(models,major_only=False,route_policy=None,forecast_only=False):
     return nodes,graph,preferred,a470,limits,limit_sources,motorway,edge_features
 
 
+class NoRoadBinding(ValueError):
+    """Valid prepared graph has no usable entry near this position."""
+
+
 def search(nodes,graph,start,heading=None,limit=float('inf'),binding_distance=8.):
     position=(start['x'],start['z'])
     # Adjacent cores can clip/resample the same source way at different
@@ -79,7 +84,7 @@ def search(nodes,graph,start,heading=None,limit=float('inf'),binding_distance=8.
         if heading is not None:
             edges=[edge for edge in edges if np.dot((np.asarray(edge[0])-node)/edge[2],heading)>=-.2]
         if edges:entries.append(node)
-    if not entries:raise ValueError('Current position does not bind a forward road')
+    if not entries:raise NoRoadBinding('Current position does not bind a forward road')
     # Remote X/Z starts have no measured Y yet (the client uses zero). Do not
     # select a lower deck merely because that placeholder is closer to it.
     # A real tyre/body-height hint remains authoritative when it matches a
@@ -109,17 +114,26 @@ def guide(model,start,heading,destination,context_models=None):
     context halo. It avoids guessing a future tile by projecting a straight ray.
     """
     human_initial=bool(destination.get('initialHumanGuide'))
+    if human_initial and model.get('mapDataCoverage',{}).get('mappedRoadFeatures')==0:
+        from terrain_starts import orientation
+        return orientation(model,start,heading)
     nodes,graph,preferred,a470,limits,limit_sources,motorway,edge_features=road_graph(context_models or [model],major_only=not human_initial,route_policy=destination if destination.get('localGoal') else None)
     if human_initial:preferred=set(nodes)
     heading=np.asarray(heading,dtype=float);heading/=max(1e-8,np.linalg.norm(heading))
     snapped_initial=False
     try:entry,best,physical,previous=search(nodes,graph,start,heading)
-    except ValueError:
+    except NoRoadBinding:
         if not human_initial:raise
         # A human can save on a railway, beach, verge or car park. Acquire the
         # surrounding world using a nearby legal-road guide; never invent a
         # traversable road from the saved off-road position to that guide.
-        entry,best,physical,previous=search(nodes,graph,start,None,binding_distance=256.)
+        try:entry,best,physical,previous=search(nodes,graph,start,None,binding_distance=256.)
+        except NoRoadBinding:
+            # A complete sparse map can contain roads kilometres away. Human
+            # off-road placement needs only an honest sampled orientation, not
+            # a fabricated road connection or permission for automated driving.
+            from terrain_starts import orientation
+            return orientation(model,start,heading,allow_offroad=True)
         snapped_initial=True
     inside=lambda node:model['coreMinX']+8<=node[0]<=model['coreMaxX']-8 and model['coreMinZ']+8<=node[1]<=model['coreMaxZ']-8
     # A prepared core is an ownership boundary, not a routing boundary. At a

@@ -41,8 +41,8 @@ namespace EarthUnscripted.NewbridgePrototype
     {
      var segment=new Segment{feature=feature,a=feature.points[i-1],b=feature.points[i],centreA=feature.points[i-1],centreB=feature.points[i],pointIndex=i,station=station};
      station+=Vector2.Distance(new Vector2(segment.a.x,segment.a.z),new Vector2(segment.b.x,segment.b.z));
-     if(feature.category=="road"&&feature.roadCentreOffset!=0){segment.a+=Join(feature.points,i-1)*feature.roadCentreOffset;segment.b+=Join(feature.points,i)*feature.roadCentreOffset;}
-     float margin=feature.width*.5f+12;
+     if(feature.category=="road"&&(feature.roadCentreOffset!=0||LaneProfile.Has(feature))){segment.a+=Join(feature.points,i-1)*LaneProfile.CentreAt(feature,feature.points[i-1]);segment.b+=Join(feature.points,i)*LaneProfile.CentreAt(feature,feature.points[i]);}
+     float margin=(LaneProfile.Has(feature)?LaneProfile.MaximumReach(feature):feature.width*.5f)+12;
      if(cell.x<Mathf.FloorToInt((Mathf.Min(segment.a.x,segment.b.x)-margin)/SegmentCellSize)||cell.x>Mathf.FloorToInt((Mathf.Max(segment.a.x,segment.b.x)+margin)/SegmentCellSize)||
         cell.y<Mathf.FloorToInt((Mathf.Min(segment.a.z,segment.b.z)-margin)/SegmentCellSize)||cell.y>Mathf.FloorToInt((Mathf.Max(segment.a.z,segment.b.z)+margin)/SegmentCellSize))continue;
      string identity=feature.sourceId??feature.id;

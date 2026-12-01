@@ -43,6 +43,7 @@ namespace EarthUnscripted
         public byte[] TexturePng;
         public VehiclePackEngineAudio EngineAudio;
         public VehiclePackWipers Wipers;
+        public Dictionary<string,Vector3> LampAnchors;
     }
 
     /// <summary>Data-only .eucar ZIP reader. Parsing runs off the Unity thread;
@@ -118,6 +119,7 @@ namespace EarthUnscripted
                 Require(width > 0 && height > 0 && width <= 2048 && height <= 2048, "Texture must fit within 2048 × 2048 pixels.");
                 pack.TexturePng = texture;
             }
+            pack.LampAnchors = ReadLampAnchors(manifest);
             pack.Wipers = ReadWipers(manifest);
             ReadGeometry(pack, Json(files["mesh.json"]));
             if(pack.Materials.Any(material=>material.Finish!=null))RequireFeature(manifest,"layered-candy-paint-v1");
@@ -126,6 +128,20 @@ namespace EarthUnscripted
             pack.EngineAudio = ReadEngineAudio(manifest, files);
             pack.Settings.SupportsPaint=pack.Parts.Any(part=>pack.Materials[part.Material].Paint);
             return pack;
+        }
+        static Dictionary<string,Vector3> ReadLampAnchors(JObject manifest)
+        {
+            if(manifest["lampAnchors"]==null)return null;
+            Require(manifest["lampAnchors"] is JObject,"lampAnchors must be an object");
+            var result=new Dictionary<string,Vector3>();
+            var allowed=new HashSet<string>{"headLeft","headRight","sideLeft","sideRight","reverseLeft","reverseRight","indicatorFrontLeft","indicatorFrontRight","indicatorRearLeft","indicatorRearRight","tailLeft","tailRight"};
+            foreach(var property in ((JObject)manifest["lampAnchors"]).Properties())
+            {
+                Require(allowed.Contains(property.Name),"Unknown lamp anchor");
+                var a=property.Value as JArray;Require(a!=null&&a.Count==3,"Lamp anchor must contain x,y,z metres");
+                result.Add(property.Name,new Vector3(Value(a[0],-2,2),Value(a[1],0,3),Value(a[2],-5,5)));
+            }
+            return result;
         }
         static void RequireFeature(JObject manifest,string name)
         {
@@ -220,7 +236,7 @@ namespace EarthUnscripted
                 Require(feature.Type == JTokenType.String, "Pack feature requirement must be text.");
                 string name = (string)feature;
                 Require(Regex.IsMatch(name, @"\A[a-z][a-z0-9-]{0,63}\z") && seen.Add(name), "Invalid or duplicate feature requirement.");
-                Require(name == "engine-audio-pcm-v1" || name == "engine-audio-response-v1" || name == "engine-audio-rpm-bank-v1" || name == "tyre-surface-audio-v1" || name == "layered-candy-paint-v1" || name == "authored-wipers-v1",
+                Require(name == VehicleSetupPackHardware.Feature || name == Core.Formula3Reference.Feature || name == "engine-audio-pcm-v1" || name == "engine-audio-response-v1" || name == "engine-audio-rpm-bank-v1" || name == "tyre-surface-audio-v1" || name == "layered-candy-paint-v1" || name == "authored-wipers-v1",
                     "This vehicle pack requires a newer game build with feature: " + name);
             }
         }
@@ -245,6 +261,14 @@ namespace EarthUnscripted
         {
             var p = json["physics"] as JObject;
             Require(p != null, "Missing physics settings.");
+            bool formula3=(string)p["mechanicalProfile"]==Core.Formula3Reference.Profile;
+            Require(p["mechanicalProfile"]==null||formula3,"Unsupported mechanical profile.");
+            if(formula3)
+            {
+                RequireFeature(json,Core.Formula3Reference.Feature);
+                Require(id==Core.Formula3Reference.PackId,"F3 reference profile requires its stable pack identity.");
+            }
+            Require(id!=Core.Formula3Reference.PackId||formula3,"F3 pack cannot fall back to generic road mechanics.");
             var s = new ImportedVehicleSettings
             {
                 Id = id, Name = Text(json, "name", 80), Version = Text(json, "version", 32), Revision = Integer(json, "revision", 1, 1000000), Price = Integer(json, "priceCredits", 0, 1000000),
@@ -252,14 +276,17 @@ namespace EarthUnscripted
                 Grip = Number(p, "gripFactor", .5f, 2), OffroadGrip = Number(p, "offroadGripFactor", .3f, 2), FrontDriveFraction = Number(p, "frontDriveFraction", 0, 1),
                 BodyWidth = Number(p, "bodyWidth", .8f, 2.8f), Track = Number(p, "track", 1, 2.8f), Wheelbase = Number(p, "wheelbase", 1.6f, 4),
                 WheelRadius = Number(p, "wheelRadius", .22f, .8f), TyreWidth = Number(p, "tyreWidth", .15f, .8f),
-                AnchorY = Number(p, "suspensionAnchorY", .2f, 1.4f), RayLength = Number(p, "suspensionRayLength", .3f, 1.8f), Travel = Number(p, "suspensionTravel", .1f, .8f),
-                SpringRate = Number(p, "springNewtonsPerMetre", 20000, 100000), DamperRate = Number(p, "damperNewtonSecondsPerMetre", 1000, 12000),
+                AnchorY = Number(p, "suspensionAnchorY", .2f, 1.4f), RayLength = Number(p, "suspensionRayLength", .3f, 1.8f), Travel = Number(p, "suspensionTravel", formula3?.04f:.1f, .8f),
+                SpringRate = Number(p, "springNewtonsPerMetre", 20000, formula3?220000:100000), DamperRate = Number(p, "damperNewtonSecondsPerMetre", 1000, 12000),
                 ColliderWidth = Number(p, "colliderWidth", .6f, 2.6f), ColliderLength = Number(p, "colliderLength", 1.8f, 5),
                 ColliderY = Number(p, "colliderCentreY", .2f, 1.3f), ColliderHeight = Number(p, "colliderHeight", .3f, 1.5f), RoofHeight = Number(p, "roofHeight", .8f, 2.5f),
                 CentreOfMassY = Number(p, "centreOfMassY", 0, .8f), CockpitX = Number(p, "cockpitX", -.8f, .8f),
                 CockpitY = Number(p, "cockpitY", .5f, 2.3f), CockpitZ = Number(p, "cockpitZ", -1.5f, 1.5f)
             };
             Require(Regex.IsMatch(s.Version, @"\A(?:0|[1-9][0-9]{0,3})\.(?:0|[1-9][0-9]{0,3})\.(?:0|[1-9][0-9]{0,3})\z"), "Pack version must use major.minor.patch, e.g. 1.0.0.");
+            s.MechanicalProfile=formula3?Core.Formula3Reference.Profile:"legacy";
+            if(p["setupControls"]!=null)RequireFeature(json,VehicleSetupPackHardware.Feature);
+            s.SetupHardware=VehicleSetupPackHardware.Read(p["setupControls"],formula3);
             s.StructuralStrength = OptionalNumber(p,"structuralStrength",1,.5f,3);
             s.SafeLandingSpeed = OptionalNumber(p,"safeLandingMetresPerSecond",5.5f,4,14);
             s.WadingDepth = OptionalNumber(p,"wadingDepthMetres",.35f,.2f,1.5f);
@@ -268,12 +295,17 @@ namespace EarthUnscripted
             s.TyreSoundProfile=(string)p["tyreSoundProfile"]??"auto";
             Require(new[]{"auto","road","slick","wet","all-terrain","offroad"}.Contains(s.TyreSoundProfile),"Unsupported tyre sound profile.");
             if(p["tyreSoundProfile"]!=null)RequireFeature(json,"tyre-surface-audio-v1");
-            Require(s.EngineLayout == "standard" || s.EngineLayout == "v8-crossplane" || s.EngineLayout == "flat4-aircooled", "Unsupported engine layout.");
+            Require(s.EngineLayout == "standard" || (formula3&&s.EngineLayout=="v6-na") || s.EngineLayout == "v8-crossplane" || s.EngineLayout == "flat4-aircooled", "Unsupported engine layout.");
             float staticCompression = s.Mass * 9.81f / (4 * s.SpringRate);
             Require(staticCompression < s.Travel * .8f && s.Travel < s.RayLength, "Suspension cannot support the stated mass.");
             float restRoot = s.RayLength - s.AnchorY - staticCompression;
-            Require(restRoot >= -.1f && restRoot <= 1.2f && s.ColliderY - s.ColliderHeight / 2 + restRoot >= .12f, "Chassis would intersect the ground at rest.");
+            Require(restRoot >= -.1f && restRoot <= 1.2f && s.ColliderY - s.ColliderHeight / 2 + restRoot >= (formula3?.025f:.12f), "Chassis would intersect the ground at rest.");
             Require(s.ColliderWidth <= s.BodyWidth && s.ColliderLength >= s.Wheelbase * .7f, "Chassis dimensions are inconsistent.");
+            if(formula3)
+            {
+                Require(s.Mass==Core.Formula3Reference.MassKg&&s.Power==1&&s.FrontDriveFraction==0&&s.EngineLayout=="v6-na"&&s.WheelObstacleContact,
+                    "F3 reference requires its declared mass, unscaled engine, RWD and physical wheel contact.");
+            }
             return s;
         }
         static void ReadGeometry(VehiclePack pack, JObject json)

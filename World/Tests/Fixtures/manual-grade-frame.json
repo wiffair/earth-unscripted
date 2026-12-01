@@ -1,0 +1,13 @@
+{
+  "identifier": "main-ce33d15a138769aa8453",
+  "name": "Risca \u00b7 real roads",
+  "epsg": 27700,
+  "origin_x": 323865.98116068623,
+  "origin_z": 190480.45052383386,
+  "provider": "britain",
+  "traffic_side": "left",
+  "height_origin": 34.0,
+  "vertical_datum": "Native source datum; legacy game vertical origin",
+  "world_crs": "+proj=eqc +lat_ts=51.607990000000 +lat_0=51.607990000000 +lon_0=-3.100810000000 +R=6378137 +units=m +no_defs +type=crs",
+  "country_code": "GB"
+}

@@ -6,6 +6,7 @@ namespace EarthUnscripted
     // Caller owns stationary/in-bay checks, car lock and atomic setup/repair commit.
     public sealed class RacePitCrewCandidate : MonoBehaviour
     {
+        public bool TyreWork=true;
         public RacePitTransaction Service {get;private set;}=new RacePitTransaction();
         Transform[] mechanics=new Transform[4],newTyres=new Transform[4],oldTyres=new Transform[4],arms=new Transform[4];
         Vector3[] homes=new Vector3[4],stations=new Vector3[4];bool initialized;float propRadius=.36f;
@@ -13,7 +14,7 @@ namespace EarthUnscripted
         {
             if(initialized)throw new System.InvalidOperationException("Crew already built");
             foreach(float v in new[]{track,wheelbase,tyreRadius,tyreWidth})if(float.IsNaN(v)||float.IsInfinity(v))throw new System.ArgumentOutOfRangeException();
-            if(track<1||track>3||wheelbase<2||wheelbase>5||tyreRadius<.2f||tyreRadius>.6f||tyreWidth<.1f||tyreWidth>.6f)throw new System.ArgumentOutOfRangeException();
+            if(track<1||track>3||wheelbase<1.6f||wheelbase>5||tyreRadius<.2f||tyreRadius>.8f||tyreWidth<.1f||tyreWidth>.8f)throw new System.ArgumentOutOfRangeException();
             propRadius=tyreRadius;initialized=true;var suit=Geometry.Material("Original crew navy",new Color(.08f,.19f,.30f));var rubber=Geometry.Material("Crew replacement rubber",new Color(.045f,.045f,.05f));var helmet=Geometry.Material("Crew helmet orange",new Color(.95f,.42f,.06f));
             for(int i=0;i<4;i++)
             {
@@ -31,7 +32,7 @@ namespace EarthUnscripted
         // Explicit anchor reconfiguration; never scales actors or moves garage geometry.
         public static Bounds EnvelopeForStations(Vector3[] work,Vector3[] home,float tyreRadius=.36f)
         {
-            if(work==null||home==null||work.Length!=4||home.Length!=4||float.IsNaN(tyreRadius)||float.IsInfinity(tyreRadius)||tyreRadius<.2f||tyreRadius>.6f)throw new System.ArgumentException("Four explicit work/home anchors and metric tyre radius required");
+            if(work==null||home==null||work.Length!=4||home.Length!=4||float.IsNaN(tyreRadius)||float.IsInfinity(tyreRadius)||tyreRadius<.2f||tyreRadius>.8f)throw new System.ArgumentException("Four explicit work/home anchors and metric tyre radius required");
             var bounds=new Bounds(work[0],Vector3.zero);
             foreach(var points in new[]{work,home})foreach(var point in points){foreach(float v in new[]{point.x,point.y,point.z})if(float.IsNaN(v)||float.IsInfinity(v)||Mathf.Abs(v)>20)throw new System.ArgumentException("Finite local service anchors within20m required");bounds.Encapsulate(point);}
             float reach=Mathf.Max(.55f,.48f+tyreRadius+.03f);var low=bounds.min-new Vector3(reach,0,reach);var high=bounds.max+new Vector3(reach,1.85f,reach);return new Bounds((low+high)*.5f,high-low);
@@ -58,8 +59,8 @@ namespace EarthUnscripted
                 mechanics[i].localRotation=Quaternion.Euler(0,i<2?90:-90,0);
                 mechanics[i].localScale=new Vector3(1,working?.72f:1,1);
                 arms[i].localRotation=Quaternion.Euler(working?Mathf.Sin(elapsed*18+i)*8:0,0,0);
-                newTyres[i].gameObject.SetActive(phase==RacePitPhase.Idle||phase==RacePitPhase.BringTyres||phase==RacePitPhase.RemoveWheels);
-                oldTyres[i].gameObject.SetActive(phase==RacePitPhase.FitWheels||phase==RacePitPhase.ReturnOldTyres||phase==RacePitPhase.Complete);
+                newTyres[i].gameObject.SetActive(TyreWork&&(phase==RacePitPhase.Idle||phase==RacePitPhase.BringTyres||phase==RacePitPhase.RemoveWheels));
+                oldTyres[i].gameObject.SetActive(TyreWork&&(phase==RacePitPhase.FitWheels||phase==RacePitPhase.ReturnOldTyres||phase==RacePitPhase.Complete));
             }
         }
     }

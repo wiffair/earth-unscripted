@@ -59,7 +59,7 @@ namespace EarthUnscripted
         
         static void Launch()
         {
-            if(SuppressAutomaticLaunch||System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-earthUnscriptedSingleSeatPhysicalProof")>=0)return;
+            if(SuppressAutomaticLaunch||RuntimeQaBrakingPhysicsProof.Requested||System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-earthUnscriptedSingleSeatPhysicalProof")>=0)return;
             // Explicit geometry-only native diagnostics own their scene and never
             // load a career or begin the normal world-preparation pipeline.
             if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-earthUnscriptedRoadGeometryProof")>=0)return;
@@ -87,9 +87,9 @@ namespace EarthUnscripted
             QualitySettings.vSyncCount=0;
             if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-earthUnscriptedSilent")>=0){AudioListener.volume=0;AudioListener.pause=true;}
             LoadingRenderBudget(false);EnsureBootClearingCamera();
-            try { ValidateScopedIsolationBeforeProfileLoad800(); } catch (System.Exception error) { FailBoot(error); return; }
+            try { ValidateScopedIsolationBeforeProfileLoad800(); FixedPavingResourceStartup.Configure(captureArguments); } catch (System.Exception error) { FailBoot(error); return; }
             bootTiming=BootTelemetry.Begin("profile-pending");using var bootAwake=BootTelemetry.Enter(bootTiming,"main.awake");
-            using(BootTelemetry.Measure("main.profile.load"))Profile=PlayerProfile.Load();if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-earthUnscriptedSwitchProof")>=0&&!FindAnyObjectByType<StandaloneFeedbackProof>())new GameObject("Standalone switch verification").AddComponent<StandaloneFeedbackProof>();Economy=new DriveEconomy(Profile.credits);Drifts=new DriftSkills();Run=new CheckpointRun(8);
+            using(BootTelemetry.Measure("main.profile.load"))Profile=PlayerProfile.Load();try{DenseRouteDiagnosticAdmission.CaptureLoadedProfile(Profile);}catch(System.Exception error){FailBoot(error);return;}if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-earthUnscriptedSwitchProof")>=0&&!FindAnyObjectByType<StandaloneFeedbackProof>())new GameObject("Standalone switch verification").AddComponent<StandaloneFeedbackProof>();Economy=new DriveEconomy(Profile.credits);Drifts=new DriftSkills();Run=new CheckpointRun(8);
             if(Profile.LoadBlocked){FailBoot(new System.InvalidOperationException(Profile.LoadIssue));return;}
             if(SinglePlayerBeta.Enabled){AppUpdates=FindAnyObjectByType<EarthUnscripted.Updates.ApplicationUpdateService>();if(!AppUpdates)AppUpdates=new GameObject("Application updates").AddComponent<EarthUnscripted.Updates.ApplicationUpdateService>();AppUpdates.Initialize(this);}
             DisplayResolutionMenu.ApplySaved(Profile);
@@ -135,11 +135,15 @@ namespace EarthUnscripted
         void Update()
         {
             using var frameWork=WorkTelemetry.Measure("frame.game-session",null,8);
+            AdvanceDrivePresentation();
+            if(DeveloperTrackSession.IsActiveOwner(this)){UpdateDeveloperPresentationState();return;}
+            if(DeveloperRoadSession.IsActiveOwner(this)){UpdateDeveloperRoadPresentationState();return;}
             if (!BootReady)
             {
                 bootMenus.Update(!LocationLoading.Busy || ChoosingFailedLocation, () => { if(ChoosingFailedLocation) CloseFailedLocationChooser(); else if (!BootFailed) CancelBoot(); });
                 return;
             }
+            if(PreparingDrivePresentation){Input.ParkingInputAllowed=false;Feedback.Driving=false;return;}
             Input.ParkingInputAllowed=!Menu&&!PreparingStart&&!Input.Calibrating;
             if(Input.PausePressed&&!Input.Calibrating&&!PreparingStart){if(Menu)ResumeDrive();else SetMenu(true);}
             RefillAutomaticTraffic();
@@ -167,7 +171,7 @@ namespace EarthUnscripted
                 }
             }
             else{CurrentRoad=null;OnRoad=separation<World.Route.Width(Progress)*.5f;}
-            var surfaceWeather=Conditions.ApplySurface(Car);Car.Grip=(OnRoad?1:Car.OffroadGripFactor)*WeatherSurfaceRules.Grip(surfaceWeather,Car.Metrics.Model==3)*Car.TyreFactor;Car.RoadSurface=OnRoad;
+            var surfaceWeather=Conditions.ApplySurface(Car);Car.Grip=(OnRoad?1:Car.OffroadGripFactor)*WeatherSurfaceRules.Grip(surfaceWeather,Car.IsRacingHardware,OnRoad)*Car.TyreFactor;Car.RoadSurface=OnRoad;
             var localVelocity=Car.transform.InverseTransformDirection(Car.Body.linearVelocity);
             float driftAngle=Mathf.Atan2(localVelocity.x,Mathf.Max(.01f,localVelocity.z))*Mathf.Rad2Deg;
             int driftCredits=Drifts.Tick(Time.deltaTime,Car.Speed,driftAngle,Car.Body.position.x,Car.Body.position.z,Car.Grounded,Wanted<=0&&!Network.Active);
@@ -189,7 +193,8 @@ namespace EarthUnscripted
         }
         public void SetMenu(bool value)
         {if(!BootReady)return;
-            if (!value && RefuseScopedDriving800()) return;
+            if (!value && (HoldForDrivePresentation(3) || RefuseScopedDriving800())) return;
+            if(value)CancelDrivePresentationResume();
             Menu=value;RestoreDrivingRendering();Application.targetFrameRate=value?30:GraphicsQualityPreset.DrivingFrameLimit(Profile.quality);GetComponent<Radio.CarRadio>()?.SynchronizeMenuPause();Time.timeScale=value?0:1;Feedback.Driving=!value;if(value){Feedback.StopAll();Save();}else Started=true;
         }
         public void Notify(string message){Notice=message;noticeUntil=Time.time+5;}
@@ -244,7 +249,8 @@ namespace EarthUnscripted
         }
         public void ResumeDrive()
         {
-            if(Racing&&!Racing.RetryPendingLap())return;if(!BootReady)return;
+            if(!BootReady||HoldForDrivePresentation())return;
+            if(Racing&&!Racing.RetryPendingLap())return;
             if(IsRenting&&World.IsCircuit&&(!Racing.Running||Racing.Finished))
             {Racing.Begin(Profile.trackMode);if(!Racing.Running)return;}
             if (RefuseScopedDriving800()) return;
@@ -267,6 +273,7 @@ namespace EarthUnscripted
         }
         void FinishResumeDrive()
         {
+            if(HoldForDrivePresentation(2))return;
             if(World.IsCircuit||Network.Active||!World.GeographicWorld){EnterDrive();return;}
             PreparingStart=true;StartCoroutine(PrepareFrontierAndResume(++startPreparationGeneration));
         }
@@ -284,7 +291,7 @@ namespace EarthUnscripted
         {
             if(!PreparingStart)return;startPreparationGeneration++;World.GeographicWorld?.CancelDriveFrontier();PreparingStart=false;PreparingRoadFrontier=false;PreparingStartStatus="Preparation cancelled · still paused";Notify(PreparingStartStatus);
         }
-        void EnterDrive(){SetMenu(false);if(World.IsCircuit&&!Racing.Running&&!Racing.Finished)Racing.Begin(Profile.trackMode);}
+        void EnterDrive(){if(HoldForDrivePresentation(3))return;SetMenu(false);if(World.IsCircuit&&!Racing.Running&&!Racing.Finished)Racing.Begin(Profile.trackMode);}
         public void SelectCircuit(string id,int mode,int laps,int difficulty)
         {if(!BootReady)return;
             if(Profile.garage.Active.model>=ImportedVehicleCatalogue.BuiltInCount){Notify("Select an owned built-in car before entering a circuit; imported-car race records are not supported yet.");return;}
@@ -390,7 +397,7 @@ namespace EarthUnscripted
         }
         public void Repair()
         {if(!BootReady)return;
-            if(Car.Damage<1){Notify("Your car is already in good condition");return;}
+            if(Car.Damage<1&&!GarageRules.PhysicalNeedsRepair(new OwnedCar{physicalState=Car.SnapshotPhysicalState()})){Notify("Your car is already in good condition");return;}
             if(World.IsCircuit){Notify("Drive into the marked pit service bay for free repair");return;}
             if(Network.Active||Wanted>0||Run.Active){Notify("End the challenge/pursuit or leave LAN before free repair");return;}
             FreeRepair("Free roadside repair completed");
@@ -399,7 +406,7 @@ namespace EarthUnscripted
         {if(!BootReady)return false;if(Racing&&!Racing.RetryPendingLap())return false;
             if(IsRenting)
             {if(!TrySave()){Notify("Repair could not be saved · try again");return false;}Car.Repair();SyncActiveCondition();Notify(message);return true;}
-            SyncActiveCondition();var before=Profile.garage;var repaired=before.Clone();repaired.Active.damage=0;repaired.Active.dents.Clear();Profile.garage=repaired;
+            SyncActiveCondition();var before=Profile.garage;var repaired=before.Clone();repaired.Active.damage=0;repaired.Active.dents.Clear();repaired.Active.physicalState?.Repair(Mathf.Clamp(Car.PhysicalAmbientTemperatureC,-50,60));Profile.garage=repaired;
             Profile.credits=Economy.Credits;if(!Profile.Save()){Profile.garage=before;Notify("Repair could not be saved · try again");return false;}
             Car.Repair();Notify(message);return true;
         }
@@ -412,11 +419,11 @@ namespace EarthUnscripted
             if(World.Route.Region!=null)
             {
                 var region=World.Route.Region;var road=region.Nearest(Car.Body.position,out var point,out _);
-                if(road!=null){point=region.DrivingLanePoint(road,point,Car.transform.forward,out var forward);Car.Recover(point,Quaternion.LookRotation(forward,Vector3.up));World.GeographicWorld.Refresh(point,true);Racing?.Recovery();Feedback.StopAll();return;}
+                if(road!=null){point=region.DrivingLanePoint(road,point,Car.transform.forward,out var forward);if(!PlaceClearRecovery(Car,point,Quaternion.LookRotation(forward,Vector3.up))){Notify("No clear supported road space is available · recovery cancelled");return;}World.GeographicWorld.Refresh(Car.Body.position,true);Racing?.Recovery();Feedback.StopAll();return;}
             }
-            float d=World.Route.Closest(Car.transform.position,out _,out _);Car.Recover(World.Route.At(d,World.Route.LaneOffset(d)),World.Route.Rotation(d));Racing?.Recovery();Feedback.StopAll();
+            float d=World.Route.Closest(Car.transform.position,out _,out _);if(!PlaceClearRecovery(Car,World.Route.At(d,World.Route.LaneOffset(d)),World.Route.Rotation(d))){Notify("No clear supported road space is available · recovery cancelled");return;}Racing?.Recovery();Feedback.StopAll();
         }
-        public void TowToGarage(){if(!BootReady)return;if(RefuseScopedDriving800())return;if(Wanted>0||Network.Active){Notify("Resolve the pursuit or leave LAN before towing");return;}Run.Cancel();Drifts.Cancel();gate.gameObject.SetActive(false);if(World.AutomaticWorld){BeginAutomaticRecovery(true);return;}Car.Recover(World.Garage.position,World.Garage.rotation);Notify("Towed to HARBOR AUTO");}
+        public void TowToGarage(){if(!BootReady)return;if(RefuseScopedDriving800())return;if(Wanted>0||Network.Active){Notify("Resolve the pursuit or leave LAN before towing");return;}Run.Cancel();Drifts.Cancel();gate.gameObject.SetActive(false);if(World.AutomaticWorld){BeginAutomaticRecovery(true);return;}if(!PlaceClearRecovery(Car,World.Garage.position,World.Garage.rotation)){Notify("No clear supported service space is available · tow cancelled");return;}Notify("Towed to HARBOR AUTO");}
         public void ApplyQuality(int level)
         {
             level=Profile.quality=GraphicsQualityPreset.Clamp(level);QualitySettings.vSyncCount=0;
@@ -436,9 +443,9 @@ namespace EarthUnscripted
             if(float.IsNaN(point.x)||float.IsNaN(point.z)||float.IsInfinity(point.x)||float.IsInfinity(point.z))return;
             Profile.customStart=true;Profile.startRegion=region.id;Profile.startX=point.x;Profile.startZ=point.z;
         }
-        void Autosave(){if((Racing&&Racing.HasPendingLap)||!BootReady||Profile==null||LocationLoading.Busy)return;RememberBetaStart();SyncActiveCondition();Profile.credits=Economy.Credits;Profile.weatherMode=Weather;Profile.QueueAutosave();}
+        void Autosave(){if(!DeveloperTrackSession.CanSave(this)||!DeveloperRoadSession.CanSave(this))return;if((Racing&&Racing.HasPendingLap)||!BootReady||Profile==null||LocationLoading.Busy)return;RememberBetaStart();SyncActiveCondition();Profile.credits=Economy.Credits;Profile.weatherMode=Weather;Profile.QueueAutosave();}
         public void Save()=>TrySave();
-        public bool TrySave(){if(Racing&&Racing.HasPendingLap)return false;if(!BootReady||Profile==null||LocationLoading.Busy)return false;RememberBetaStart();SyncActiveCondition();Profile.credits=Economy.Credits;Profile.weatherMode=Weather;return Profile.Save();}
+        public bool TrySave(){if(!DeveloperTrackSession.CanSave(this)||!DeveloperRoadSession.CanSave(this))return false;if(Racing&&Racing.HasPendingLap)return false;if(!BootReady||Profile==null||LocationLoading.Busy)return false;RememberBetaStart();SyncActiveCondition();Profile.credits=Economy.Credits;Profile.weatherMode=Weather;return Profile.Save();}
         void OnDestroy(){RestoreDrivingRendering();failedLocationMenu?.Dispose();RevokeActualVehicleRoster();DisposeBootClearingCamera();CancelBootWorker();if(!BootReady)CleanupIncompleteBootScene();else CountryUpdateService.Unbind(this);if(rainMaterial)Destroy(rainMaterial);if(rain)Destroy(rain.gameObject);if(snowMaterial)Destroy(snowMaterial);if(snow)Destroy(snow.gameObject);}
         void OnApplicationQuit(){Save();Time.timeScale=1;}
         void OnApplicationFocus(bool focus){if(!focus&&Started&&!Menu&&(Network==null||!Network.Active)&&!Application.runInBackground)SetMenu(true);}

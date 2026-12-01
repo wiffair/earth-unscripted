@@ -93,6 +93,11 @@ namespace EarthUnscripted.Editor
     }
     finally{UnityEngine.Object.DestroyImmediate(dependencyRoot);}
     Check(store.Hits==6&&store.Writes==6,"real supported writes are reusable hits");
+    // Exact byte size observed in the retained 11,-4 dense motorway source.
+    var denseMetadata=Parts(1);denseMetadata[0].metadata=Enumerable.Range(0,1460600).Select(i=>(byte)(i*17)).ToArray();
+    string metadataKey=FinishedGeometryStore.Digest("dense junction 1460600-byte ownership table");store.Write(metadataKey,denseMetadata);Wait();var metadataRestored=store.Read(metadataKey).GetAwaiter().GetResult();
+    Check(metadataRestored!=null&&metadataRestored[0].metadata.SequenceEqual(denseMetadata[0].metadata),"actual dense-source metadata size roundtrips exactly beyond old1MiB cap");
+    var overBudget=Parts(1);overBudget[0].metadata=new byte[64*1024*1024];bool budgetRejected=false;try{encode(overBudget);}catch(InvalidDataException){budgetRejected=true;}Check(budgetRejected,"combined geometry plus metadata still cannot exceed original64MiB payload limit");
     UnityEngine.Debug.Log("FINISHED GEOMETRY CACHE PASS "+checks+"; actual disk layouts1/16/19/32, including railway batches");
    }
    finally{Wait();if(Directory.Exists(folder))Directory.Delete(folder,true);}

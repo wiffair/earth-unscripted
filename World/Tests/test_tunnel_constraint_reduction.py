@@ -15,11 +15,30 @@ class TunnelConstraints(unittest.TestCase):
    whole=np.interp(upper,stations,ah)-np.interp(lower,stations,bh)
    reduced=np.interp(u,stations,ah)-np.interp(l,stations,bh)
    self.assertAlmostEqual(float(whole.min()),float(reduced.min()),places=10)
+ def test_exact_collinear_station_pairs_keep_only_endpoints(self):
+  values=np.arange(1000,dtype=float)*.125;stations=np.array([0.,125.])
+  cover=dict(lowerStations=values,upperStations=values+10,lower=dict(stations=stations),upper=dict(stations=np.array([0.,140.])))
+  upper,lower=constraint_stations(cover)
+  self.assertEqual(len(upper),2)
+  for slope in (-100.,-1.,0.,1.,100.):
+   full=slope*values-(slope+.3)*(values+10)
+   reduced=slope*lower-(slope+.3)*upper
+   self.assertAlmostEqual(float(full.min()),float(reduced.min()),places=10)
+ def test_near_collinear_hull_keeps_true_outward_samples(self):
+  from convex_extrema import hull_vertex_indices
+  values=np.array([[0.,0.],[1.,1.],[2.,2.+2**-40],[3.,3.],[4.,4.]])
+  hull=hull_vertex_indices(values)
+  self.assertIn(2,hull);self.assertLess(len(hull),len(values))
+  rng=np.random.default_rng(46)
+  for direction in rng.normal(size=(1000,2)):
+   self.assertAlmostEqual(float((values@direction).min()),float((values[hull]@direction).min()),places=11)
  def rail(self,identity,points,nodes,level):
   xy=np.array(points,dtype=float)
   return dict(id=identity,category='rail',tunnel=True,kind='subway',tags=dict(level=level,gauge='1435'),layer=int(level),originalXY=xy,originalNodeIds=nodes,line=LineString(xy))
- def test_actual_local_join_survives_a_source_floor_transition(self):
-  a=self.rail('a',[(0,0),(20,0)],[1,2],'-1');b=self.rail('b',[(20,0),(40,0)],[2,3],'-2')
+ def test_same_floor_local_join_survives_a_source_layer_transition(self):
+  # Layers order drawings; the existing height solver keeps explicitly
+  # different mapped floors separate even at a shared raw source vertex.
+  a=self.rail('a',[(0,0),(20,0)],[1,2],'-1');b=self.rail('b',[(20,0),(40,0)],[2,3],'-1');b['layer']=-2;b['tags']['layer']='-2'
   junctions=UndergroundRailJunctions([a,b]);self.assertTrue(junctions.connected_at(a,b,Point(20,0)));self.assertFalse(junctions.connected_at(a,b,Point(1000,0)))
  def test_adjacent_ballast_at_staggered_floor_boundaries_is_not_a_roof(self):
   from tunnel_profiles import constraints
@@ -39,4 +58,13 @@ class AdjustableCrossingPaths(unittest.TestCase):
   crossing=dict(upper='path',lower='road',required=5.,upperStation=50.,lowerStation=50.)
   result=profile_safety.road_grades([road,path],[crossing],{('path','road'):([50.],[50.])},.4,[('road',s,0.) for s in road['stations']])
   self.assertEqual(result['constrainedPaths'],1);self.assertGreaterEqual(path['heights'][1]-road['heights'][1],5.44-1e-7);self.assertLess(np.max(abs(road['heights'])),.0011)
+  # A jointly fitted footpath already owns its seam tolerance. Forcing an
+  # exact post-fit pin must not perturb its full physical constraint solution.
+  from area_pipeline import anchor_unfitted_profiles
+  reference=float(path['heights'][1])+.0005
+  result=profile_safety.road_grades([road,path],[crossing],{('path','road'):([50.],[50.])},.4,[('road',s,0.) for s in road['stations']]+[('path',50.,reference)])
+  fitted=path['heights'].copy();self.assertIn('path',result['constrainedPathIds'])
+  self.assertEqual(anchor_unfitted_profiles([road,path],[('path',50.,reference)],result['constrainedPathIds']),0)
+  np.testing.assert_array_equal(path['heights'],fitted)
+
 if __name__=='__main__':unittest.main()

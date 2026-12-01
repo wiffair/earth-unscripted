@@ -1,0 +1,41 @@
+{
+  "scope": "Actual retained OSM approach and lift node, with contributor account fields excluded. Geometry heights are not inferred.",
+  "city": "sydney",
+  "node": {
+    "type": "node",
+    "id": 11629229984,
+    "lat": -33.8678873,
+    "lon": 151.2100175,
+    "tags": {
+      "description": "Lift LS08 between the southern concourse and pedestrian tunnel connection to the northern concourse",
+      "duration": "00:00:18",
+      "highway": "elevator",
+      "indoor": "yes",
+      "layer": "-3",
+      "level": "-2;-3",
+      "ref": "Lift LS08",
+      "ref:operator_inventory": "200030LFT011",
+      "source": "knowledge",
+      "wheelchair": "yes"
+    }
+  },
+  "ways": [
+    {
+      "type": "way",
+      "id": 1251022117,
+      "nodes": [
+        11629229984,
+        11629229985,
+        11629229986
+      ],
+      "tags": {
+        "highway": "footway",
+        "indoor": "yes",
+        "layer": "-5",
+        "level": "-5",
+        "tunnel": "yes"
+      }
+    }
+  ],
+  "sourceSHA256": "d73f46d680c357ccfad30dc799b7488159994835417e073d77c87e2b111b77f5"
+}

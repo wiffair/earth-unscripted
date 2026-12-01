@@ -25,13 +25,12 @@ namespace EarthUnscripted
         {
             if(!CanChangeCircuitCar()||model<0||model>=ImportedVehicleCatalogue.BuiltInCount)return false;
             var rules=ImportedCircuit?.Event?.Rules??RacingRules;
-            if(!rules.AllowedVehicleClasses.Contains(model==3?"single-seat":"road")){Notify("This event does not allow that car class");return false;}
+            if(!rules.AllowedVehicleClasses.Contains(Core.ImportedVehicleCatalogue.IsRacing(model)?"single-seat":"road")){Notify("This event does not allow that car class");return false;}
             int fee=RaceLapEconomy.QuoteForModel(model,true,false,false).HireFee;
             if(Economy.Credits<fee){Notify("Hire needs "+fee+" credits for each lap attempt");return false;}
             if(!TrySave()){Notify("Hire not changed · career could not be saved");return false;}
-            var previous=DrivenCar.Clone();
             var candidate=new OwnedCar{id="hire-"+Guid.NewGuid().ToString("N"),model=model,paint=DrivenCar.paint};
-            if(!ApplyCircuitCar(candidate,out var reason)){ApplyCircuitCar(previous,out _);Notify("Hire car could not be placed: "+reason);return false;}
+            if(!ApplyCircuitCar(candidate,out var reason)){Notify("Hire car could not be placed: "+reason);return false;}
             Racing?.Cancel();hiredCar=candidate;hiredAttempt=null;Car.StartLocked=true;
             Notify("Hired "+GarageRules.Catalogue[model].Name+" · "+fee+" credits per lap attempt · resume to start");return true;
         }
@@ -39,16 +38,18 @@ namespace EarthUnscripted
         {
             if(!IsRenting)return true;if(!CanChangeCircuitCar())return false;
             if(!TrySave()){Notify("Hire not returned · career could not be saved");return false;}
-            var previous=DrivenCar.Clone();
-            if(!ApplyCircuitCar(Profile.garage.Active,out var reason)){ApplyCircuitCar(previous,out _);Notify("Owned car could not be placed: "+reason);return false;}
+            if(!ApplyCircuitCar(Profile.garage.Active,out var reason)){Notify("Owned car could not be placed: "+reason);return false;}
             Racing?.Cancel();hiredCar=null;hiredAttempt=null;Car.StartLocked=false;
             Notify("Owned car restored · hire damage and tuning remain separate");return true;
         }
         bool ApplyCircuitCar(OwnedCar car,out string reason)
         {
-            Car.Visual.Rebuild(car);Car.ApplyTuning(car);Car.Body.linearVelocity=Vector3.zero;Car.Body.angularVelocity=Vector3.zero;
-            Car.Recover(World.Route.At(-8),World.Route.Rotation(-8));
-            return Car.TryInitializeGarageRest(out reason);
+            var previous=DrivenCar.Clone();var position=Car.Body.position;var rotation=Car.Body.rotation;
+            var velocity=Car.Body.linearVelocity;var angular=Car.Body.angularVelocity;
+            Car.Visual.Rebuild(car);Car.ApplyTuning(car);
+            if(Car.TryInitializeSupportedRest(World.Route.At(-8),World.Route.Rotation(-8),out reason,out _))return true;
+            RestoreCarBeforeSwap(previous,position,rotation,velocity,angular);
+            return false;
         }
         // Called before an attempt may run. Save the debit first; a failed save
         // leaves both live credits and the old receipt list unchanged.
@@ -69,7 +70,7 @@ namespace EarthUnscripted
         internal void EndRentalAttempt(){hiredAttempt=null;}
         internal bool FitHiredRaceSetup(RaceSetup setup)
         {
-            if(!IsRenting||DrivenCar.model!=3||setup==null)return false;
+            if(!IsRenting||!Core.ImportedVehicleCatalogue.IsRacing(DrivenCar.model)||setup==null)return false;
             var next=setup.Clone();next.Validate();Car.ReplaceRaceSetup(next);Car.Repair();SyncActiveCondition();return true;
         }
     }

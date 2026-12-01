@@ -40,7 +40,7 @@ namespace EarthUnscripted
             Styles(); int previous = wordmark.fontSize; wordmark.fontSize = size;
             GUI.Label(bounds, ProductIdentity.Name, wordmark); wordmark.fontSize = previous;
         }
-        public static void DrawLoading(string heading, string location, string message, bool failed, bool splash = false, float progress = -1)
+        public static void DrawLoading(string heading, string location, string message, bool failed, bool splash = false, float progress = -1, string availability = null)
         {
             InterfaceTheme.Apply(); Styles();
             float scale = Mathf.Min(Screen.width / 1440f, Screen.height / 900f);
@@ -56,7 +56,8 @@ namespace EarthUnscripted
                 InterfaceTheme.Card(new Rect(72, 450, 740, 210));
                 GUI.Label(new Rect(98, 476, 680, 32), heading, caption);
                 string place=location??"";
-                if(place.StartsWith("download-",System.StringComparison.Ordinal)||place.Length>90)place="Your saved location";
+                if(place.StartsWith("download-",System.StringComparison.Ordinal))place=RegionCache.Label(place);
+                if(place.Length>90){int end=char.IsHighSurrogate(place[88])?88:89;place=place.Substring(0,end)+"…";}
                 GUI.Label(new Rect(98, 521, 680, 26), place, status);
                 string detail=message??"Preparing the world…";
                 GUI.Label(new Rect(98, 561, 680, 70), detail, status);
@@ -69,6 +70,12 @@ namespace EarthUnscripted
                     if(progress>=0)InterfaceTheme.Fill(new Rect(98,637,680*Mathf.Clamp01(progress),3),InterfaceTheme.Gold);
                     else InterfaceTheme.Fill(new Rect(98 + phase * 576, 637, 104, 3), InterfaceTheme.Gold);
                 }
+            }
+            if(!splash&&!string.IsNullOrEmpty(availability))
+            {
+                InterfaceTheme.Card(new Rect(850,450,510,210));
+                GUI.Label(new Rect(875,476,460,32),"Map availability",caption);
+                GUI.Label(new Rect(875,521,460,112),availability,status);
             }
             GUI.Label(new Rect(76, 835, 1100, 24), "SINGLE PLAYER BETA   /   " + GameGraphics.Name.ToUpperInvariant() + " GRAPHICS   /   " + Application.version, eyebrow);
         }

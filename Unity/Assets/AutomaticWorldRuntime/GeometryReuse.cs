@@ -20,7 +20,9 @@ namespace EarthUnscripted.NewbridgePrototype
         public long FinishedCacheBytesRead => finishedStore?.BytesRead ?? 0;
         public long FinishedCacheBytesWritten => finishedStore?.BytesWritten ?? 0;
         public int FinishedCachePendingWrites => finishedStore?.Pending ?? 0;
-        string FinishedChunkKey(Vector2Int key)
+        string FinishedChunkKey(Vector2Int key) => OptionalBarrierCacheKey(FinishedChunkBaseKey(key), EffectiveBarrierDetail(key));
+        string FinishedChunkBaseKey(Vector2Int key)=>FinishedChunkBaseKeyForDetail(key,EffectiveFullTerrain(key));
+        string FinishedChunkBaseKeyForDetail(Vector2Int key,bool fullTerrain)
         {
             if (finishedStore == null) return null;
             if (coastalPatch != null && !ReferenceEquals(finishedCoastIdentity, coastalPatch.shore))
@@ -30,9 +32,13 @@ namespace EarthUnscripted.NewbridgePrototype
             }
             var owner = new Vector2Int(Mathf.FloorToInt((key.x + .5f) * ChunkSize / AreaSizeMetres), Mathf.FloorToInt((key.y + .5f) * ChunkSize / AreaSizeMetres));
             if(!areas.TryGetValue(owner,out var owningMap)||!spatialByMap.TryGetValue(owningMap,out var spatial))return null;
+            var terrainDependencies=CaptureTerrainClosureDependencies(key);
+            if(terrainDependencies.dependencyIdentity==null)return null;
             float margin=spatial.geometryQueryMargin;
             if(float.IsNaN(margin)||float.IsInfinity(margin)||margin<0)return null;
             float minX=key.x*ChunkSize-margin,minZ=key.y*ChunkSize-margin,maxX=(key.x+1)*ChunkSize+margin,maxZ=(key.y+1)*ChunkSize+margin;
+            minX=Mathf.Min(minX,terrainDependencies.west);minZ=Mathf.Min(minZ,terrainDependencies.south);
+            maxX=Mathf.Max(maxX,terrainDependencies.east);maxZ=Mathf.Max(maxZ,terrainDependencies.north);
             // Cached shells may finish after roads. Include every footprint
             // assigned to this chunk now, even if its visuals are deferred;
             // large buildings can query terrain well beyond their centre cell.
@@ -50,7 +56,7 @@ namespace EarthUnscripted.NewbridgePrototype
             // Extreme imported footprints remain renderable but cannot create
             // unbounded cache-key scans. Declining a cache entry is safe.
             if((long)lastX-firstX+1>64||(long)lastZ-firstZ+1>64||((long)lastX-firstX+1)*((long)lastZ-firstZ+1)>64)return null;
-            var identity = new StringBuilder("finished-mesh-local-dependencies-v2|").Append(EarthUnscripted.GeometryCacheVersion.Identity).Append('|').Append(Application.unityVersion).Append('|').Append(key.x).Append('|').Append(key.y).Append('|').Append(coastalPatch == null ? "pre-coast" : finishedCoastHash);
+            var identity = new StringBuilder("finished-mesh-local-dependencies-v4|").Append(fullTerrain?"terrain-full-v1|":"terrain-live-base-v1|").Append(terrainDependencies.dependencyIdentity).Append('|').Append(terrainDependencies.complete?"complete":"incomplete").Append('|').Append(terrainDependencies.reason).Append('|').Append(EarthUnscripted.GeometryCacheVersion.Identity).Append('|').Append(Application.unityVersion).Append("|junction-tier:").Append(owningMap.hybrid32Junctions?"hybrid32-v1":owningMap.regionalJunctions?"local-base-v1":"full").Append("|flares:").Append(owningMap.smoothJunctionFlaresEnabled).Append('|').Append(key.x).Append('|').Append(key.y).Append('|').Append(coastalPatch == null ? "pre-coast" : finishedCoastHash);
             // Include present/absent state and exact source hashes only where
             // this mesh can query them. An unrelated adjacent core changing
             // residency must not invalidate every interior chunk in this core.
@@ -61,7 +67,8 @@ namespace EarthUnscripted.NewbridgePrototype
                 if (areas.TryGetValue(area, out var source))
                 {
                     if (!finishedSourceHashes.TryGetValue(source, out var hash)) return null;
-                    identity.Append(hash);
+                    var junctionDetail=JunctionRegionDetailIdentity(source,minX,minZ,maxX,maxZ);if(junctionDetail==null)return null;
+                    identity.Append(hash).Append(":junction-tier=").Append(junctionDetail).Append(":flares=").Append(source.smoothJunctionFlaresEnabled);
                 }
                 else identity.Append("absent");
             }
@@ -72,10 +79,11 @@ namespace EarthUnscripted.NewbridgePrototype
         sealed class WarmChunk
         {
             public GameObject root;
-            public long bytes;
+            public long bytes;public string dependencyKey;
             public LinkedListNode<Vector2Int> age;
         }
         readonly Dictionary<Vector2Int,WarmChunk> warmChunks = new Dictionary<Vector2Int,WarmChunk>();
+        readonly Dictionary<Vector2Int,string> geometryDependencyKeys=new Dictionary<Vector2Int,string>();
         readonly Dictionary<Vector2Int,long> geometryBytes = new Dictionary<Vector2Int,long>();
         readonly LinkedList<Vector2Int> warmAge = new LinkedList<Vector2Int>();
         long warmBytes;
@@ -96,7 +104,8 @@ namespace EarthUnscripted.NewbridgePrototype
         {
             root.SetActive(false);
             if(!geometryBytes.TryGetValue(key,out long bytes)) bytes=EstimateGeometryBytes(root);
-            warmChunks.Add(key,new WarmChunk {root=root,bytes=bytes,age=warmAge.AddLast(key)});
+            geometryDependencyKeys.TryGetValue(key,out var dependencyKey);
+            warmChunks.Add(key,new WarmChunk {root=root,bytes=bytes,dependencyKey=dependencyKey,age=warmAge.AddLast(key)});
             warmBytes+=bytes;
             while(warmBytes>WarmGeometryBudget || warmChunks.Count>MaximumWarmChunks)
                 RemoveWarmGeometry(warmAge.First.Value,true);
@@ -108,15 +117,18 @@ namespace EarthUnscripted.NewbridgePrototype
         {
             var item=warmChunks[key];
             warmChunks.Remove(key);warmAge.Remove(item.age);warmBytes-=item.bytes;
-            if(destroy){DestroyChunk(item.root);geometryBytes.Remove(key);report.evictedWarmChunks++;}
+            if(destroy){DestroyChunk(item.root);geometryBytes.Remove(key);geometryDependencyKeys.Remove(key);report.evictedWarmChunks++;}
             return item.root;
         }
 
         bool RestoreGeometry(Vector2Int key)
         {
             if(!warmChunks.ContainsKey(key))return false;
+            var cached=warmChunks[key];var current=FinishedChunkKey(key);
+            if(cached.dependencyKey==null||current==null||cached.dependencyKey!=current)
+            {RemoveWarmGeometry(key,true);return false;}
             var root=RemoveWarmGeometry(key,false);
-            if(!root){geometryBytes.Remove(key);return false;}
+            if(!root){geometryBytes.Remove(key);geometryDependencyKeys.Remove(key);return false;}
             root.SetActive(true);chunks.Add(key,root);sceneryGroundRevision++;fineTerrainVisibilityRevision++;report.reusedGeometryChunks++;
             report.warmGeometryBytes=warmBytes;report.warmGeometryChunks=warmChunks.Count;
             return true;

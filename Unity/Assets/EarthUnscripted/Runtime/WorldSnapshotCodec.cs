@@ -23,7 +23,7 @@ namespace EarthUnscripted
             var copy=region.SnapshotCopy();copy.id=copy.networkMapId=NetworkId(region);return JsonUtility.ToJson(copy);
         }
         public static string Epoch(GeoRegion region)=>WorldEpoch.Compute(Compatibility,NetworkId(region),CanonicalJson(region));
-        static readonly HashSet<string> RootFields=new HashSet<string>(("id name attribution countryCode timeZone datasetVersion datasetSource networkMapId preparedWidths drivingSide circuit referenceLength cornerNames cornerDistances latitude longitude datum minX minZ width depth nx nz landNx landNz heights landCover roads waters areas buildings trees canopyCoverage route railways railwayProfilesPrepared railwaySourceIdentity railwaySourceComplete roadWidthSchema roadWidthProfiles").Split(' '));
+        static readonly HashSet<string> RootFields=new HashSet<string>(("id name attribution countryCode timeZone datasetVersion datasetSource networkMapId preparedWidths terrainOnly drivingSide circuit referenceLength cornerNames cornerDistances latitude longitude datum minX minZ width depth nx nz landNx landNz heights landCover roads waters areas buildings trees canopyCoverage route railways railwayProfilesPrepared railwaySourceIdentity railwaySourceComplete roadWidthSchema roadWidthProfiles").Split(' '));
         static void Require(bool value,string message){if(!value)throw new InvalidDataException("Invalid peer world: "+message);}
         static bool Finite(double value)=>!double.IsNaN(value)&&!double.IsInfinity(value);
         static void CheckJson(string json)
@@ -131,7 +131,9 @@ namespace EarthUnscripted
             foreach(float h in r.heights)Require(Finite(h)&&Math.Abs(h)<20000,"terrain elevation");
             Require(r.landNx>=0&&r.landNx<=513&&r.landNz>=0&&r.landNz<=513&&(r.landCover?.Length??0)==r.landNx*r.landNz,"land-cover grid");
             if(r.landCover!=null)foreach(int value in r.landCover)Require(value>=0&&value<=4,"land-cover class");
-            Require(r.roads!=null&&r.roads.Length>0&&r.roads.Length<=10000&&r.waters!=null&&r.waters.Length<=1000&&r.areas!=null&&r.areas.Length<=2000&&r.buildings!=null&&r.buildings.Length<=2500,"feature counts");
+            bool terrainStart=rawSource&&r.terrainOnly&&!r.circuit&&string.IsNullOrEmpty(r.networkMapId)&&(r.id??"").StartsWith("download-v4-",StringComparison.Ordinal);
+            Require(!r.terrainOnly||terrainStart&&r.roads!=null&&r.roads.Length==0,"terrain-only source mode");
+            Require(r.roads!=null&&(r.roads.Length>0||terrainStart)&&r.roads.Length<=10000&&r.waters!=null&&r.waters.Length<=1000&&r.areas!=null&&r.areas.Length<=2000&&r.buildings!=null&&r.buildings.Length<=2500,"feature counts");
             int points=0;long indexCost=0;
             void Points(Vector3[] values,int minimum,int maximum)
             {

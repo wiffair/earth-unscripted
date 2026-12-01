@@ -43,10 +43,7 @@ namespace EarthUnscripted.NewbridgePrototype
     var p=new Vector3(stop.x,stop.y,stop.z);if(ChunkKey(p)!=key)continue;
     var forward=new Vector3(stop.dx,0,stop.dz).normalized;if(forward.sqrMagnitude<.5f)continue;var side=new Vector3(forward.z,0,-forward.x);
     // Compact steel A-frame, sleepers and broad red/white impact beam.
-    foreach(float sign in new[]{-1f,1f})
-    {var foot=p+side*(sign*.68f);frame.Box(foot-forward*.5f,foot+forward*.7f,side,side,.09f,-.2f,.05f);
-     var top=foot+Vector3.up*.78f;var low=foot+forward*.65f;frame.Box(low,top,side,side,.065f,-.05f,.05f);}
-    frame.Box(p-forward*.08f,p+forward*.08f,side,side,1.25f,.65f,.98f);
+    RailwayBufferBoxes(stop,(a,b,sa,sb,half,bottom,top)=>frame.Box(a,b,sa,sb,half,bottom,top));
     var face=p+forward*.085f;markings.Quad(face-side*1.18f+Vector3.up*.68f,face+side*1.18f+Vector3.up*.68f,face+side*1.18f+Vector3.up*.92f,face-side*1.18f+Vector3.up*.92f);
     if(watch.Elapsed.TotalMilliseconds>1.5){RecordGenerationSlice("Railway furniture",watch.Elapsed.TotalMilliseconds);yield return null;watch.Restart();}
    }
@@ -64,7 +61,7 @@ namespace EarthUnscripted.NewbridgePrototype
      {var first=Vector3.Lerp(a,b,lo);var last=Vector3.Lerp(a,b,hi);platform.Quad(first,last,last-Vector3.up*Mathf.Max(.35f,item.depth),first-Vector3.up*Mathf.Max(.35f,item.depth));}
     }
     foreach(var p in item.posts??Array.Empty<Vector3>())if(ChunkKey(p)==key)
-     frame.Box(p-Vector3.forward*.075f,p+Vector3.forward*.075f,Vector3.right,Vector3.right,.075f,0,item.roofHeight-.14f);
+     RailwayCanopyPostBox(p,item.roofHeight,(a,b,sa,sb,half,bottom,top)=>frame.Box(a,b,sa,sb,half,bottom,top));
    }
   }
  }

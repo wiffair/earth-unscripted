@@ -84,13 +84,14 @@ const pages = [
       "Source, documentation, contributions and licences for Earth Unscripted.",
     body: heading(await content("project")),
   },
+  { path: "/report-map", title: "Report a map issue", description: "Review and report unavailable lifts and car-park sections in Earth Unscripted.", body: await content("report-map") },
   ...additionalPages(cars, radio),
   {
     path: "/privacy",
     title: "Privacy",
     description:
       "How this website handles privacy, hosting and external links.",
-    body: '<section class="wrap document section"><p class="eyebrow dark">Earth Unscripted</p><h1>Privacy</h1><p>This website has no advertising, tracking pixels or analytics scripts. It does not set cookies or save information in your browser.</p><h2>Hosting</h2><p>Cloudflare serves the website and processes the connection information needed to deliver and protect it, including IP addresses and request logs. See <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare’s privacy policy</a> for its handling of that data.</p><h2>Music previews</h2><p>Audio loads from this website when you choose to play it. Volume and playback position are kept only for the current page visit. The player sends no listening analytics.</p><h2>Downloads and project links</h2><p>Downloads, documentation and issue reports open on GitHub. Signing in and downloading there are covered by <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub’s privacy statement</a>.</p><h2>The game</h2><p>The game fetches map, terrain, weather and optional transport data from external providers. The <a href="https://github.com/wiffair/earth-unscripted/blob/main/Docs/DATA_SERVICES.md">data services guide</a> describes those connections and optional accounts.</p></section>',
+    body: '<section class="wrap document section"><p class="eyebrow dark">Earth Unscripted</p><h1>Privacy</h1><p>This website has no advertising, tracking pixels or analytics scripts. It does not set cookies or save information in your browser.</p><h2>Hosting</h2><p>Cloudflare serves the website and processes the connection information needed to deliver and protect it, including IP addresses and request logs. See <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare’s privacy policy</a> for its handling of that data.</p><h2>Music previews</h2><p>Audio loads from this website when you choose to play it. Volume and playback position are kept only for the current page visit. The player sends no listening analytics.</p><h2>Downloads and project links</h2><p>Downloads, documentation and issue reports open on GitHub. Signing in and downloading there are covered by <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub’s privacy statement</a>.</p><h2>Map issue reports</h2><p>The map report page reads your selected JSON file locally and shows a limited preview. It does not upload the file, store it in browser storage or submit automatically. If you choose to continue, GitHub receives the reviewed report, including selected game-map coordinates and mapped feature IDs. Reports submitted there are public. Career files, driver learning, credentials and raw logs are not part of the map issue report.</p><h2>The game</h2><p>The game fetches map, terrain, weather and optional transport data from external providers. The <a href="https://github.com/wiffair/earth-unscripted/blob/main/Docs/DATA_SERVICES.md">data services guide</a> describes those connections and optional accounts.</p></section>',
   },
   {
     path: "/404",
@@ -115,7 +116,7 @@ await cp(
   `${root}/dist/assets/radio-preview-provenance.json`,
 );
 const assetNames = new Map();
-for (const filename of ["site.css", "site.js", "radio.js"]) {
+for (const filename of ["site.css", "site.js", "radio.js", "map-report.mjs"]) {
   const bytes = await readFile(`${root}/dist/assets/${filename}`);
   const dot = filename.lastIndexOf(".");
   const hashed =
@@ -147,7 +148,7 @@ for (const page of pages) {
       page.path === "/"
         ? '<link rel="preload" as="image" href="/assets/earth-unscripted-cover.png" fetchpriority="high">'
         : "",
-    EXTRA_SCRIPT: page.path.startsWith("/radio")
+    EXTRA_SCRIPT: page.path === "/report-map" ? '<script type="module" src="/assets/map-report.mjs"></script>' : page.path.startsWith("/radio")
       ? '<script src="/assets/radio.js" defer></script>'
       : "",
     NAVIGATION: nav

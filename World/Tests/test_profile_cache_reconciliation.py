@@ -63,6 +63,7 @@ class ProfileCacheReconciliation(unittest.TestCase):
         model['features']=[dict(sourceId='track',category='rail',points=[dict(x=float(p[0]),z=float(p[1]),y=height) for p in features[0]['xy']])]
         temp=tempfile.TemporaryDirectory();self.addCleanup(temp.cleanup)
         pipeline=Pipeline.__new__(Pipeline);pipeline.prepared=Path(temp.name);pipeline.compatible={'fixture'};pipeline.protected_tiles={(-1,0)};pipeline._neighbour_models=lambda bounds,allowed:neighbours[:1]
+        pipeline.os_buildings=True
         events=[]
         def event(kind,**fields):
             events.append(kind)

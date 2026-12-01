@@ -19,6 +19,7 @@ namespace EarthUnscripted
         Gamepad lastPad;int impactRevision = -1;
         public HapticMotors LastMotors { get; private set; }
         public HapticSurface CurrentSurface { get; private set; }
+        public GripHapticOutput LastGripFeedback=>haptics.LastPhysicalGrip;
         float sendAt;GameSession owner;bool activated,bootAssociated;
         void Awake(){owner=GetComponent<GameSession>();bootAssociated=owner;}
         [DllImport("EarthUnscriptedHaptics",CallingConvention=CallingConvention.Cdecl)] static extern int eu_open([MarshalAs(UnmanagedType.LPUTF8Str)] string name);
@@ -51,13 +52,18 @@ namespace EarthUnscripted
                 if (++surfaceCounts[surface] > mostContacts) { mostContacts = surfaceCounts[surface]; selectedSurface = surface; }
             }
             CurrentSurface = (HapticSurface)selectedSurface;
+            if(Car.PhysicalModelActive)
+            {
+                var grip=new GripHapticInput{Known=true};for(int wheel=0;wheel<4;wheel++)GripHapticRules.AddWheel(ref grip,Car.CapturePhysicalAudioWheel(wheel));haptics.SetPhysicalGrip(grip);
+            }
+            else haptics.ClearPhysicalGrip();
             LastMotors = haptics.Tick(Time.unscaledDeltaTime, active, Car.Grounded, Car.AbsoluteSpeed,
                 Input ? Input.Throttle : 0, Car.HapticBumpSpeed, Mathf.Max(Car.Slip, Car.RearPowerSlip * 6), CurrentSurface, Profile.rumble, Profile.engineRumble);
             var pad = Gamepad.current;
             if (lastPad != null && lastPad != pad) try { lastPad.ResetHaptics(); } catch (NotSupportedException) { }
             lastPad = pad;
             if (!focused) LastMotors = new HapticMotors(0, 0);
-            if (pad != null && SinglePlayerBeta.VerificationOutput == null) try { pad.SetMotorSpeeds(LastMotors.Low, LastMotors.High); } catch (NotSupportedException) { }
+            if (pad != null && (SinglePlayerBeta.VerificationOutput == null || DeveloperCandidateAdmission.HardwareOutputAllowed)) try { pad.SetMotorSpeeds(LastMotors.Low, LastMotors.High); } catch (NotSupportedException) { }
             if(!active||!Profile.wheelEnabled||!Profile.wheelForceEnabled||!Input.WheelConnected){StopNative();return;}
             if(nativeMissing)return;
             try

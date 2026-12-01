@@ -164,11 +164,61 @@ namespace EarthUnscripted.VehiclePopulation
         bool revoked;
         ActualVehiclePopulationSnapshot latest;
 
+        // Captured from the actual owning session, never supplied by a consumer.
+        readonly WorldBuilder trafficObservationWorld;
+        readonly UnityEngine.SceneManagement.Scene trafficObservationScene,trafficObservationWorldScene;
+        internal bool OrdinaryTrafficEnabledAtBoot { get; }
+        internal string CapturedTrafficChoiceForObservation {get;}
+
         internal SessionVehiclePopulation(GameSession session, bool actualCircuitWorld)
         {
             this.session = session ?? throw new ArgumentNullException(nameof(session));
             mainThread = Thread.CurrentThread.ManagedThreadId;
-            roster = new ActualVehicleRosterDomain(actualCircuitWorld, session.World && session.World.ScopedSession800 != null);
+            trafficObservationWorld=session.World;trafficObservationScene=session.gameObject.scene;
+            trafficObservationWorldScene=trafficObservationWorld?trafficObservationWorld.gameObject.scene:default;
+            OrdinaryTrafficEnabledAtBoot=(session.Profile==null||session.Profile.ambientTraffic)&&(!BenchmarkDrives.Active||BenchmarkDrives.LiveTraffic);
+            CapturedTrafficChoiceForObservation=OrdinaryTrafficEnabledAtBoot?"captured-traffic-enabled":
+                session.Profile!=null&&!session.Profile.ambientTraffic?"captured-no-traffic/profile-ambient-off/player-only/no-patrol":"captured-no-traffic/benchmark-live-off/player-only/no-patrol";
+            roster = new ActualVehicleRosterDomain(actualCircuitWorld, session.World && session.World.ScopedSession800 != null,OrdinaryTrafficEnabledAtBoot);
+        }
+
+        // Truthful collision census of currently instantiated registered bodies.
+        // Global target-slot sealing and scoped snapshots are deliberately separate.
+        internal bool TryReadCurrentTrafficCensus(out IReadOnlyList<ActualVehicleRosterDomain.Member> current,
+            out bool declaredNoTraffic,out string receipt,out string reason)
+        {
+            MainThread();current=null;declaredNoTraffic=!OrdinaryTrafficEnabledAtBoot;receipt=null;
+            reason=revoked?"WorldRevoked":!session||!ReferenceEquals(session.ActualVehicles,this)?"CurrentSessionOwnerUnavailable":
+                !trafficObservationWorld||!ReferenceEquals(session.World,trafficObservationWorld)||
+                session.gameObject.scene!=trafficObservationScene||trafficObservationWorld.gameObject.scene!=trafficObservationWorldScene?"CurrentSessionWorldUnavailable":
+                !actualBootActivationValidated||!session.BootReady?"ActualBootActivationUnavailable":null;
+            if(reason!=null)return false;
+            var player=session.Car?roster.Find(session.Car.gameObject):null;
+            if(player==null||player.Slot!="player"||player.VehicleRole!=ActualVehicleRosterDomain.Role.Player||!session.Car.gameObject.activeInHierarchy)
+            {reason="ActivatedCurrentPlayerUnavailable";return false;}
+            if(!roster.TryReadTrafficObservationMembers(out var view,out reason))return false;
+            for(int i=0;i<view.Count;i++)
+            {
+                var member=view[i];var root=member.Root as GameObject;
+                if(!root||!root.activeInHierarchy||root.scene!=trafficObservationScene)
+                {reason="CommittedLiveRootUnavailable";return false;}
+                var body=root.GetComponent<Rigidbody>();var visual=root.GetComponent<CarVisual>();
+                if(!body||!visual||visual.Model<0||visual.Model>=Core.GarageRules.Catalogue.Length)
+                {reason="CommittedBodyModelUnavailable";return false;}
+                if(member.VehicleRole==ActualVehicleRosterDomain.Role.Traffic||member.VehicleRole==ActualVehicleRosterDomain.Role.Police)
+                {
+                    var actor=root.GetComponent<TrafficCar>();
+                    // A deliberately held QA controller may be disabled while its
+                    // actual root/body/colliders remain live and observed.
+                    if(!actor||actor.Session!=session||actor.Player!=session.Car||
+                       (member.VehicleRole==ActualVehicleRosterDomain.Role.Traffic?actor.Police:!actor.Police))
+                    {reason="CommittedTrafficOwnerRoleUnavailable";return false;}
+                }
+            }
+            if(declaredNoTraffic&&(view.Count!=1||!ReferenceEquals(view[0],player)))
+            {reason="CapturedNoTrafficDeclarationMismatch";return false;}
+            current=view;receipt=declaredNoTraffic?CapturedTrafficChoiceForObservation:"captured-traffic/current-live-committed-members";
+            return true;
         }
 
         internal GameSession Session => session;
@@ -436,6 +486,7 @@ namespace EarthUnscripted.VehiclePopulation
         /// </summary>
         internal void Sample(VehicleSamplePhase phase)
         {
+            using var populationTiming=WorkTelemetry.Measure("frame.vehicle-population",phase.ToString(),8);
             MainThread();
             latest = null;
             if (revoked) return;

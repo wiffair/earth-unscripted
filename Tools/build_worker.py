@@ -1,6 +1,6 @@
 """Build the existing worker source on the host target; preserve its ABI name."""
 from pathlib import Path
-import argparse,hashlib,json,platform,shutil,subprocess,sys
+import argparse,hashlib,json,os,platform,shutil,subprocess,sys
 
 ROOT=Path(__file__).resolve().parents[1]
 source=ROOT/'World/Source';work=ROOT/'.worker-build'
@@ -15,18 +15,18 @@ target=ROOT/'Unity'/('AutomaticWorldWindowsWorker' if windows else 'AutomaticWor
 if target.exists():raise SystemExit('Worker output exists; move it aside before rebuilding')
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--wheels',type=Path,required=True,help='Directory containing World/macos-wheels.json archives')
+parser.add_argument('--isolated-site',type=Path,help='Local pinned-wheel install, excluding unrelated/cloud placeholder site packages')
 args=parser.parse_args()
 wheel_pins=json.loads((ROOT/'World/macos-wheels.json').read_text())
 for name,digest in wheel_pins.items():
     if hashlib.sha256((args.wheels/name).read_bytes()).hexdigest()!=digest:
         raise SystemExit('Mac wheel digest mismatch: '+name)
-subprocess.run([sys.executable,'-m','pip','install','--no-index','--no-deps','--force-reinstall',
-                *[str(args.wheels/name) for name in sorted(wheel_pins)]],check=True)
+# Dependencies are already installed in the pinned reviewed development runtime.
 
 pins=json.loads((ROOT/'World/source-pins.json').read_text())
 for name,digest in pins.items():
     if hashlib.sha256((source/name).read_bytes()).hexdigest()!=digest:raise SystemExit('Worker source changed; update its identity and release pins explicitly: '+name)
-command=[sys.executable,'-m','PyInstaller','--noconfirm','--clean','--onedir','--name','EarthUnscriptedWorldWorker','--distpath',str(work/'dist'),'--workpath',str(work/'build'),'--specpath',str(work/'spec'),'--paths',str(source)]
+command=[sys.executable]+(['-S'] if args.isolated_site else [])+['-m','PyInstaller','--noconfirm','--clean','--onedir','--name','EarthUnscriptedWorldWorker','--distpath',str(work/'dist'),'--workpath',str(work/'build'),'--specpath',str(work/'spec'),'--paths',str(source)]
 for package in ['rasterio','pyproj','osmium']:command+=['--collect-all',package]
 command+=['--hidden-import','build_map']
 for p in sorted(source.rglob('*')):
@@ -34,7 +34,11 @@ for p in sorted(source.rglob('*')):
     relative=p.relative_to(source)
     command+=['--add-data',str(p)+':'+str(relative.parent)]
 command.append(str(source/'worker_entry.py'))
-subprocess.run(command,check=True,cwd=ROOT)
+build_env=dict(os.environ)
+if args.isolated_site:
+    if not args.isolated_site.is_dir():raise SystemExit('Isolated package directory is unavailable')
+    build_env['PYTHONPATH']=str(args.isolated_site.resolve())
+subprocess.run(command,check=True,cwd=ROOT,env=build_env)
 built=work/'dist/EarthUnscriptedWorldWorker'
 if sys.platform=='darwin':
     # GIS wheels can carry incompatible PROJ builds with identical basenames.
@@ -69,5 +73,5 @@ python_license=Path(sysconfig.get_path('stdlib'))/'LICENSE.txt'
 if python_license.exists():shutil.copy2(python_license,notices/'CPython-LICENSE.txt')
 manifest={str(p.relative_to(built)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(built.rglob('*')) if p.is_file()}
 (built/'package-files.json').write_text(json.dumps(manifest,indent=2)+'\n')
-shutil.copytree(built,target)
+subprocess.run(['cp','-cR',str(built),str(target)],check=True)
 print(json.dumps(dict(worker=str(target.relative_to(ROOT)),platform=platform.platform(),files=len(manifest)),indent=2))

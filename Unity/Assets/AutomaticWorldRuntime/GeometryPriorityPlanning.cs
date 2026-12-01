@@ -69,6 +69,7 @@ namespace EarthUnscripted.NewbridgePrototype
                 for(float ahead=0;ahead<=1600&&at+ahead<=plannedRoute.Length;ahead+=32)
                     AddWindow(plannedRoute.At(at+ahead),48,(-150+ahead*.02f)/.55f);
             }
+            if(ProducerAwarePriorityEnabled)PrioritiseUnsupportedProducers(priorities);
             return priorities;
         }
     }

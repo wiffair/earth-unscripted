@@ -11,6 +11,10 @@ namespace EarthUnscripted
         [NonSerialized] public string[] sourceNodeIds;
         [NonSerialized] public float length,NativeTravelWidth,NativeForwardLimitMps,NativeBackwardLimitMps;
         [NonSerialized] public string NativeSourceWay;
+        [NonSerialized] public bool NativeMotorcarRoutingForbidden;
+        [NonSerialized] public RoadLaneSection[] NativeLaneSections;
+        [NonSerialized] public float[] NativeLaneStations;
+        [NonSerialized] public int[] NativeLaneDirections,NativeLaneThroughMap;
         [NonSerialized] public string NativeTurnLanes,NativeTurnLanesBackward;
         [NonSerialized] public NewbridgePrototype.NewbridgeWorld.Control[] NativeControls;
     }
@@ -34,6 +38,8 @@ namespace EarthUnscripted
             return nearest??name??"Current area";
         }
         [NonSerialized] public AutomaticSharedSnapshot.Envelope SharedAutomatic;
+        public bool terrainOnly;
+        public float StartingStation=>terrainOnly?0:35;
         public bool AutomaticWorld => NativeWorld != null;
         public string id,name,attribution,countryCode,timeZone,datasetVersion,datasetSource,networkMapId; public bool preparedWidths; public int drivingSide=-1;public bool circuit;public float referenceLength;public string[] cornerNames;public float[] cornerDistances; public double latitude,longitude; public float datum,minX,minZ,width,depth;
         public int nx,nz,landNx,landNz; public float[] heights; public int[] landCover;
@@ -56,7 +62,7 @@ namespace EarthUnscripted
         struct Segment { public GeoRoad road; public Vector3 a,b; public float start,length,maxWidth; }
         [NonSerialized] EffectiveRoadWidthField preparedRoadWidths;
         public EffectiveRoadWidthField PreparedRoadWidths=>preparedRoadWidths;
-        public float EffectiveWidth(GeoRoad road,float sourceDistance)=>PreparedRoadWidths==null?road.width:PreparedRoadWidths.At(road,sourceDistance);
+        public float EffectiveWidth(GeoRoad road,float sourceDistance)=>LaneProfile.Has(road)?LaneProfile.At(road,sourceDistance).PavedWidth:PreparedRoadWidths==null?road.width:PreparedRoadWidths.At(road,sourceDistance);
         public float MaximumRoadWidth(GeoRoad road)=>PreparedRoadWidths==null?road.width:PreparedRoadWidths.Maximum(road);
         public readonly struct RoadProjection
         {public readonly GeoRoad Road;public readonly Vector3 Point;public readonly float Separation,SourceDistance,Width;public float EdgeDistance=>Separation-Width*.5f;public RoadProjection(GeoRoad road,Vector3 point,float separation,float sourceDistance,float width){Road=road;Point=point;Separation=separation;SourceDistance=sourceDistance;Width=width;}}
@@ -195,6 +201,7 @@ namespace EarthUnscripted
             }
             foreach(var r in roads)
             {
+                PrepareNativeHeightIndex(r);
                 r.length=0;
                 foreach(string j in new[]{r.start,r.end}){if(!junctions.TryGetValue(j,out var list))junctions[j]=list=new List<GeoRoad>();list.Add(r);}
                 for(int i=0;i<r.points.Length-1;i++)
@@ -262,7 +269,7 @@ namespace EarthUnscripted
             foreach(var s in list)
             {
                 if(!includeBridges&&IsEffectiveBridgeDeck(s.road)||!includeTunnels&&s.road.tunnel)continue;var v=s.b-s.a;var flat=new Vector2(v.x,v.z);float t=Mathf.Clamp01(Vector2.Dot(new Vector2(position.x-s.a.x,position.z-s.a.z),flat)/Mathf.Max(.001f,flat.sqrMagnitude));
-                var q=Vector3.Lerp(s.a,s.b,t);float d=Vector2.Distance(new Vector2(q.x,q.z),new Vector2(position.x,position.z));float arc=s.start+s.length*t,width=useSourceWidths?s.road.width:EffectiveWidth(s.road,arc);float score=d-width*.5f;
+                var q=Vector3.Lerp(s.a,s.b,t);float arc=s.start+s.length*t;if(LaneProfile.Has(s.road))q+=Vector3.Cross(Vector3.up,v).normalized*LaneProfile.At(s.road,arc).PavedCentre;float d=Vector2.Distance(new Vector2(q.x,q.z),new Vector2(position.x,position.z));float width=useSourceWidths&&!LaneProfile.Has(s.road)?s.road.width:EffectiveWidth(s.road,arc);float score=d-width*.5f;
                 if(score>=bestScore)continue;bestScore=score;point=q;separation=d;sourceDistance=arc;effectiveWidth=width;result=s.road;
             }
             return result;
@@ -271,6 +278,11 @@ namespace EarthUnscripted
         public bool FootprintOverlapsRoadWithMargins(Vector3[] polygon,Func<GeoRoad,float> margin)=>FootprintRoadOverlap(polygon,1,margin);
         IEnumerable<Segment> ClearanceSegments(Segment source,float x0,float z0,float x1,float z1,float margin)
         {
+            if(LaneProfile.Has(source.road))
+            {
+                var profileBegin=LaneProfile.At(source.road,source.start);var profileEnd=LaneProfile.At(source.road,source.start+source.length);var right=Vector3.Cross(Vector3.up,source.b-source.a).normalized;
+                yield return new Segment{road=source.road,a=source.a+right*profileBegin.PavedCentre,b=source.b+right*profileEnd.PavedCentre,start=source.start,length=source.length,maxWidth=Mathf.Max(profileBegin.PavedWidth,profileEnd.PavedWidth)};yield break;
+            }
             if(PreparedRoadWidths==null){yield return source;yield break;}float expansion=source.maxWidth*.5f+margin,lo=0,hi=1;var delta=source.b-source.a;
             bool Slab(float a,float d,float min,float max){if(Mathf.Abs(d)<.000001f)return a>=min&&a<=max;float l=(min-a)/d,h=(max-a)/d;if(l>h){float t=l;l=h;h=t;}lo=Mathf.Max(lo,l);hi=Mathf.Min(hi,h);return lo<=hi;}
             if(!Slab(source.a.x,delta.x,x0-expansion,x1+expansion)||!Slab(source.a.z,delta.z,z0-expansion,z1+expansion))yield break;
@@ -460,11 +472,49 @@ namespace EarthUnscripted
             if(valid.Count==0){if(current.oneWay==0){direction=-direction;return current;}return null;}
             var next=valid[random.Next(valid.Count)];direction=next.start==end?1:-1;return next;
         }
+        // Null explicitly selects the legacy policy. All is a known lane with
+        // no explicit arrow restriction; None is a known lane with no permission.
+        [Flags] public enum LaneMovement { None=0,Left=1,Through=2,Right=4,Reverse=8,All=15 }
+        public GeoRoad Next(GeoRoad current,ref int direction,System.Random random,LaneMovement? actualLane)
+        {
+            if(!actualLane.HasValue)return Next(current,ref direction,random);
+            string end=direction>0?current.end:current.start;
+            if(!junctions.TryGetValue(end,out var options))return null;
+            var valid=new List<GeoRoad>();
+            RoadPoint(current,direction>0?current.length:0,out var incoming);incoming*=direction;
+            foreach(var r in options)
+            {
+                if(r==current||(AutomaticWorld&&r.id==current.id)||(r.tunnel&&!AutomaticWorld)||
+                   (r.start==end?r.oneWay==-1:r.oneWay==1))continue;
+                int nextTravel=r.start==end?1:-1;
+                RoadPoint(r,nextTravel>0?0:r.length,out var outgoing);
+                float angle=Vector3.SignedAngle(incoming,outgoing*nextTravel,Vector3.up);
+                var movement=Math.Abs(angle)>=145?LaneMovement.Reverse:Math.Abs(angle)<35?LaneMovement.Through:angle>0?LaneMovement.Right:LaneMovement.Left;
+                if((actualLane.Value&movement)!=0)valid.Add(r);
+            }
+            // Never choose an illegal fallback or reverse the source road when
+            // a known lane has no permitted published continuation.
+            if(valid.Count==0)return null;
+            var next=valid[random.Next(valid.Count)];direction=next.start==end?1:-1;return next;
+        }
         public float RoadProgress(GeoRoad r,Vector3 p)
         {
-            float progress=0,best=float.MaxValue,result=0;
+            float progress=0,result=0;double best=double.MaxValue;
             for(int i=0;i<r.points.Length-1;i++)
-            {var delta=r.points[i+1]-r.points[i];float length=delta.magnitude;float t=Mathf.Clamp01(Vector3.Dot(p-r.points[i],delta)/Mathf.Max(.001f,delta.sqrMagnitude));float error=(p-(r.points[i]+delta*t)).sqrMagnitude;if(error<best){best=error;result=progress+length*t;}progress+=length;}
+            {
+                var a=r.points[i];var b=r.points[i+1];
+                var delta=b-a;float length=delta.magnitude;
+                // Compare local residuals without rounding a world-space projection
+                // back to float. Keep the source arc and returned station in float.
+                double dx=(double)b.x-a.x,dy=(double)b.y-a.y,dz=(double)b.z-a.z;
+                double px=(double)p.x-a.x,py=(double)p.y-a.y,pz=(double)p.z-a.z;
+                double denominator=Math.Max((double).001f,dx*dx+dy*dy+dz*dz);
+                double t=Math.Max(0,Math.Min(1,(px*dx+py*dy+pz*dz)/denominator));
+                double ex=px-dx*t,ey=py-dy*t,ez=pz-dz*t;
+                double error=ex*ex+ey*ey+ez*ez;
+                if(error<best){best=error;result=progress+length*(float)t;}
+                progress+=length;
+            }
             return result;
         }
         public Vector3 DrivingLanePoint(GeoRoad road,Vector3 centre,Vector3 preferredForward,out Vector3 forward)
@@ -472,6 +522,8 @@ namespace EarthUnscripted
             float sourceDistance=RoadProgress(road,centre);RoadPoint(road,sourceDistance,out forward);
             if(road.oneWay<0||road.oneWay==0&&Vector3.Dot(preferredForward,forward)<0)forward=-forward;
             float lane=circuit?0:Mathf.Min(2.7f,(road.NativeTravelWidth>0?road.NativeTravelWidth:EffectiveWidth(road,sourceDistance))*.24f)*drivingSide;
+            if(LaneProfile.Has(road)&&!circuit)
+            {var sourceCentre=RoadPoint(road,sourceDistance,out var sourceForward);float offset=LaneProfile.LaneCentre(road,sourceDistance,Vector3.Dot(sourceForward,forward)>=0?1:-1,drivingSide);if(!float.IsNaN(offset)){centre=sourceCentre;lane=offset*(Vector3.Dot(sourceForward,forward)>=0?1:-1);}}
             var point=centre+Vector3.Cross(Vector3.up,forward).normalized*lane;if(!road.tunnel)point.y=RoadSurfaceHeightForRoad(road,point.x,point.z);return point;
         }
         public Vector3 RoadPoint(GeoRoad r,float d,out Vector3 forward)
@@ -490,5 +542,37 @@ namespace EarthUnscripted
                 return point;}d-=length;}
             forward=Vector3.forward;return r.points[0];
         }
+        /// <summary>Traffic source sampling with immutable segment lengths.
+        /// Retains sequential float subtraction, including its rounding, so the
+        /// returned source station, position and bridge heading remain exact.</summary>
+        internal Vector3 TrafficRoadPoint(GeoRoad road, float distance, float[] segmentLengths, out Vector3 forward)
+        {
+            if (segmentLengths.Length != road.points.Length - 1)
+                return RoadPoint(road, distance, out forward);
+            distance = Mathf.Clamp(distance, 0, road.length);
+            int index = 0;
+            int last = segmentLengths.Length - 1;
+            // Hoist array/endpoint bookkeeping out of the long-road loop. The
+            // negated <= deliberately preserves original NaN and knot behavior.
+            while (index < last && !(distance <= segmentLengths[index]))
+            {
+                distance -= segmentLengths[index];
+                index++;
+            }
+            float length = segmentLengths[index];
+            var delta = road.points[index + 1] - road.points[index];
+            forward = delta.normalized;
+            var point = road.points[index] + forward * Mathf.Min(distance, length);
+            if (IsEffectiveBridgeDeck(road) && !road.tunnel)
+            {
+                point.y = EffectiveBridgeHeight(road, point.x, point.z);
+                var flat = new Vector2(forward.x, forward.z).normalized;
+                float slope = EffectiveBridgeHeight(road, point.x + flat.x * .5f, point.z + flat.y * .5f) -
+                    EffectiveBridgeHeight(road, point.x - flat.x * .5f, point.z - flat.y * .5f);
+                forward = new Vector3(flat.x, slope, flat.y).normalized;
+            }
+            return point;
+        }
+
     }
 }

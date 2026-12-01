@@ -5,6 +5,7 @@ non-tunnel source ways provide a short visible approach fit at each portal.
 The interior interpolates those endpoint heights; clearance is a game envelope.
 """
 import numpy as np
+import road_layout
 import source_topology
 
 
@@ -12,8 +13,12 @@ def plan(features):
     endpoints={}
     for feature in features:
         if feature['tunnel']:continue
-        for end in (0,-1):
-            endpoints.setdefault((feature['category'],source_topology.sample_identity(feature,end)),[]).append((feature,end))
+        # Portals may join an interior original node of an unsplit surface
+        # way. Endpoint-only indexing falsely labels those mouths as buried.
+        for index in range(len(feature['xy'])):
+            token=source_topology.sample_identity(feature,index)
+            if isinstance(token,str) and token.startswith('osm:') or index in (0,len(feature['xy'])-1):
+                endpoints.setdefault((feature['category'],token),[]).append((feature,index))
     for feature in features:
         if not feature['tunnel']:continue
         portals=[]
@@ -21,9 +26,10 @@ def plan(features):
         for end in (0,-1):
             observations=[]
             key=(feature['category'],source_topology.original_identity(feature,end))
+            outward=feature['originalXY'][end]-feature['originalXY'][1 if end==0 else -2]
             for neighbour,entry in endpoints.get(key,[]):
-                distance=neighbour['stations'] if entry==0 else neighbour['stations'][-1]-neighbour['stations']
-                visible=(distance>=6)&(distance<=32)
+                distance=np.abs(neighbour['stations']-neighbour['stations'][entry])
+                visible=(distance>=6)&(distance<=32)&((neighbour['xy']-feature['originalXY'][end])@outward>0)
                 if visible.sum()<3:continue
                 x=distance[visible];y=neighbour['raw'][visible]
                 fit=np.polyfit(x,y,1);residual=abs(y-np.polyval(fit,x))
@@ -59,6 +65,89 @@ ROOF_COVER_METRES=.35
 MINIMUM_COVER_METRES=.10
 
 
+class SurfacePortalConnections:
+    """Short source-connected surface approaches beside an open tunnel mouth.
+
+    An OSM approach can be split again before its first driveway junction.
+    Only actual node paths within the existing mouth radius qualify; nearby
+    unconnected roads and bridge decks cannot erase real roof constraints.
+    """
+    def __init__(self, roads, include_bridges=False):
+        self.include_bridges=include_bridges
+        self.graphs={}
+        for road in roads:
+            if road['tunnel'] or road['bridge'] and not include_bridges:continue
+            floor=(road['category'],road['layer'],road['tags'].get('level','0'))
+            graph=self.graphs.setdefault(floor,{})
+            xy=road['originalXY']
+            for index in range(1,len(xy)):
+                a=source_topology.original_identity(road,index-1)
+                b=source_topology.original_identity(road,index)
+                length=float(np.linalg.norm(xy[index]-xy[index-1]))
+                graph.setdefault(a,{})[b]=min(length,graph.get(a,{}).get(b,float('inf')))
+                graph.setdefault(b,{})[a]=min(length,graph.get(b,{}).get(a,float('inf')))
+
+    def mouths(self,lower,upper,radius):
+        if lower['category']!='road' or upper['category']!='road' or upper['tunnel'] or upper['bridge'] and not self.include_bridges:return []
+        import heapq
+        graph=self.graphs.get((upper['category'],upper['layer'],upper['tags'].get('level','0')), {})
+        targets={source_topology.original_identity(upper,i) for i in range(len(upper['originalXY']))}
+        result=[]
+        for end in (0,-1):
+            node=source_topology.original_identity(lower,end)
+            if node not in graph:continue
+            queue=[(0.,node)];best={node:0.}
+            while queue:
+                distance,node=heapq.heappop(queue)
+                if distance!=best[node]:continue
+                if node in targets:
+                    result.append(lower['originalXY'][end]);break
+                for neighbour,length in graph.get(node,{}).items():
+                    candidate=distance+length
+                    if candidate<=radius and candidate<best.get(neighbour,float('inf')):
+                        best[neighbour]=candidate;heapq.heappush(queue,(candidate,neighbour))
+        return result
+
+
+class TunnelPortalConnections:
+    """Trace short, same-floor covered approaches to a real surface portal.
+
+    A ramp can branch just inside a portal. Its already conformed junction
+    mouth remains one pavement even when the surface continuation belongs to
+    another source way. Only original source nodes connect the network.
+    """
+    def __init__(self, features):
+        self.graphs={}
+        for road in features:
+            if road['category']!='road' or not road['tunnel']:continue
+            key=(road['layer'],road['tags'].get('level','0'))
+            graph=self.graphs.setdefault(key,{})
+            for i in range(1,len(road['originalXY'])):
+                a=source_topology.original_identity(road,i-1)
+                b=source_topology.original_identity(road,i)
+                if not all(isinstance(n,str) and n.startswith('osm:') for n in (a,b)):continue
+                length=float(np.linalg.norm(road['originalXY'][i]-road['originalXY'][i-1]))
+                graph.setdefault(a,{})[b]=min(length,graph.get(a,{}).get(b,float('inf')))
+                graph.setdefault(b,{})[a]=min(length,graph.get(b,{}).get(a,float('inf')))
+
+    def reaches_surface(self, lower, node, upper, radius):
+        if upper['tunnel'] or upper['bridge'] or upper['category']!='road':return False
+        if upper['tags'].get('level','0')!=lower['tags'].get('level','0'):return False
+        import heapq
+        graph=self.graphs.get((lower['layer'],lower['tags'].get('level','0')), {})
+        targets={source_topology.original_identity(upper,i) for i in range(len(upper['originalXY']))}
+        best={node:0.};queue=[(0.,node)]
+        while queue:
+            distance,current=heapq.heappop(queue)
+            if distance!=best[current]:continue
+            if current in targets:return True
+            for neighbour,length in graph.get(current,{}).items():
+                candidate=distance+length
+                if candidate<=radius and candidate<best.get(neighbour,float('inf')):
+                    best[neighbour]=candidate;heapq.heappush(queue,(candidate,neighbour))
+        return False
+
+
 def constraints(features):
     """Find covered widths from topology, never from a guessed floor height.
 
@@ -70,12 +159,36 @@ def constraints(features):
     if cached is not None:return cached
     from shapely.geometry import Point
     result=[]
+    # Numeric mouth conformance and roof classification must agree on the
+    # same physical surface. A real source-node connection to a surface way
+    # (including an interior node) cannot simultaneously be an overhead road
+    # inside the exact mouth that the profile solver conforms to that way.
+    # Reuse the actual owner-selected junctions; proximity alone adds nothing.
+    from profile_safety import junction_connections
+    surface_mouths={};surface_junctions={};covered_junctions={}
+    for approach,owner,point,radius in junction_connections(features):
+        index=int(np.argmin(np.linalg.norm(approach['xy']-point,axis=1)))
+        token=source_topology.sample_identity(approach,index)
+        if not isinstance(token,str) or not token.startswith('osm:'):continue
+        if approach['tunnel'] and owner['tunnel']:
+            for covered in (approach,owner):
+                covered_junctions.setdefault(covered['id'],[]).append((token,point,radius))
+        # A portal can also enter a shared bridge mouth whose layer tag
+        # changes at the exact source node. Include its same-floor surface
+        # peers, which the numeric solver already conforms to that mouth.
+        for surface in (approach,owner):
+            if not surface['tunnel']:
+                surface_mouths.setdefault((surface['id'],token),[]).append((point,radius))
+                surface_junctions.setdefault(surface['id'],[]).append((point,radius))
     rail_junctions=source_topology.UndergroundRailJunctions(features)
     # A surface footway beside a portal is often drawn across the entrance
     # without a shared node. Its padded ribbon must not become a second roof.
     # Rail bores retain terrain cover; actual footbridges have bridge constraints.
     roads=[feature for feature in features if feature['category'] in ('road','rail')]
-    footprints={feature['id']:feature.get('surfaceLine',feature['line']).buffer(feature['width']*.5+.8,cap_style='flat') for feature in roads}
+    surface_connections=SurfacePortalConnections(roads)
+    connected_surfaces=SurfacePortalConnections(roads,include_bridges=True)
+    covered_connections=TunnelPortalConnections(roads)
+    footprints={feature['id']:road_layout.paved_footprint(feature,.8) for feature in roads}
     # Adjacent equal-level tunnel bores have open portal mouths. The surface
     # continuation of one bore cannot act as a roof over the neighbouring bore
     # solely through widened, overlapping endpoint ribbons.
@@ -95,7 +208,7 @@ def constraints(features):
         mouths[road['id']]=entries
     for lower in features:
         if not lower['tunnel'] or lower['category']=='water':continue
-        footprint=lower.get('surfaceLine',lower['line']).buffer(lower['width']*.5+.8,cap_style='flat')
+        footprint=road_layout.paved_footprint(lower,.8)
         for upper in roads:
             if upper is lower:continue
             # Separate underground roads can cross too. Their explicit layer
@@ -108,7 +221,7 @@ def constraints(features):
                 intersection=lower['line'].intersection(upper['line'])
                 shared=source_topology.shared_coordinates(lower,upper)
                 for coordinate in shared:
-                    intersection=intersection.difference(Point(coordinate).buffer(max(lower['width'],upper['width'])*.5+2.3))
+                    intersection=intersection.difference(Point(coordinate).buffer(max(road_layout.paved_width(lower),road_layout.paved_width(upper))*.5+2.3))
                 if intersection.is_empty:continue
             # Indoor/interchange level tags distinguish a pedestrian floor
             # above lower roads but below the upper carriageway.
@@ -127,15 +240,51 @@ def constraints(features):
             overlap=footprint.intersection(footprints[upper['id']])
             if overlap.is_empty:continue
             shared=source_topology.shared_coordinates(lower,upper)
-            join_radius=max(lower['width'],upper['width'])*.5+2.3
+            join_radius=max(road_layout.paved_width(lower),road_layout.paved_width(upper))*.5+2.3
             for coordinate in shared:overlap=overlap.difference(Point(coordinate).buffer(join_radius))
+            # At an exposed railway portal, a neighbouring ground-road edge
+            # can barely touch the first tunnel sample without crossing the
+            # railway at all. The relative tunnel layer starts here; it does
+            # not put that adjacent road above the exposed rail bridge. Keep
+            # every actual centreline crossing and all explicit upper bridges.
+            if lower['category']=='rail' and not upper['bridge'] and not upper['tunnel']:
+                actual_crossing=lower['line'].intersection(upper['line'])
+                for end,exposed in zip((0,-1),lower.get('surfacePortals',[False,False])):
+                    mouth=Point(lower['originalXY'][end]).buffer(join_radius)
+                    if exposed and actual_crossing.intersection(mouth).is_empty:
+                        overlap=overlap.difference(mouth)
+            portal_mouths=[mouth for end in (0,-1) for mouth in surface_mouths.get((upper['id'],source_topology.original_identity(lower,end)),[])]
+            for coordinate,radius in surface_junctions.get(upper['id'],[]):
+                # A source way can split again a few metres outside the portal,
+                # including on an exposed bridge approach. Only an actual
+                # same-floor source-node path to this conformed junction counts;
+                # an unrelated nearby bridge cannot create an opening.
+                portals=connected_surfaces.mouths(lower,upper,radius)
+                if any(np.linalg.norm(portal-coordinate)<=radius for portal in portals):portal_mouths.append((coordinate,radius))
+            for coordinate,radius in portal_mouths:overlap=overlap.difference(Point(coordinate).buffer(radius))
+            for node,coordinate,radius in covered_junctions.get(lower['id'],[]):
+                if covered_connections.reaches_surface(lower,node,upper,radius):
+                    overlap=overlap.difference(Point(coordinate).buffer(radius))
+            for coordinate in surface_connections.mouths(lower,upper,join_radius):
+                overlap=overlap.difference(Point(coordinate).buffer(join_radius))
             if overlap.is_empty:continue
             if not upper['tunnel'] and not upper['bridge']:
                 for neighbour,portal,direction in mouths.get(upper['id'],[]):
-                    if neighbour is lower or neighbour['layer']!=lower['layer']:continue
+                    if neighbour is lower:continue
+                    same_layer=neighbour['layer']==lower['layer']
+                    # At stacked tunnel mouths an untagged exposed exit still
+                    # continues its actual source-connected bore. Default layer0
+                    # cannot put a lower-bore exit above the upper bore. Apply
+                    # this ordering only to the existing finite parallel mouth;
+                    # explicit exit layer/floor tags and remote crossings keep
+                    # their original roof classification and full envelope.
+                    lower_bore_exit=(neighbour['layer']<lower['layer'] and
+                        'layer' in neighbour['tags'] and 'layer' in lower['tags'] and
+                        'layer' not in upper['tags'] and 'level' not in upper['tags'])
+                    if not (same_layer or lower_bore_exit):continue
                     if neighbour['tags'].get('level','0')!=lower['tags'].get('level','0'):continue
                     end=min((0,-1),key=lambda index:np.linalg.norm(lower['originalXY'][index]-portal))
-                    if np.linalg.norm(lower['originalXY'][end]-portal)>max(upper['width'],lower['width'],neighbour['width'])+2.3:continue
+                    if np.linalg.norm(lower['originalXY'][end]-portal)>max(road_layout.paved_width(upper),road_layout.paved_width(lower),road_layout.paved_width(neighbour))+2.3:continue
                     tangent=lower['originalXY'][1 if end==0 else -2]-lower['originalXY'][end]
                     length=np.linalg.norm(tangent)
                     if length>.001 and abs(np.dot(tangent/length,direction))>np.cos(np.radians(35)):
@@ -156,9 +305,19 @@ def constraints(features):
             # tag. They do not form a roof over the neighbouring track centre.
             # Stacked/coincident bores and actual crossings retain full widths.
             if not explicit_order or lower['category']=='rail' and upper['category']=='rail':
-                covered=lower['line'].intersection(upper.get('surfaceLine',upper['line']).buffer(upper['width']*.5,cap_style='flat'))
+                covered=lower['line'].intersection(road_layout.paved_footprint(upper))
                 for coordinate in shared:covered=covered.difference(Point(coordinate).buffer(join_radius))
+                for coordinate,radius in portal_mouths:
+                    covered=covered.difference(Point(coordinate).buffer(radius))
                 if covered.is_empty:continue
+                # Eligibility is local. A real crossing farther along a pair
+                # of ways must not turn their entire, almost parallel padded
+                # ribbon overlap into a roof. Retain the full lower width
+                # around the part of its centreline actually beneath pavement.
+                # Explicit upper bridges/ordered floors keep the complete
+                # overlap; coincident/stacked bores remain covered throughout.
+                overlap=overlap.intersection(covered.buffer(road_layout.paved_width(lower)*.5+.8))
+                if overlap.is_empty:continue
             polygons=[overlap] if overlap.geom_type=='Polygon' else [p for p in getattr(overlap,'geoms',[]) if p.geom_type=='Polygon']
             polygons=[polygon for polygon in polygons if not rail_junctions.same_floor_patch(upper,lower,polygon)]
             if not polygons:continue
@@ -211,7 +370,7 @@ def constraint_stations(cover):
     """
     cached=cover.get('_constraintStations')
     if cached is not None:return cached
-    from scipy.spatial import ConvexHull,QhullError
+    from convex_extrema import hull_vertex_indices
     lower,upper=cover['lowerStations'],cover['upperStations']
     a=np.clip(np.searchsorted(cover['lower']['stations'],lower,side='left')-1,0,len(cover['lower']['stations'])-2)
     b=np.clip(np.searchsorted(cover['upper']['stations'],upper,side='left')-1,0,len(cover['upper']['stations'])-2)
@@ -221,13 +380,7 @@ def constraint_stations(cover):
     for indices in groups.values():
         pairs=np.c_[lower[indices],upper[indices]]
         unique=np.unique(pairs,axis=0,return_index=True)[1];pairs=pairs[unique]
-        chosen=np.arange(len(pairs))
-        if len(pairs)>2:
-            try:chosen=ConvexHull(pairs-pairs[0]).vertices
-            except QhullError:
-                # Pure/near-collinear station pairs: retain all rather than
-                # introducing perturbations or weakening a clearance bound.
-                pass
+        chosen=hull_vertex_indices(pairs) if len(pairs)>2 else range(len(pairs))
         retained.extend(indices[int(unique[index])] for index in chosen)
     retained=np.asarray(sorted(retained),dtype=int)
     result=upper[retained],lower[retained];cover['_constraintStations']=result

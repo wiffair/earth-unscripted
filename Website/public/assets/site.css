@@ -2003,3 +2003,7 @@ p + p {
 .radio-tuner {
   white-space: nowrap;
 }
+/* Map-report files stay on the device until the player opens a reviewed issue. */
+.map-report-preview { display:block; width:100%; box-sizing:border-box; padding:1rem; font:0.85rem/1.5 monospace; color:#152d42; background:#fff; border:1px solid #82919c; }
+.page-report-map input[type="file"] { display:block; margin:1rem 0; max-width:100%; }
+.page-report-map button:disabled { opacity:.45; cursor:not-allowed; }

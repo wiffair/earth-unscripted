@@ -59,7 +59,9 @@ namespace EarthUnscripted
                 }
                 if(!host || request!=startPreparationGeneration)yield break;
                 body.isKinematic=false;
-                car.Recover(point,rotation);Racing?.Recovery();Feedback.StopAll();success=true;
+                if(!PlaceClearRecovery(car,point,rotation))
+                {Notify("No clear supported road space is available · recovery cancelled");yield break;}
+                Racing?.Recovery();Feedback.StopAll();success=true;
                 Notify(tow?"Towed to the roadside service area":"Recovered to the last supported road · damage retained");
             }
             finally

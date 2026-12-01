@@ -152,7 +152,7 @@ namespace EarthUnscripted
                 ["frameMedianMs"] = ordered[ordered.Length / 2],
                 ["frameP95Ms"] = ordered[(int)(ordered.Length * .95)],
                 ["frameMaximumMs"] = ordered[ordered.Length - 1],
-                ["stages"] = stages, ["workerCache"] = Path.Combine(Application.persistentDataPath, "AutomaticWorldCache"),
+                ["stages"] = stages, ["workerCache"] = SinglePlayerBeta.WorldCacheRoot,
                 ["geometry"] = report == null ? null : JObject.Parse(JsonUtility.ToJson(report)),
                 ["areaLoads"] = JArray.FromObject((IEnumerable)Field(renderer, "areaLoads")??Array.Empty<object>()),
                 ["clearStartVerified"] = session.ClearStartVerified,

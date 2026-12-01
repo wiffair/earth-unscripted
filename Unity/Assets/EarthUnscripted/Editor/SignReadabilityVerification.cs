@@ -23,14 +23,14 @@ namespace EarthUnscripted.Editor
     if(!camera)
     {
      GameSession.SuppressAutomaticLaunch=true;root=new GameObject("Isolated sign lettering proof");
-     var sign=StandardTrafficSigns.Place(root.transform,"speed","20","US");sign.transform.position=Vector3.zero;speed=sign.transform;
+     var sign=StandardTrafficSigns.Place(root.transform,"give_way","","GB");sign.transform.position=Vector3.zero;speed=sign.transform;
      var stop=StandardTrafficSigns.Place(root.transform,"stop","","US");stop.transform.position=new Vector3(1,0,0);
      var canadian=StandardTrafficSigns.Place(root.transform,"speed","50","CA");canadian.transform.position=new Vector3(2,0,0);
      camera=new GameObject("Proof camera").AddComponent<Camera>();camera.transform.position=new Vector3(1,0,4);camera.transform.rotation=Quaternion.Euler(0,180,0);camera.orthographic=true;camera.orthographicSize=.60f;camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=new Color(.3f,.4f,.5f);
      if(GameGraphics.HighDefinition){var data=camera.gameObject.AddComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData>();data.clearColorMode=UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData.ClearColorMode.Color;data.backgroundColorHDR=camera.backgroundColor;data.volumeLayerMask=~0;data.antialiasing=UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData.AntialiasingMode.None;}
 
      rt=new RenderTexture(1500,600,24);camera.targetTexture=rt;
-     var light=new GameObject("Proof light").AddComponent<Light>();light.type=LightType.Directional;light.intensity=3;light.transform.rotation=Quaternion.Euler(0,180,0);
+     var light=new GameObject("Proof light").AddComponent<Light>();light.type=LightType.Directional;light.intensity=GameGraphics.HighDefinition?60000:3;light.transform.rotation=Quaternion.Euler(0,180,0);
      var volume=new GameObject("Proof exposure").AddComponent<Volume>();volume.isGlobal=true;volume.priority=100;volume.sharedProfile=ScriptableObject.CreateInstance<VolumeProfile>();var exposure=volume.sharedProfile.Add<UnityEngine.Rendering.HighDefinition.Exposure>();exposure.mode.Override(UnityEngine.Rendering.HighDefinition.ExposureMode.Fixed);exposure.fixedExposure.Override(12);
      return;
     }
@@ -40,8 +40,8 @@ namespace EarthUnscripted.Editor
     }
     if(frames<60)return;
     RenderTexture.active=rt;var image=new Texture2D(rt.width,rt.height,TextureFormat.RGBA32,false);image.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);image.Apply();
-    string output="Builds/Verification/SignWords";Directory.CreateDirectory(output);File.WriteAllBytes(Path.Combine(output,GameGraphics.Name+".png"),image.EncodeToPNG());
-    var pixels=image.GetPixels();var centre=camera.WorldToViewportPoint(speed.position+Vector3.up*.20f);int cx=Mathf.RoundToInt(centre.x*rt.width),cy=Mathf.RoundToInt(centre.y*rt.height);float maximum=0;int dark=0,total=0;
+    string output=Environment.GetEnvironmentVariable("SIGN_WORD_PROOF_OUTPUT")??"Builds/Verification/SignWords";Directory.CreateDirectory(output);File.WriteAllBytes(Path.Combine(output,GameGraphics.Name+".png"),image.EncodeToPNG());
+    var pixels=image.GetPixels();var centre=camera.WorldToViewportPoint(speed.position+Vector3.up*.095f);int cx=Mathf.RoundToInt(centre.x*rt.width),cy=Mathf.RoundToInt(centre.y*rt.height);float maximum=0;int dark=0,total=0;
     int halfWidth=110,halfHeight=54;
     for(int y=cy-halfHeight;y<cy+halfHeight;y++)for(int x=cx-halfWidth;x<cx+halfWidth;x++)maximum=Mathf.Max(maximum,pixels[y*rt.width+x].grayscale);
     for(int y=cy-halfHeight;y<cy+halfHeight;y++)for(int x=cx-halfWidth;x<cx+halfWidth;x++){total++;if(pixels[y*rt.width+x].grayscale<maximum*.9f)dark++;}

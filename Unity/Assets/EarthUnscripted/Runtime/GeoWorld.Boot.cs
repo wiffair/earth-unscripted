@@ -15,7 +15,17 @@ public void EndBootActorPreparation(){bootActorHold=false;}
 public bool BootPreparationHeld=>bootPreparing||bootActorHold;BootTelemetry.Trace bootTiming;
 public System.Collections.IEnumerator PrepareInitialCoverage(UnityEngine.Vector3 position,System.Func<bool> cancelled,System.Action<int,int> progress)
 {
-    if(IsAutomaticWorld){if(!automaticWorld.Renderer.HasGeometryAt(position))throw new System.IO.InvalidDataException("Native starting geometry is incomplete");progress?.Invoke(1,1);yield break;}
+    if(IsAutomaticWorld)
+    {
+        // The legal lane can cross a source-core boundary even when the
+        // bootstrap centreline is resident. Request the resolved position via
+        // the normal owned source pump before admitting any physical actors.
+        if(cancelled?.Invoke()==true)yield break;
+        yield return PrepareAutomaticFrontier(position,progress,cancelled);
+        if(cancelled?.Invoke()==true)yield break;
+        if(!automaticWorld.Renderer.HasGeometryAt(position))throw new System.IO.InvalidDataException("Native starting geometry is incomplete");
+        yield break;
+    }
     if(!bootPreparing)throw new System.InvalidOperationException("Initial coverage not deferred");
     double wallStart=BootTelemetry.Now;bool complete=false;double started=Time.realtimeSinceStartupAsDouble;
     try
