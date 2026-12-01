@@ -1,0 +1,41 @@
+FORMULA 3 REFERENCE PACK — ASSET RIGHTS
+
+Original mesh, livery, generator and integration code:
+Copyright (c) 2026 Earth Unscripted contributors.
+MIT License, consistent with the parent project's project-owned source licence.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Engine recordings (engine-exhaust.wav and engine-mechanical.wav):
+Adapted from "Racing Lap Sounds" by mitchgardner1, uploaded July 9, 2022.
+https://freesound.org/people/mitchgardner1/sounds/641155/
+Source public HQ preview:
+https://cdn.freesound.org/previews/641/641155_5218540-hq.mp3
+CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/
+Freesound identifies this recording as CC0: copying, modification and commercial
+redistribution are permitted. Credit is retained as a courtesy and provenance.
+Processing: public lossy preview to mono 48kHz PCM16; role filters, shortened
+selections, cosine loop splice and gain normalization. The source is trackside
+FIA Formula 3 at Silverstone in 2022, not a 2025 onboard recording.
+
+Factual specifications are referenced from FIA / Formula 3 and a participating
+team. No source-site photographs, official car meshes, sponsor artwork, series
+logos or team liveries are included. Formula 3, FIA, Dallara, Mecachrome, Pirelli
+and related names remain their respective owners' marks; mention identifies the
+reference subject and does not imply endorsement or an official product.

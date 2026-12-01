@@ -1,11 +1,16 @@
 """Studio previews of the exact released pack meshes; run with Blender --background."""
 # SPDX-License-Identifier: MIT
-import bpy, json, zipfile, math
+import bpy, json, zipfile, math, argparse, sys
 from pathlib import Path
 from mathutils import Vector
 ROOT=Path(__file__).resolve().parents[1]
 PACKS=ROOT.parent/'Unity/Assets/StreamingAssets/VehiclePacks'
-for slug,filename in [('vw-splittie','VW-Splittie-2.0.0.eucar'),('hekla','Hekla-Formula-Offroad-2.0.0.eucar')]:
+packs=[('vw-splittie','VW-Splittie-2.0.0.eucar'),('hekla','Hekla-Formula-Offroad-2.0.0.eucar'),('formula-3','Formula-3-2025-1.0.3.eucar')]
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--pack',choices=[p[0] for p in packs])
+args=parser.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else [])
+for slug,filename in packs:
+ if args.pack and slug!=args.pack:continue
  bpy.ops.wm.read_factory_settings(use_empty=True)
  with zipfile.ZipFile(PACKS/filename) as archive:
   spec=json.loads(archive.read('manifest.json'))['physics']; model=json.loads(archive.read('mesh.json'))
@@ -39,7 +44,7 @@ for slug,filename in [('vw-splittie','VW-Splittie-2.0.0.eucar'),('hekla','Hekla-
   data=bpy.data.lights.new(name,'AREA');data.energy=power;data.shape='DISK';data.size=size
   light=bpy.data.objects.new(name,data);scene.collection.objects.link(light);light.location=position;light.rotation_euler=(Vector((0,0,1))-light.location).to_track_quat('-Z','Y').to_euler()
  area('Key',(-4,-4,7),1500,5);area('Fill',(5,-1,4),1000,4);area('Rim',(1,5,6),1800,4)
- camera_data=bpy.data.cameras.new('Camera');camera=bpy.data.objects.new('Camera',camera_data);scene.collection.objects.link(camera);scene.camera=camera;camera_data.type='ORTHO';camera_data.ortho_scale=6.7 if slug=='vw-splittie' else 5.9
+ camera_data=bpy.data.cameras.new('Camera');camera=bpy.data.objects.new('Camera',camera_data);scene.collection.objects.link(camera);scene.camera=camera;camera_data.type='ORTHO';camera_data.ortho_scale=7.5 if slug=='formula-3' else 6.7 if slug=='vw-splittie' else 5.9
  for view,position in [('front',(6,-8,4.7)),('rear',(-6,8,4.4)),('side',(8,-.5,3.3))]:
   camera.location=position;camera.rotation_euler=(Vector((0,0,1.25))-camera.location).to_track_quat('-Z','Y').to_euler()
   scene.render.filepath=str(ROOT/'public/assets/cars'/f'{slug}-{view}.png');bpy.ops.render.render(write_still=True)
