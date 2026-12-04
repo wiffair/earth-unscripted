@@ -10,5 +10,10 @@
   "physicalEwcAdmission": false,
   "largeAssets": "Existing .gitignore/export policy retained; hydrate licensed source assets using the repository tools/provenance",
   "parentRemoteCommit": "1e4dabd07eb59a179ae4420a2c5abfbbed2c4a20",
-  "supersedesUnacceptedPackageSource": "Source06 first-open layout error; immutable baseline retained for recovery."
+  "supersedesUnacceptedPackageSource": "Source06 first-open layout error; immutable baseline retained for recovery.",
+  "windowsPackagedCI": {
+    "status": "passed",
+    "url": "https://github.com/wiffair/earth-unscripted/actions/runs/47439440141"
+  },
+  "sourceReleaseCommit": "fd649e309b1cccf9dde91f811f53fe71509fc7c8"
 }

@@ -81,8 +81,8 @@ Run this only after both platform packages and their release checks pass:
 
 ```sh
 node tools/promote-release.mjs --tag v0.24.1-beta.35
-npm test
-npm run check
+# Copy the reviewed publisher-signed envelope to data/install-beta.json.
+npm run verify
 ```
 
 The GitHub CLI must be authenticated locally. Set `GH_BINARY` if it is not on
@@ -91,6 +91,12 @@ archives and their GitHub SHA-256 digests, and compares those digests with the
 release's checksum file. Review and commit the resulting catalogue, then deploy.
 It never selects GitHub's generic “latest release”: the newest release may be a
 car or radio pack.
+
+Promotion prepares the manual catalogue. The signed installer envelope must match
+its exact platform filenames, sizes, hashes and URLs. Follow
+[update operations](../Docs/UPDATES.md) to sign it with the existing publisher key
+outside the checkout. `npm run verify` checks both documents against the client
+trust key before building the pages. Never publish mismatched feeds.
 
 `data/beta.json` is the single source for the displayed version, file sizes,
 checksums, stable download redirects and discovery feed. Production paths:

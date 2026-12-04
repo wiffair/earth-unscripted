@@ -27,7 +27,7 @@ The package inventory and signatures remained unchanged by native tests. Both pl
 
 The unchanged portable cache core also retains 22 signed/adversarial directory/ZIP, diagnostics, memo and cancellation checks. Signed EWC surfaces remain a numerical preview, without physical driving admission.
 
-The Windows archive is cross-built and byte-verified. Its native packaged headless smoke result is recorded in the release's final VERIFICATION asset and [Windows packaged workflow](https://github.com/wiffair/earth-unscripted/actions/workflows/windows-release.yml). Website/update-feed promotion waits for that workflow to pass. Headless startup does not qualify rendered Windows driving or physical controller/wheel hardware.
+The Windows archive is cross-built and byte-verified. Its native packaged headless smoke check [passed](https://github.com/wiffair/earth-unscripted/actions/runs/47439440141); the release's VERIFICATION asset records the exact archive and qualification scope. Headless startup does not qualify rendered Windows driving or physical controller/wheel hardware.
 
 An earlier Source06 package completed its scenario but captured a first-open GUILayout error; it was rejected and never installed/published. The corrected menu waits for a valid Layout before drawing its body.
 
