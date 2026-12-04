@@ -1,6 +1,6 @@
 {
   "version": "0.24.1-beta.35",
-  "sharedSource": "76a4bf2c87a6842bba299d2ede36257851664a59a884b8b2ba21688fec1d7737",
+  "sharedSource": "f398c6901ad13eb3eda9eb6503158bc9ee719eba98760fe8d0579f0d6bb57865",
   "sourcePins": {
     "Assets/AutomaticWorldRuntime/AutomaticWorldDiagnostics.cs": "f54cc17ff1f70e04458d30859db005b0eed148920169b623147ab6cd80acc358",
     "Assets/AutomaticWorldRuntime/AutomaticWorldSurfaceStyle.cs": "341f78ceadd680b7ab3e729b5f7f13de590c1725e02e7313a0b2d9892dbcd447",
@@ -352,7 +352,7 @@
     "Assets/EarthUnscripted/Runtime/DeveloperRoadSession.cs": "ce509612281b8eac7ff3877b744c79f45bb4052474bf07a5c8ff326f39f6e3e2",
     "Assets/EarthUnscripted/Runtime/DeveloperToolsLauncher.cs": "1aa2a8e722771175b8a513bd16af005bd139a88e4587c765f57e45bea395b4c7",
     "Assets/EarthUnscripted/Runtime/DeveloperTrackMenu.Generation33b.cs": "db90666631424076d15da4cf8ec65e546cdbadc166d5606abd762349ede71191",
-    "Assets/EarthUnscripted/Runtime/DeveloperTrackMenu.cs": "5896ae2304d1473f6b5d5b6d344dbb9a4259502d81265b5f7225022c75e46b5f",
+    "Assets/EarthUnscripted/Runtime/DeveloperTrackMenu.cs": "9e9800a755c22cc2854b7ab4e37206f6d7e2eef9f157541a799aa61dd41998fc",
     "Assets/EarthUnscripted/Runtime/DeveloperTrackRun.cs": "35fcfdd83ec9fd7331cd7c0bc3bbb381c6d5bb01a6f383f5f76dcfb013a22c94",
     "Assets/EarthUnscripted/Runtime/DeveloperTrackSession.cs": "b6154276a478812108e5180ae81f93f7cbe11d0c245fc0f1945836fc19dd4fab",
     "Assets/EarthUnscripted/Runtime/DisplayResolutionMenu.cs": "ae0b5c2e0dec44c0362ffdc6f2e2da5e84783b1d7555c3cefedb24d19084384f",

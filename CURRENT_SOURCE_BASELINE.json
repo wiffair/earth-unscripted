@@ -1,13 +1,14 @@
 {
-  "sourceBaseline": "Source06",
-  "runtimeSource": "76a4bf2c87a6842bba299d2ede36257851664a59a884b8b2ba21688fec1d7737",
+  "sourceBaseline": "Source07",
+  "runtimeSource": "f398c6901ad13eb3eda9eb6503158bc9ee719eba98760fe8d0579f0d6bb57865",
   "runtimeFiles": 987,
   "purpose": "Immutable source baseline before cache-builder/game-sharing successor changes",
   "functionalNativeTests": "passed: full-screen same-process tools, settings, actual restarts, cache rendering, circuit/road return, driver packs/freeze/Fred and alphabetic selectors",
   "portableCoreContracts": "22 passed, including signed directory/ZIP and adversarial cache cases",
-  "productionBuild": "complete existing gates are running; this source commit is not a binary release or completed production-build claim",
+  "productionBuild": "Corrected Mac Standard/HD complete; all production gates rerun except exact Source06 completed junction subtest retained with qualified menu-only delta. Signed-package and Windows qualification pending.",
   "privateCareerOrTrainingIncluded": false,
   "physicalEwcAdmission": false,
   "largeAssets": "Existing .gitignore/export policy retained; hydrate licensed source assets using the repository tools/provenance",
-  "parentRemoteCommit": "1e4dabd07eb59a179ae4420a2c5abfbbed2c4a20"
+  "parentRemoteCommit": "1e4dabd07eb59a179ae4420a2c5abfbbed2c4a20",
+  "supersedesUnacceptedPackageSource": "Source06 first-open layout error; immutable baseline retained for recovery."
 }

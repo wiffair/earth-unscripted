@@ -68,6 +68,7 @@ namespace EarthUnscripted
             if (!instance || !DeveloperTrackSession.Available(owner) ||
                 DeveloperTrackSession.Active || DeveloperRoadSession.Active)
                 return false;
+            instance.workspaceLayoutReady = false;
             instance.open = true;
             instance.openedFrame = Time.frameCount;
             return true;
@@ -129,6 +130,11 @@ namespace EarthUnscripted
         static readonly string[] SectionDetails = {
             "Beta layouts & temporary cars", "Routes, rules & AI setup", "World experiments & diagnostics",
             "Verify & preview local surfaces", "Knowledge, learning & driver packs" };
+        // An entry callback may run after this component's Layout event. Keep the
+        // layout-based body dormant until its own next Layout establishes groups.
+        bool workspaceLayoutReady;
+        bool workspaceLayoutFailure;
+        GameSession workspaceLayoutOwner;
         GUIStyle titleStyle, eyebrowStyle, sectionStyle, selectedSectionStyle, sectionDetailStyle;
         void WorkspaceStyles()
         {
@@ -152,11 +158,28 @@ namespace EarthUnscripted
 
         void OnGUI()
         {
-            if (!open && !DeveloperTrackSession.Active && !DeveloperRoadSession.Active) return;
+            if (!open && !DeveloperTrackSession.Active && !DeveloperRoadSession.Active)
+            {
+                workspaceLayoutReady = false;
+                return;
+            }
             var owner = FindFirstObjectByType<GameSession>();
-            if (!owner || OfflineCache33bPreview.CapturesMenu || (!open && !HandlesFailure(owner))) return;
-            if (!HandlesFailure(owner) && (!owner.BootReady || !owner.Menu ||
-                owner.GetComponent<DrivingUI>()?.Navigation?.IsOpen == true)) return;
+            bool failedLoan = HandlesFailure(owner);
+            if (!owner || OfflineCache33bPreview.CapturesMenu || (!open && !failedLoan) ||
+                (!failedLoan && (!owner.BootReady || !owner.Menu ||
+                    owner.GetComponent<DrivingUI>()?.Navigation?.IsOpen == true)))
+            {
+                workspaceLayoutReady = false;
+                return;
+            }
+            if (Event.current.type == EventType.Layout)
+            {
+                workspaceLayoutReady = true;
+                workspaceLayoutOwner = owner;
+                workspaceLayoutFailure = failedLoan;
+            }
+            if (!workspaceLayoutReady || workspaceLayoutOwner != owner || workspaceLayoutFailure != failedLoan)
+                return;
             var oldMatrix = GUI.matrix;
             int oldDepth = GUI.depth;
             bool oldLabelWrap = false;
