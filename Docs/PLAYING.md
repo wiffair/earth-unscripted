@@ -1,6 +1,6 @@
 # Getting started
 
-Download the [Earth Unscripted beta](https://github.com/wiffair/earth-unscripted/releases)
+Download [Beta 35](https://github.com/wiffair/earth-unscripted/releases/tag/v0.24.1-beta.35)
 for your computer, extract the ZIP and open Earth Unscripted.
 
 ## Mac
@@ -89,10 +89,24 @@ current location while preserving the career and owned car. Preparation can be
 cancelled; follow the recovery choices if loading fails.
 
 Enable the developer menu under **Settings → Developer tools**. The visible
-entry and **F10** then open the tools. Circuit testing uses a separate window
-with temporary test cars; return or close it to continue your preserved career.
-Experimental circuit entries are available for testing and do not promise a
-fully qualified driving experience.
+entry and **F10** open a full-screen menu in the current game. The setting remains
+enabled after restarting until you deselect it. The tabs contain **Circuits**,
+**Road drives**, **Generation**, **33b cache** and **Drivers**. Test runs use
+temporary cars and separate run profiles; exiting a run returns to Developer
+Tools with its tab and choices retained. Close the tools to return to your career.
+
+The Drivers tab keeps Fred and his existing training. Create named drivers using
+the same learner, optionally clone another driver’s knowledge, and adjust skill
+and natural ability. **Freeze learning** keeps existing knowledge usable without
+saving further learning; thaw it to resume. Export/import `.eudriver` ZIP packs
+to exchange a driver’s profile and knowledge. Imports create a separate identity
+and refuse name collisions. The versioned format preserves optional passive
+extensions for future appearance and race-suit data.
+
+The 33b cache tab verifies and previews signed EWC surface packages. It does not
+admit those preview surfaces as physical driving geometry. Experimental circuit
+entries are available for testing and do not promise a fully qualified driving
+experience.
 
 ### Maps and routes
 

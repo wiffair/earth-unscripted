@@ -73,10 +73,14 @@ links. Revisit that page if these choices change.
 
 ## Promote a game release
 
-Run this only after the players and their release checks are approved:
+The current game release is [Beta 35](https://github.com/wiffair/earth-unscripted/releases/tag/v0.24.1-beta.35).
+The public [download page](https://earthunscripted.com/download) uses the same
+verified catalogue as the stable platform links below.
+
+Run this only after both platform packages and their release checks pass:
 
 ```sh
-node tools/promote-release.mjs --tag v0.24.0-beta.6
+node tools/promote-release.mjs --tag v0.24.1-beta.35
 npm test
 npm run check
 ```
