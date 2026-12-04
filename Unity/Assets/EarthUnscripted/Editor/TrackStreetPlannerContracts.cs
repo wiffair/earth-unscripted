@@ -28,7 +28,7 @@ namespace EarthUnscripted.Editor
                 float station=330;var centre=route.At(station);var forward=route.PlanarForward(station);var right=Vector3.Cross(Vector3.up,forward);
                 var kerb=centre+right*6.3f;
                 Need(DrivingCorridorAllowance.Kind(route)==DrivingCorridorKind.Circuit&&DrivingCorridorAllowance.UsesSupportedKerbs(route),"Mapped circuit policy not selected");
-                float height=0;Need(!RuntimeQaSilverstoneComparison.CircuitPavement(route,kerb,out _)&&DrivingCorridorAllowance.Support(route,kerb,out height),"Existing physical kerb strip not admitted");
+                float height=0;Need(!CircuitPracticeFixtures.CircuitPavement(route,kerb,out _)&&DrivingCorridorAllowance.Support(route,kerb,out height),"Existing physical kerb strip not admitted");
                 Need(Math.Abs(height-centre.y)<.20f,"Kerb source height must follow current road grade and shallow profile");
                 Need(DrivingCorridorAllowance.AdmitFootprint(route,centre+right*5.5f,forward,options,out _),"Legal supported kerb use rejected by a street body margin");
                 Need(!DrivingCorridorAllowance.AdmitFootprint(route,centre+right*7.5f,forward,options,out _),"Unsupported runoff/illegal footprint admitted");

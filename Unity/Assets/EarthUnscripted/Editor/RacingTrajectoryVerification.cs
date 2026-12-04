@@ -24,7 +24,7 @@ namespace EarthUnscripted.Editor
             {
                 deterministic &= a.Points[i]==b.Points[i]&&a.SpeedLimits[i]==b.SpeedLimits[i];
                 finite &= Finite(a.Points[i].x)&&Finite(a.Points[i].y)&&Finite(a.Points[i].z)&&Finite(a.SpeedLimits[i]);
-                height &= RuntimeQaSilverstoneComparison.CircuitPavement(route,a.Points[i],out float y)&&Mathf.Abs(a.Points[i].y-y)<.001f;
+                height &= CircuitPracticeFixtures.CircuitPavement(route,a.Points[i],out float y)&&Mathf.Abs(a.Points[i].y-y)<.001f;
                 ordered &= i==0||a.SourceStations[i]>a.SourceStations[i-1];
                 bounded &= Flat(a.Points[i]-route.At(a.SourceStations[i])).magnitude<=DrivingCorridorAllowance.CentreLimit(route,a.SourceStations[i],o)+.001f;
                 peak=Mathf.Max(peak,Mathf.Abs(a.Curvature[i]));maxOffset=Mathf.Max(maxOffset,Mathf.Abs(a.Offsets[i]));

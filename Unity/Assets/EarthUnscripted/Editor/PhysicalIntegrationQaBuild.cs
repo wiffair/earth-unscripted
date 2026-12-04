@@ -22,7 +22,7 @@ namespace EarthUnscripted.Editor
                 if(Array.IndexOf(Environment.GetCommandLineArgs(),"-earthUnscriptedPhysicalHD")>=0)
                 {
                     VehicleContactQaBuild.VerifyFocused();
-                    QaProjectionSwitchVerification.Run();StigAdaptiveVerification.Run();
+                    QaProjectionSwitchVerification.Run();FredDriverRetirementVerification.Run();
                     // Genuine HD pipeline and all normal SharedBetaBuild prechecks; private output only.
                     SharedBetaBuild.BuildHD();
                 }
@@ -78,9 +78,9 @@ namespace EarthUnscripted.Editor
         {
             string temp=Path.Combine(Path.GetTempPath(),"PrivateProfileScope-"+Guid.NewGuid().ToString("N"));
             string smoke=Guid.NewGuid().ToString("N"),shared=Guid.NewGuid().ToString("N"),output=Path.Combine(temp,"EarthUnscriptedBetaSmoke-"+smoke),own=Path.Combine(output,"BetaData"),profile=Path.Combine(temp,"EarthUnscriptedSharedProfile-"+shared,"BetaData");
-            bool Allowed(string data,string id,bool admitted,bool lease)=>RuntimeQaSilverstoneComparison.PrivateProfileScope(data,output,temp,id,admitted,lease);
+            bool Allowed(string data,string id,bool admitted,bool lease)=>CircuitPracticeFixtures.PrivateProfileScope(data,output,temp,id,admitted,lease);
             if(!Allowed(own,null,false,true)||!Allowed(profile,shared,true,true))throw new Exception("Exact private smoke/shared scope refused");
-            if(Allowed(profile,shared,false,true)||Allowed(profile,shared,true,false)||Allowed(Path.Combine(temp,"owner","BetaData"),shared,true,true)||Allowed(Path.Combine(profile,"nested"),shared,true,true)||Allowed(profile,smoke,true,true)||Allowed(profile,"invalid",true,true)||RuntimeQaSilverstoneComparison.PrivateProfileScope(own,Path.Combine(temp,"arbitrary"),temp,shared,true,true))throw new Exception("Unowned/outside/excess shared scope admitted");
+            if(Allowed(profile,shared,false,true)||Allowed(profile,shared,true,false)||Allowed(Path.Combine(temp,"owner","BetaData"),shared,true,true)||Allowed(Path.Combine(profile,"nested"),shared,true,true)||Allowed(profile,smoke,true,true)||Allowed(profile,"invalid",true,true)||CircuitPracticeFixtures.PrivateProfileScope(own,Path.Combine(temp,"arbitrary"),temp,shared,true,true))throw new Exception("Unowned/outside/excess shared scope admitted");
             if(SinglePlayerBeta.PrivateBuildLaunchAllowed(true,false)||!SinglePlayerBeta.PrivateBuildLaunchAllowed(true,true)||!SinglePlayerBeta.PrivateBuildLaunchAllowed(false,false)||!SinglePlayerBeta.PrivateBuildLaunchAllowed(false,true))throw new Exception("Private build startup isolation guard failed");
             Debug.Log("PRIVATE BUILD STARTUP ISOLATION PASS 4 — no filesystem/profile initialization");
             Debug.Log("STRICT PRIVATE PROFILE ADMISSION PASS 9 — pure path checks, no owner filesystem access");

@@ -46,7 +46,10 @@ namespace EarthUnscripted
         public static string TextField(Rect rect, string value, int maximum = 4096)
         {
             int id = Active?.Register(rect, "Edit text", ControllerMenuNavigation.ControlKind.Text) ?? -1;
+            string name = "menu-text/" + Active?.Context + "/" + id;
+            GUI.SetNextControlName(name);
             string edited = GUI.TextField(rect, value, maximum);
+            Active?.ObserveTextFocus(GUI.GetNameOfFocusedControl() == name);
             return Active != null ? Active.TextValue(id, edited, maximum) : edited;
         }
         public static int Toolbar(Rect rect, int selected, string[] labels, GUIStyle style = null)

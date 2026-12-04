@@ -296,12 +296,13 @@ namespace EarthUnscripted
             {
                 Require(endurance!=null&&!sustained&&!international,"Comparable study requires full ordinary road benchmark");
                 studyDriver=ComparableRoadStudy.CreateDriver(session);
-                if(StigRoadPractice.Requested)
+                if (FredRoadPractice.Requested)
                 {
-                    var practice=StigRoadPractice.Run(session,DrivingRoute,endurance,studyDriver);
-                    while(practice.MoveNext())yield return practice.Current;
+                    var practice = FredRoadPractice.Run(session, DrivingRoute, endurance, studyDriver);
+                    while (practice.MoveNext()) yield return practice.Current;
                     yield break;
                 }
+                
                 studyTelemetry=gameObject.AddComponent<StigRoadStudyTelemetry>();studyTelemetry.Bind(session,studyDriver);
             }
             terrainSideEvidence=TerrainSideEvidence.BindIfRequested(this,session);

@@ -5,11 +5,12 @@ namespace EarthUnscripted
 {
     public sealed partial class DrivingUI
     {
-        GUIStyle homeLink, homePrimary, metric, metricCaption, hudRoad, speedDigits, speedGear;
+        GUIStyle homeTile, homeLink, homePrimary, metric, metricCaption, hudRoad, speedDigits, speedGear;
         void PresentationStyles()
         {
             if (homeLink != null) return;
             homeLink = new GUIStyle(button) { fontSize = 17, padding = new RectOffset(22, 15, 7, 7) };
+            homeTile = new GUIStyle(homeLink) { fontSize = 23, alignment = TextAnchor.UpperLeft, padding = new RectOffset(22,22,24,0) };
             homePrimary = new GUIStyle(homeLink) { fontSize = 19, fontStyle = FontStyle.Bold };
             homePrimary.normal.background = InterfaceTheme.PrimaryTexture;
             homePrimary.normal.textColor = InterfaceTheme.Navy;
@@ -23,28 +24,33 @@ namespace EarthUnscripted
         void DrawHome()
         {
             PresentationStyles();
-            BrandScreen.Background(BrandScreen.Canvas, .08f);
-            InterfaceTheme.Card(new Rect(40, 38, 380, 804), .96f);
-            Text(68, 66, 320, 25, "EARTH UNSCRIPTED", metricCaption);
-            Text(68, 105, 320, 55, "Your next journey", heading);
-            Text(68, 163, 320, 56, "Choose a place. Take your time.\nSee where the road leads.", small);
-            string[] items = { Session.Started ? "RESUME DRIVE" : "FREE DRIVE", "LOCATIONS & MAP", "CARS & GARAGE", "RACES & CHALLENGES", "WORLD & WEATHER", "SETTINGS", "SAVE & LOAD CAREER", "HELP & ABOUT", "QUIT" };
-            for (int i = 0; i < items.Length; i++)
+            BrandScreen.Background(BrandScreen.Canvas, .06f);
+            InterfaceTheme.Card(new Rect(35, 35, 1370, 825), .96f);
+            Text(65, 58, 800, 25, "EARTH UNSCRIPTED  /  YOUR JOURNEY", metricCaption);
+            Text(65, 104, 900, 62, "Where will you go next?", title);
+            Text(65, 180, 950, 38, Session.World.Route.Region?.PlaceNameAt(Session.Car.Body.position) ?? "Free driving", body);
+            if (ControllerMenuGUI.Button(new Rect(1000, 104, 330, 58), Session.Started ? "RESUME DRIVE" : "START FREE DRIVE", homePrimary)) Session.ResumeDrive();
+            string[] titles = { "Drive", "Explore", "Garage", "Racing", "Settings", "Help" };
+            string[] descriptions = {
+                "Car controls, repair, recovery and career saves",
+                "Find places, plan routes, maps and weather",
+                "Your cars, upgrades, paint and car library",
+                "Circuits, time trials and challenges",
+                "Display, audio, controllers and world options",
+                "Controls guide, reports and credits"
+            };
+            int[] pages = { 49, 18, 17, 20, 21, 24 };
+            for (int index = 0; index < pages.Length; index++)
             {
-                float y = 250 + i * 56;
-                if (ControllerMenuGUI.Button(new Rect(64, y, 332, 46), items[i], i == 0 ? homePrimary : homeLink)) Activate(i);
+                float x = 65 + index % 3 * 430, y = 275 + index / 3 * 190;
+                var bounds = new Rect(x, y, 405, 165);
+                if (ControllerMenuGUI.Button(bounds, titles[index], homeTile, "home-section-" + pages[index])) OpenPage(pages[index]);
+                Text(x + 22, y + 82, 355, 62, descriptions[index], body);
             }
-            Text(68, 790, 315, 35, GameGraphics.Name + " graphics · " + Application.version, small);
-            Text(477, 84, 830, 24, "REAL PLACES. YOUR ADVENTURE.", metricCaption);
-            BrandScreen.Wordmark(new Rect(470, 118, 895, 90), 61);
-            Text(479, 214, 730, 50, "An open world, shaped by the world outside.", body);
-            string place = Session.World.Route.Region?.PlaceNameAt(Session.Car.Body.position) ?? Session.World.Route.District(Session.Progress);
-            HomeCard(new Rect(477, 569, 438, 168), "YOUR LOCATION", place, "Continue exploring, or find somewhere new.");
-            int owned=Session.Profile.garage.cars.Count;
-            HomeCard(new Rect(935, 569, 438, 168), "YOUR VEHICLE", ImportedVehicleCatalogue.DisplayName(Session.Profile.garage.Active), Session.Economy.Credits.ToString("N0") + " credits · " + owned + (owned==1?" owned vehicle":" owned vehicles"));
-            InterfaceTheme.Card(new Rect(477, 757, 896, 85), .94f);
-            Text(499, 775, 850, 48, "Driving is available now. Walking, boats and new ways to travel are part of the longer journey.", small);
-            if (ControllerMenuGUI.Button(new Rect(477, 852, 896, 24), "© OpenStreetMap contributors   ·   DATA CREDITS & LICENCES", small)) tab = 13;
+            Text(65, 700, 1250, 50, ImportedVehicleCatalogue.DisplayName(Session.Profile.garage.Active) + "  ·  " + Session.Economy.Credits.ToString("N0") + " credits  ·  " + Session.Profile.garage.cars.Count + " owned vehicles", body);
+            Text(65, 785, 650, 35, GameGraphics.Name + " graphics  ·  " + Application.version + "  ·  Local career", small);
+            if (Session.Profile.developerMenuEnabled && ControllerMenuGUI.Button(new Rect(735, 780, 290, 44), "DEVELOPER TOOLS", homeLink)) DeveloperToolsLauncher.Open(Session);
+            if (ControllerMenuGUI.Button(new Rect(1050, 780, 280, 44), "SAVE & QUIT", homeLink)) { if(Session.TrySave())Application.Quit();else Session.Notify("Could not save your career. The game remains open."); }
         }
         void HomeCard(Rect bounds, string label, string value, string detail)
         {
@@ -56,13 +62,17 @@ namespace EarthUnscripted
         void DrawMenuHeader()
         {
             PresentationStyles();
-            // Garage and circuit pages render a live vehicle preview on the
-            // right. Dim the world instead of covering that preview with art.
-            Panel(BrandScreen.Canvas, new Color(.015f, .028f, .042f, .46f));
-            InterfaceTheme.Card(new Rect(35, 35, 680, 180), .97f);
-            Text(62, 54, 630, 25, "YOUR JOURNEY  /  PAUSED", metricCaption);
-            BrandScreen.Wordmark(new Rect(60, 91, 640, 65),42);
-            Text(65, 164, 620, 28, "Progress saved locally · " + GameGraphics.Name + " graphics", small);
+            // Live preview cameras stay visible beneath a restrained dim layer.
+            Panel(BrandScreen.Canvas, new Color(.015f, .028f, .042f, .58f));
+            InterfaceTheme.Card(new Rect(35, 30, 1370, 185), .98f);
+            Text(65, 45, 900, 28, "EARTH UNSCRIPTED  /  PAUSED", metricCaption);
+            Text(1080, 45, 250, 28, Application.version, small);
+            bool navigationEnabled = GUI.enabled;
+            if (tab == 44 && (candidateAction != null || resetBindingsPending)) GUI.enabled = false;
+            DrawSectionNavigation();
+            GUI.enabled = navigationEnabled;
+            Text(65, 155, 1250, 35, MenuPageCatalogue.Breadcrumb(tab), body);
+            if(!string.IsNullOrEmpty(menuSaveNotice))Text(65,193,1250,22,menuSaveNotice,small);
         }
         void DrawSpeedInstrument()
         {

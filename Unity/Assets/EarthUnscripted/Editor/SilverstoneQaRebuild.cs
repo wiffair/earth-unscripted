@@ -9,7 +9,7 @@ namespace EarthUnscripted.Editor {
 public static class SilverstoneQaRebuild {
  public static void Run(){try{
   QaProjectionSwitchVerification.Run();
-  StigAdaptiveVerification.Run();
+  FredDriverRetirementVerification.Run();
   if(PlayerSettings.GetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Standalone)!=SinglePlayerBeta.Identifier)throw new Exception("Standard identifier required");
   var args=Environment.GetCommandLineArgs();int i=Array.IndexOf(args,"-earthUnscriptedSharedOutput");if(i<0)throw new Exception("Fresh output required");string output=Path.GetFullPath(args[i+1]);if(Directory.Exists(output))throw new Exception("Output exists");Directory.CreateDirectory(output);
   string app=Path.Combine(output,"Earth Unscripted Beta.app");var report=BuildPipeline.BuildPlayer(EditorBuildSettings.scenes,app,BuildTarget.StandaloneOSX,BuildOptions.None);if(report.summary.result!=BuildResult.Succeeded)throw new Exception("Player build failed");

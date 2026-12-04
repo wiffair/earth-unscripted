@@ -53,7 +53,7 @@ namespace EarthUnscripted
         void Start(){if(Session.World.IsCircuit&&GameSession.AutoStartCircuit){GameSession.AutoStartCircuit=false;Session.SetMenu(false);Begin(Session.Profile.trackMode);}}
         public void Begin(int mode)
         {
-            if(Session)Session.GetComponent<StigPracticeController>()?.Cancel("Circuit mode changed");
+            
             if(Session.DrivenCar.model>=ImportedVehicleCatalogue.BuiltInCount){Session.Notify("Imported cars currently support free drive; select a built-in car for circuit timing.");return;}
             if(pendingLap!=null&&!RetryPendingLap())return;
             if(!Session.World.IsCircuit)return;if(Session.Network.Active){Session.Notify("LAN currently supports free practice; shared races are a later stage");return;}
@@ -89,7 +89,7 @@ namespace EarthUnscripted
             if(Session.Car.Metrics.Model!=0||!Session.Car.PhysicalModelActive||Session.Car.Replica||Session.Car.NetworkDriven||Session.DrivenCar==null||Session.DrivenCar.model!=0||Mode!=0||HasPendingLap||Competitive)return false;
             var preset=Session.ImportedCircuit?.Event;var rules=preset?.Rules??Session.RacingRules;
             if((preset!=null&&preset.Mode!=0)||rules==null||!System.Linq.Enumerable.Contains(rules.AllowedVehicleClasses,"road"))return false;
-            if(!PrivateManualCarComparison.StoppedSwitchAllowed(Session.Car.AbsoluteSpeed,Session.Car.Body.angularVelocity.magnitude,Session.Input.Throttle,System.Linq.Enumerable.All(Session.Car.WheelGrounded,x=>x),Session.Menu,Session.Input.enabled&&!StigPracticeController.IsDriving(Session),!Session.Network.Active&&!Session.IsRenting&&Session.Wanted==0&&!Session.Run.Active))return false;
+            if(!PrivateManualCarComparison.StoppedSwitchAllowed(Session.Car.AbsoluteSpeed,Session.Car.Body.angularVelocity.magnitude,Session.Input.Throttle,System.Linq.Enumerable.All(Session.Car.WheelGrounded,x=>x),Session.Menu,Session.Input.enabled,!Session.Network.Active&&!Session.IsRenting&&Session.Wanted==0&&!Session.Run.Active))return false;
             if(System.Linq.Enumerable.Any(racers,r=>r.Driver))return false;
             refusal=null;return true;
         }
@@ -128,7 +128,7 @@ namespace EarthUnscripted
         // The existing circuit producer owns this actual opponent factory and retirement.
         internal VehicleController CreateDeveloperOpponent(OwnedCar owned,PlayerProfile profile,out DriverInput input)
         {
-            if(!DeveloperTrackSession.IsActiveOwner(Session)||!PrivateBetaProductRoot.Active||Running||owned==null||profile==null)throw new InvalidOperationException("Admitted developer circuit opponent required");
+            if(!DeveloperTrackSession.IsActiveOwner(Session)||!DeveloperLoanScope.Authorized||Running||owned==null||profile==null)throw new InvalidOperationException("Admitted developer circuit opponent required");
             using var factory=Session.BeginActualVehicleFactory(this,"developer/opponent/"+Guid.NewGuid().ToString("N"),VehiclePopulation.ActualVehicleRosterDomain.Role.RaceOpponent);
             var root=new GameObject("Developer actual AI opponent");root.layer=8;
             try
@@ -145,7 +145,7 @@ namespace EarthUnscripted
         public void Cancel()
         {
             timingDisplay?.Abort("Circuit session ended");timingDisplay=null;
-            if(Session)Session.GetComponent<StigPracticeController>()?.Cancel("Circuit session ended");
+            
             Session?.EndRentalAttempt();hireAttemptId=null;rentalFeeDue=false;
             foreach(var r in racers){if(r.Car)r.Car.StartLocked=false;if(r.Driver&&r.Car){Session.RetireActualVehicle(this, r.Car.gameObject);r.Car.gameObject.SetActive(false);Destroy(r.Car.gameObject);}}
             racers.Clear();if(Session&&Session.World&&Session.World.GeographicWorld)Session.World.GeographicWorld.RaceObservers.Clear();Running=Finished=false;
@@ -259,8 +259,8 @@ namespace EarthUnscripted
             Position=rank;Result=$"FINISHED {rank}/{racers.Count} · {Format(racers[0].Finish)} · lap rewards already settled";
             Session.Notify(Result);Session.SetMenu(true);
         }
-        public void Recovery(){if(Session)Session.GetComponent<StigPracticeController>()?.Cancel("Recovery used · Stig timing invalid");if(Running&&Lap!=null){if(Lap.Armed)lapHadIncident=true;Lap.Recover(MapPitProgress(racers[0],Session.World.Route.Closest(Session.Car.Body.position,out _,out _)));Session.Notify("Recovery · "+(activeRules.RecoveryInvalidates?"lap invalid · ":"")+"race penalty +"+activeRules.RecoveryPenalty.ToString("0.#")+"s");}}
-        public void Incident(){if(Session)Session.GetComponent<StigPracticeController>()?.NoteIncident("Actual collision/incident");if(Running&&Lap!=null){if(Lap.Armed)lapHadIncident=true;if(activeRules.CollisionInvalidates)Lap.Invalidate("Collision");}}
+        public void Recovery(){if(Running&&Lap!=null){if(Lap.Armed)lapHadIncident=true;Lap.Recover(MapPitProgress(racers[0],Session.World.Route.Closest(Session.Car.Body.position,out _,out _)));Session.Notify("Recovery · "+(activeRules.RecoveryInvalidates?"lap invalid · ":"")+"race penalty +"+activeRules.RecoveryPenalty.ToString("0.#")+"s");}}
+        public void Incident(){if(Running&&Lap!=null){if(Lap.Armed)lapHadIncident=true;if(activeRules.CollisionInvalidates)Lap.Invalidate("Collision");}}
         public static string Format(float seconds){int value=Mathf.Max(0,Mathf.RoundToInt(seconds*100));return (value/6000)+":"+((value/100)%60).ToString("00")+"."+(value%100).ToString("00");}
         void OnDestroy(){Cancel();}
     }

@@ -151,7 +151,7 @@ PlayerSettings:
   loadStoreDebugModeEnabled: 0
   visionOSBundleVersion: 1.0
   tvOSBundleVersion: 1.0
-  bundleVersion: 0.24.1-beta.33f
+  bundleVersion: 0.24.1-beta.35
   preloadedAssets: []
   metroInputSource: 0
   wsaTransparentSwapchain: 0
@@ -172,7 +172,7 @@ PlayerSettings:
   androidMaxAspectRatio: 2.4
   androidMinAspectRatio: 1
   applicationIdentifier:
-    Standalone: com.earthunscripted.beta.singleplayer.hd
+    Standalone: com.earthunscripted.beta.singleplayer
   buildNumber:
     Standalone: 0
     VisionOS: 0

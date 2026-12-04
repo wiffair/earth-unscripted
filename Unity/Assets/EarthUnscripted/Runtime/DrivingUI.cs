@@ -25,8 +25,8 @@ namespace EarthUnscripted
         public SceneryPackMenu SceneryPacks=>sceneryPacks;
         public WorldPackMenu ImportedPacks=>importedPacks;
         public CircuitPackMenu ImportedCircuits=>circuitPacks;
-        public void ShowCircuitHire(){if(Session.World.IsCircuit)tab=12;}
-        public void ShowDataCredits(){tab=13;}
+        public void ShowCircuitHire(){if(Session.World.IsCircuit)OpenPage(12);}
+        public void ShowDataCredits(){OpenPage(13);}
         int careerSlot;string careerName="",careerPending="";PlayerProfile[] careerSlots;
         string bindingMessage="",hostAddress="127.0.0.1";
         readonly Color ink=InterfaceTheme.Navy,muted=InterfaceTheme.Muted,accent=InterfaceTheme.Gold;
@@ -47,7 +47,12 @@ namespace EarthUnscripted
         }
         void Update()
         {
+            ApplyPendingMenuPage();
             UpdateDrivingCursor();
+            // Developer/live-engineering and loading branches return before the
+            // ordinary menu update. They still own the current saved bindings.
+            controllerMenus.Profile = Session ? Session.Profile : null;
+            if (OfflineCache33bPreview.CapturesMenu || DeveloperTrackMenu.CapturesMenu) { controllerMenus.Suspend(); return; }
             UpdateEngineeringControls();
             if(DeveloperRoadSession.IsActiveOwner(Session)){var road=Session.GetComponent<DeveloperRoadRun>();if(road)navigation.UpdateAiRoadStation(road.Station);return;}
             if(DeveloperTrackSession.IsActiveOwner(Session))return;
@@ -56,10 +61,20 @@ namespace EarthUnscripted
             if(!Session||!Session.BootReady)return;
             if(Session.PreparingDrivePresentation)
             {
-                if(Keyboard.current?.escapeKey.wasPressedThisFrame==true||Gamepad.current?.buttonEast.wasPressedThisFrame==true)Session.CancelDrivePresentationResume();
+                if(Keyboard.current?.escapeKey.wasPressedThisFrame==true||ControllerBindings.Pressed(Session.Profile,"menuBack",Gamepad.current))Session.CancelDrivePresentationResume();
                 return;
             }
-            if(Session.Menu&&Session.AppUpdates&&Session.AppUpdates.PromptPending){Session.AppUpdates.DismissPrompt();tab=31;}
+            if(Session.Menu&&Session.AppUpdates&&Session.AppUpdates.PromptPending){Session.AppUpdates.DismissPrompt();OpenPage(31);}
+            // The persisted preference reveals the current player's tools.
+            // The tools own Back/F10 until their closing frame has completed.
+            if (!Session.PreparingStart && Session.Profile.developerMenuEnabled &&
+                !DeveloperTrackMenu.Requested && Keyboard.current?.f10Key.wasPressedThisFrame == true)
+            {
+                Session.SetMenu(true);
+                DeveloperToolsLauncher.Open(Session);
+                return;
+            }
+            if(menuStop&&menuStop.Pending&&Keyboard.current?.escapeKey.wasPressedThisFrame==true){menuStop.Cancel();return;}
             navigation.Update(Session);
             if(Session.World.AutomaticWorld)Session.World.AutomaticWorld.Renderer.SetPlannedRoute(navigation.Current?.points,BenchmarkEndurance.Active);
             importedPacks?.Poll();circuitPacks?.Poll();vehiclePacks.Poll();
@@ -68,12 +83,12 @@ namespace EarthUnscripted
             if(Session&&tab==9)sceneryPacks?.Update(Session);
             if(Session&&Session.PreparingStart)
             {
-                if(Keyboard.current?.escapeKey.wasPressedThisFrame==true||Gamepad.current?.buttonEast.wasPressedThisFrame==true)Session.CancelPreparingStart();return;
+                if(Keyboard.current?.escapeKey.wasPressedThisFrame==true||ControllerBindings.Pressed(Session.Profile,"menuBack",Gamepad.current))Session.CancelPreparingStart();return;
             }
-            if(garageMenu!=null&&Session&&(!Session.Menu||tab!=5)){garageMenu.Close();if(!Session.Menu&&tab==5)tab=0;}
+            if(garageMenu!=null&&Session&&(!Session.Menu||tab!=5)){garageMenu.Close();if(!Session.Menu&&tab==5)OpenPage(0);}
             controllerMenus.SetFeedback(Session.Feedback.MenuFeedback);
-            controllerMenus.Update((Session.Menu || navigation.IsOpen || engineeringOpen) && !Session.PreparingStart && !Session.Input.Calibrating,
-                () => { if(engineeringOpen)engineeringOpen=false;else if(tab==32){displayResolution.Revert();tab=22;}else if (tab == 0) Session.ResumeDrive(); else if(tab==29||tab==30){Radio?.StopPreview();Radio?.Save();tab=28;}else if(tab==28){Radio?.Save();tab=21;}else tab = 0; });
+            controllerMenus.Update((Session.Menu || navigation.IsOpen || engineeringOpen) && !Session.PreparingStart && !Session.Input.Calibrating && !DeveloperTrackMenu.CapturesMenu && !OfflineCache33bPreview.CapturesMenu && !AutodriveController.CapturesMenu,
+                BackToParent);
         }
         void Activate(int item)
         {
@@ -81,26 +96,32 @@ namespace EarthUnscripted
             switch(item)
             {
                 case 0:Session.ResumeDrive();break;
-                case 1:tab=18;break;
-                case 2:tab=17;break;
-                case 3:tab=20;break;
-                case 4:tab=3;break;
-                case 5:tab=21;break;
+                case 1:OpenPage(18);break;
+                case 2:OpenPage(17);break;
+                case 3:OpenPage(20);break;
+                case 4:OpenPage(3);break;
+                case 5:OpenPage(21);break;
                 case 6:ShowCareers();break;
-                case 7:tab=24;break;
+                case 7:OpenPage(24);break;
                 default:Session.Save();Application.Quit();break;
             }
         }
         public WorldMapMenu LocationMenu=>worldMap;
-        public void ShowWorldMap(){tab=8;if(worldMap==null)worldMap=new WorldMapMenu();worldMap.Open(Session);}
-        public void ShowSceneryPacks(){tab=9;if(sceneryPacks==null)sceneryPacks=new SceneryPackMenu();sceneryPacks.Open(Session);}
-        public void ShowImportedPacks(){if(tab!=10&&tab!=11)importedReturnTab=tab==6?6:19;circuitPacks?.Dispose();circuitPacks=null;tab=10;if(importedPacks==null)importedPacks=new WorldPackMenu();importedPacks.Open(Session);}
-        public void ShowImportedCircuit(Packs.WorldPackInventoryItem row){circuitPacks?.Dispose();circuitPacks=new CircuitPackMenu();circuitPacks.Open(Session,row);tab=11;}
-        public void ShowCareers(){tab=7;careerSlots=new PlayerProfile[5];for(int i=0;i<5;i++)careerSlots[i]=CareerStorage.Read(i);}
-        public void ShowVehiclePacks(){tab=16;}
-        public void ShowSettings(){tab=21;}
-        public void ShowAppUpdates(){tab=31;}
-        public void ShowGarage(){if(Session && Session.IsScopedReaderSession800){Session.Notify("Scoped reader QA has no garage presentation");return;}tab=5;if(garageMenu==null)garageMenu=new GarageMenu();garageMenu.Open(Session);}
+        public void ShowWorldMap(){OpenPage(8);if(worldMap==null)worldMap=new WorldMapMenu();worldMap.Open(Session);}
+        public void ShowSceneryPacks(){OpenPage(9);if(sceneryPacks==null)sceneryPacks=new SceneryPackMenu();sceneryPacks.Open(Session);}
+        public void ShowImportedPacks()
+        {
+            if (tab != 10 && tab != 11) importedReturnTab = tab == 6 ? 6 : 19;
+            OpenPage(10);
+            if (importedPacks == null) importedPacks = new WorldPackMenu();
+            importedPacks.Open(Session);
+        }
+        public void ShowImportedCircuit(Packs.WorldPackInventoryItem row){circuitPacks?.Dispose();circuitPacks=new CircuitPackMenu();circuitPacks.Open(Session,row);OpenPage(11);}
+        public void ShowCareers(){OpenPage(7);careerSlots=new PlayerProfile[5];for(int i=0;i<5;i++)careerSlots[i]=CareerStorage.Read(i);}
+        public void ShowVehiclePacks(){OpenPage(16);}
+        public void ShowSettings(){OpenPage(21);}
+        public void ShowAppUpdates(){OpenPage(31);}
+        public void ShowGarage(){if(Session && Session.IsScopedReaderSession800){Session.Notify("Scoped reader QA has no garage presentation");return;}OpenPage(5);if(garageMenu==null)garageMenu=new GarageMenu();garageMenu.Open(Session);}
         void Panel(Rect r,Color colour){if(colour==ink)InterfaceTheme.Card(r);else InterfaceTheme.Fill(r,colour);}
         void Text(float x,float y,float w,float h,string text,GUIStyle style){GUI.Label(new Rect(x,y,w,h),text,style);}
         bool Button(float x,float y,float w,string text,float height=44)=>ControllerMenuGUI.Button(new Rect(x,y,w,height),text,button);
@@ -118,26 +139,35 @@ namespace EarthUnscripted
                 BrandScreen.DrawLoading("Preparing driving view…",Session.World.Route.Region?.name,"Preparing the current view before driving",false);
                 return;
             }
+            if(DeveloperTrackMenu.CapturesMenu || OfflineCache33bPreview.CapturesMenu)return;
             using(WorkTelemetry.Measure("hud.styles",null,4)){InterfaceTheme.Apply();Styles();}
             if(Radio)EnsureRadioHudResources();
             float scale=Mathf.Min(Screen.width/1440f,Screen.height/900f);GUI.matrix=Matrix4x4.TRS(new Vector3((Screen.width-1440*scale)*.5f,(Screen.height-900*scale)*.5f),Quaternion.identity,Vector3.one*scale);
             if(SinglePlayerBeta.Enabled && Session.Menu && !Session.World.IsCircuit && Session.World.Route.Region!=null){using var mapWarm=WorkTelemetry.Measure("hud.minimap.menu-warm",null,4);movingMap.Warm(Session);}
             bool previousEnabled = GUI.enabled;
-            if (Session.PreparingStart) GUI.enabled = false;
+            if (Session.PreparingStart || AutodriveController.CapturesMenu) GUI.enabled = false;
             if (Session.Menu || navigation.IsOpen)
             {
                 using (ControllerMenuGUI.Begin(controllerMenus, navigation.IsOpen ? "navigation-map" : "menu-" + tab + (tab == 16 ? "/" + vehiclePacks.ControllerPage : tab==10 ? "/"+importedPacks.ControllerPage : tab==11 ? "/"+circuitPacks.ControllerPage : "")))
                 {
-                    if (controllerMenus.Editing) controllerMenus.DrawKeyboard();
-                    else if (navigation.IsOpen) navigation.DrawMap(Session);
-                    else DrawMenu();
+                    drawingMenu = true;
+                    try
+                    {
+                        if (controllerMenus.Editing) controllerMenus.DrawKeyboard();
+                        else if (navigation.IsOpen) navigation.DrawMap(Session);
+                        else DrawMenu();
+                    }
+                    finally { drawingMenu = false; }
                     if(Session.DrivePresentationFailed)
                     {
                         GUI.Label(new Rect(460,650,850,60),Session.DrivePresentationIssue,small);
                         if(Button(550,750,700,"RETRY DRIVING VIEW"))Session.RetryDrivePresentation();
                     }
                 }
-                GUI.Label(new Rect(65, 880, 1310, 20), "D-pad / left stick: focus · A / Cross: select · B / Circle: back · Left/right: adjust · Right stick: scroll · Map sticks: pan, triggers: zoom", small);
+                string confirm=ControllerBindings.DisplayPath(Session.Profile,"menuConfirm");
+                string back=ControllerBindings.DisplayPath(Session.Profile,"menuBack");
+                string scroll=ControllerBindings.DisplayPath(Session.Profile,"scrollY");
+                GUI.Label(new Rect(65, 880, 1310, 20), $"Arrows: navigate   ·   {confirm} / Enter: select   ·   {back} / Backspace: back   ·   {scroll}: scroll   ·   Esc: back / pause", small);
             }
             else {DrawHUD();DrawEngineeringControls();}
             GUI.enabled = previousEnabled;
@@ -152,7 +182,7 @@ namespace EarthUnscripted
             if(tab==0){DrawHome();if(Session.Racing&&Session.Racing.Finished)DrawRaceResults();return;}
             DrawMenuHeader();
             if(tab==36)DrawDrivingAssists();else if(tab==35)DrawWorldDetail();else if(tab==17)DrawCarsHub();else if(tab==18)DrawLocationsHub();else if(tab==19)DrawDataHub();else if(tab==20)DrawRacingHub();else if(tab==21)DrawSettingsHub();else if(tab==22)DrawSettings();else if(tab==23)DrawWheelSettings();else if(tab==24)DrawHelpHub();else if(tab==25)DrawPaintJobs();else if(tab==26)DrawTrainsAndTracks();
-            else if(tab==34)DrawTransmissionSettings();else if(tab==33)DrawBenchmarks();else if(tab==32)displayResolution.Draw(Session.Profile,()=>tab=22);else if(tab==31)DrawAppUpdates();else if(tab==28)DrawRadio();else if(tab==29)DrawRadioPacks();else if(tab==30)DrawRadioReview();else if(tab==27)DrawDataSources();else if(tab==16)vehiclePacks.Draw(Session,()=>tab=17);else if(tab==15)DrawSavedLocations();else if(tab==14)DrawWorldStorage();else if(tab==1)DrawSettings();else if(tab==3)DrawWorld();else if(tab==4)DrawLan();else if(tab==5)garageMenu.Draw(()=>tab=17);else if(tab==6)DrawCircuits();else if(tab==7)DrawCareers();else if(tab==8)worldMap.Draw(Session,()=>tab=18);else if(tab==9)sceneryPacks.Draw(Session,()=>tab=19);else if(tab==10)importedPacks.Draw(()=>tab=importedReturnTab);else if(tab==11)circuitPacks.Draw(()=>ShowImportedPacks());else if(tab==12)circuitHire.Draw(Session,()=>tab=20);else if(tab==13)dataCredits.Draw(Session,()=>tab=24);else DrawControls();
+            else if(tab==34)DrawTransmissionSettings();else if(tab==33)DrawBenchmarks();else if(tab==32)displayResolution.Draw(Session.Profile,BackToParent);else if(tab==31)DrawAppUpdates();else if(tab==47)DrawCockpitSetup();else if(tab==46)DrawBundledLocations();else if(tab==43)DrawDeveloperSettings();else if(tab==45)DrawCarControls();else if(tab==44)DrawButtonAssignments();else if(tab==49)DrawDriveHub();else if(tab==37)DrawControllerHub();else if(tab==38)DrawAudioSettings();else if(tab==39)DrawFeedbackSettings();else if(tab==40)DrawInterfaceSettings();else if(tab==42)DrawDiagnosticsHub();else if(tab==28)DrawRadio();else if(tab==29)DrawRadioPacks();else if(tab==30)DrawRadioReview();else if(tab==27)DrawDataSources();else if(tab==16)vehiclePacks.Draw(Session,BackToParent);else if(tab==15)DrawSavedLocations();else if(tab==14)DrawWorldStorage();else if(tab==1)DrawSettings();else if(tab==3)DrawWorld();else if(tab==4)DrawLan();else if(tab==5)garageMenu.Draw(BackToParent);else if(tab==6)DrawCircuits();else if(tab==7)DrawCareers();else if(tab==8)worldMap.Draw(Session,BackToParent);else if(tab==9)sceneryPacks.Draw(Session,BackToParent);else if(tab==10)importedPacks.Draw(BackToParent);else if(tab==11)circuitPacks.Draw(()=>ShowImportedPacks());else if(tab==12)circuitHire.Draw(Session,BackToParent);else if(tab==13)dataCredits.Draw(Session,BackToParent);else DrawControls();
             if(tab==0&&Session.Racing&&Session.Racing.Finished)DrawRaceResults();
 
         }
@@ -170,7 +200,7 @@ namespace EarthUnscripted
                 if(Button(865,710,210,"CONFIRM",40)){if(careerPending=="save"){Session.SaveCareer(careerSlot,careerName);careerSlots[careerSlot]=CareerStorage.Read(careerSlot);}else Session.LoadCareer(careerSlot);careerPending="";}
                 if(Button(1105,710,210,"CANCEL",40))careerPending="";
             }
-            Text(65,715,750,45,Session.Notice,body);if(Button(65,790,260,"BACK"))tab=0;
+            Text(65,715,750,45,Session.Notice,body);if(Button(65,790,260,"BACK"))BackToParent();
         }
         float preparedGigabytes=5, finishedGigabytes=5, sourceGigabytes=5, osmGigabytes=5;
         readonly WorldCacheUsage cacheUsage=new WorldCacheUsage();
@@ -216,7 +246,7 @@ namespace EarthUnscripted
             string free=cacheUsage.Latest!=null?$" Free disk: {cacheUsage.Latest.free/1e9:F1} GB.":"";
             Text(65,705,1250,50,"Space is not reserved. Older entries go first; nearby map downloads pause when space is low."+free,body);
             Text(65,758,1120,32,storageNotice,body);
-            if(Button(65,800,175,"BACK",37))tab=21;
+            if(Button(65,800,175,"BACK",37))BackToParent();
             if(Button(325,790,300,"SAVE STORAGE LIMIT"))
             {
                 try
@@ -234,40 +264,28 @@ namespace EarthUnscripted
         readonly DisplayResolutionMenu displayResolution=new DisplayResolutionMenu();
         void DrawSettings()
         {
-            Panel(new Rect(35,240,1370,620),ink);var p=Session.Profile;
-            Text(65,266,600,36,"DISPLAY & AUDIO",heading);
-            Text(65,315,580,25,"GRAPHICS & DISPLAY",small);
-            Text(735,315,580,25,"AUDIO & CONTROLLER FEEL",small);
-            int q=ControllerMenuGUI.Toolbar(new Rect(65,354,580,40),p.quality,GraphicsQualityPreset.Names);if(q!=p.quality)Session.ApplyQuality(q);
-            if(GameGraphics.HighDefinition)Text(65,410,580,36,"Scene detail follows the quality preset",small);
-            else
+            MenuGroup("DISPLAY", "Choose a graphics preset and display resolution.");
+            var profile = Session.Profile;
+            Text(65, 405, 1200, 28, "Graphics quality", body);
+            int quality = ControllerMenuGUI.Toolbar(new Rect(65, 450, 1250, 44), profile.quality, GraphicsQualityPreset.Names);
+            if (quality != profile.quality) Session.ApplyQuality(quality);
+            if (!GameGraphics.HighDefinition)
             {
-                bool graphicsEnabled=GUI.enabled;GUI.enabled=graphicsEnabled&&p.quality>=2;
-                int detail=ControllerMenuGUI.Toolbar(new Rect(65,410,580,36),p.clarity,new[]{"PRESET DETAIL","EXTRA 125%","EXTRA 150%"});if(detail!=p.clarity){p.clarity=detail;Session.ApplyQuality(p.quality);}
-                GUI.enabled=graphicsEnabled;
+                bool enabled = GUI.enabled; GUI.enabled = enabled && profile.quality >= 2;
+                int detail = ControllerMenuGUI.Toolbar(new Rect(65, 530, 1250, 44), profile.clarity, new[] { "PRESET DETAIL", "EXTRA 125%", "EXTRA 150%" });
+                if (detail != profile.clarity) { profile.clarity = detail; Session.ApplyQuality(profile.quality); }
+                GUI.enabled = enabled;
             }
-            p.volume=Slider(735,350,"Master audio",p.volume,0,1,600);
-            p.engineVolume=Slider(735,430,"Engine volume",p.engineVolume,0,1,600);
-            p.rumble=Slider(735,510,"Bumps, crashes & overall feedback",p.rumble,0,1,600);
-            p.engineRumble=Slider(735,590,"Engine vibration",p.engineRumble,0,1,600);
-            Text(65,454,600,28,GraphicsQualityPreset.Description(p.quality,GameGraphics.HighDefinition?0:p.clarity),small);
-            p.livingScenery=StateToggle(new Rect(65,489,580,32),p.livingScenery,"People and animals in scenery",toggle);
-            p.detailedHud=StateToggle(new Rect(65,546,580,32),p.detailedHud,"Show detailed driving information",toggle);
-            p.performanceStats=StateToggle(new Rect(65,603,580,32),p.performanceStats,"Show performance stats",toggle);
-            Text(735,663,580,45,"Engine volume adjusts the sound. Vibration settings adjust controller feedback from the engine, bumps and crashes.",body);
-            p.detailedPerformanceCapture=StateToggle(new Rect(65,649,580,32),p.detailedPerformanceCapture,"Capture detailed performance diagnostics",toggle);
-            Text(65,682,580,30,"Optional capture adds overhead; export via Help & About.",small);
-            if(Button(65,720,580,"DISPLAY RESOLUTION…",40)){displayResolution.Open(Session.Profile);tab=32;}
-            if(Button(735,720,580,"RADIO & MUSIC",40))tab=28;
-            if(Button(65,760,580,"TRANSMISSION & CLUTCH…",34))tab=34;
-            if(Button(65,800,175,"BACK",37)){p.Save();tab=21;}
+            Text(65, 605, 1200, 60, GraphicsQualityPreset.Description(profile.quality, GameGraphics.HighDefinition ? 0 : profile.clarity), body);
+            if (Button(65, 705, 600, "DISPLAY RESOLUTION")) { displayResolution.Open(profile); OpenPage(32); }
+            GroupBack(21);
         }
         void DrawWheelSettings()
         {
             Panel(new Rect(35,240,1370,620),ink);var p=Session.Profile;
             Text(65,270,500,40,"STEERING WHEEL",heading);
             Text(65,340,490,200,"1. Enable wheel input.\n2. Bind each axis.\n3. Hold the requested position and click its calibration button.\n4. Enable force feedback only after calibration.",body);
-            if(Button(65,800,175,"BACK",37)){Session.Input.CancelBinding();p.Save();tab=21;}
+            if(Button(65,800,175,"BACK",37))BackToParent();
             Text(610,265,690,35,"WHEEL & PEDAL SETUP",heading);
             p.wheelEnabled=StateToggle(new Rect(615,315,340,30),p.wheelEnabled," Use calibrated wheel inputs",toggle);
             Text(615,350,720,30,Session.Input.Calibrating?"Move the requested axis • Escape cancels":bindingMessage,small);
@@ -285,11 +303,8 @@ namespace EarthUnscripted
             AxisRow(615,585,"CLUTCH",p.clutchPath,"clutch");
             if(Button(1000,585,160,"RELEASED",32))p.clutchRest=Session.Input.ReadAxis(p.clutchPath);
             if(Button(1175,585,160,"PRESSED",32))p.clutchFull=Session.Input.ReadAxis(p.clutchPath);
-            if(Button(65,600,490,"TRANSMISSION & CLUTCH…",40))tab=34;
-            p.wheelForceEnabled=StateToggle(new Rect(615,680,370,30),p.wheelForceEnabled," Enable wheel force feedback",toggle);
-            p.invertForce=StateToggle(new Rect(1000,680,330,30),p.invertForce," Invert force direction",toggle);
-            p.wheelStrength=Slider(615,725,"Force strength",p.wheelStrength,0,.65f,710);
-            Text(615,790,710,40,Session.Feedback.WheelStatus,small);
+            Text(65,600,490,100,"Transmission and force feedback each have their own page under Controllers.",body);
+            Text(615,725,710,65,Session.Feedback.WheelStatus,small);
 
         }
         float Slider(float x,float y,string label,float value,float min,float max,float width=480)
@@ -313,9 +328,9 @@ namespace EarthUnscripted
             Text(65,600,160,30,"Race laps",body);lapChoice=ControllerMenuGUI.Toolbar(new Rect(235,595,480,38),lapChoice,new[]{"1","3","5"});
             Text(65,660,160,30,"AI difficulty",body);difficulty=ControllerMenuGUI.Toolbar(new Rect(235,655,480,38),difficulty,new[]{"EASY","NORMAL","HARD"});
             bool hireEnabled=GUI.enabled;GUI.enabled=hireEnabled&&Session.World.IsCircuit;
-            if(Button(65,710,650,"HIRE / RETURN AT CURRENT CIRCUIT",38))tab=12;GUI.enabled=hireEnabled;
+            if(Button(65,710,650,"HIRE / RETURN AT CURRENT CIRCUIT",38))OpenPage(12);GUI.enabled=hireEnabled;
             if(Button(400,770,315,"START SESSION",48))Session.SelectCircuit(circuitChoice==0?"silverstone":"spa",trackMode,new[]{1,3,5}[lapChoice],difficulty);
-            if(Button(65,800,175,"BACK",37))tab=20;
+            if(Button(65,800,175,"BACK",37))OpenPage(20);
             if(circuitMap)GUI.DrawTexture(new Rect(875,325,390,315),circuitMap,ScaleMode.ScaleToFit);
             Text(785,670,560,75,$"{(circuitChoice==0?"5.891":"7.004")} km reference GP layout · offline data\nOwned car: {Core.GarageRules.Catalogue[Session.Profile.garage.Active.model].Name}",body);
             Text(785,765,560,65,"Unofficial layout/elevation approximations from OSM and Copernicus. Timing-line placement and scenery are approximate. LAN races are not included yet.",small);
@@ -349,8 +364,8 @@ namespace EarthUnscripted
                 Panel(new Rect(35,240,1370,620),ink);
                 Text(65,265,1100,40,"SINGLE PLAYER BETA",heading);
                 Text(65,330,1180,110,"Try automatically generated roads, terrain and photographic scenery. Your beta saves and settings are separate from the live game. LAN play is unavailable in this beta.",body);
-                Text(65,465,1180,90,"Start near Bryn Meadows / Newbridge, or choose another place in World, Weather & Clock. Internet is needed to fetch new areas; prepared areas are cached for reuse.",body);
-                if(Button(65,785,260,"BACK"))tab=0;
+                Text(65,465,1180,90,"Choose a real-world location in Explore / Find a place, or a built-in region in Explore / Bundled locations. Internet is needed to fetch new areas; prepared areas are cached for reuse.",body);
+                if(Button(65,785,260,"BACK"))BackToParent();
                 return;
             }
             Panel(new Rect(35,240,1370,620),ink);Text(65,265,1100,40,"LAN FREE DRIVE · TWO-PLAYER PROTOTYPE",heading);
@@ -364,51 +379,44 @@ namespace EarthUnscripted
             if(!string.IsNullOrEmpty(Session.Network.HostFingerprint))Text(65,615,1200,32,"Session fingerprint: "+Session.Network.HostFingerprint,small);
             if(!string.IsNullOrEmpty(Session.Network.DataUpdateStatus))Text(65,745,1200,32,Session.Network.DataUpdateStatus,small);
             Text(65,665,1200,70,"The host simulates both cars and collision outcomes. This first build has no LAN rewards, shared traffic/police or race mode. Same-Mac testing comes first; Windows interoperability and real network latency remain to be verified.",small);
-            if(Button(65,785,260,"BACK"))tab=0;
+            if(Button(65,785,260,"BACK"))BackToParent();
         }
         void DrawWorld()
         {
-            Panel(new Rect(35,240,1370,620),ink);var p=Session.Profile;
-            Text(65,260,620,35,"DRIVING REGION",heading);
-            Text(65,309,600,72,"Llangollen / Dee Valley: bundled real roads, hills, waterways and mapped building footprints. Buildings with missing heights use estimates.",body);
-            if(Button(65,400,520,"DRIVE LLANGOLLEN / DEE VALLEY"))Session.SelectRegion("dee-valley");
-            if(Button(65,456,520,"DRIVE ORIGINAL FICTIONAL COUNTY"))Session.SelectRegion("");
-            if(Button(65,512,520,"FIND A PLACE / CHOOSE A ROAD START")){tab=8;if(worldMap==null)worldMap=new WorldMapMenu();worldMap.Open(Session);}
-            Text(65,572,540,65,Session.World.Route.Region!=null?$"{(Session.World.IsCircuit?"GP circuit": (Session.World.Route.Region.roads.Length.ToString("N0")+" road segments"))}\n{Session.World.GeographicWorld.LoadedChunks} loaded chunks · offline geography":"Original fictional loop selected",body);
-            Text(65,650,550,70,"Map data © OpenStreetMap contributors (ODbL)\nTerrain: Copernicus DEM / EU / ESA\nSource data and full notices: DATA_SOURCES.md",small);
-            p.detailedScenery=StateToggle(new Rect(65,715,550,28),p.detailedScenery," Use installed high-detail buildings and woodland",toggle);
-            if(Button(65,750,520,"SCENERY PACKS · FILES, SIZES & LICENCES",30))ShowSceneryPacks();
-            Text(690,260,630,35,"WEATHER & TIME",heading);
-            int normalWeather=ControllerMenuGUI.Toolbar(new Rect(690,310,650,40),Session.Weather<6?Session.Weather:-1,new[]{"CLEAR","RAIN","FOG","EVENING","DYNAMIC","LIVE"});
-            if(normalWeather>=0)Session.Weather=normalWeather;
-            int winter=ControllerMenuGUI.Toolbar(new Rect(690,355,650,28),Session.Weather>=6?Session.Weather-6:-1,new[]{"SNOW","FROST","ICE"});
-            if(winter>=0)Session.Weather=winter+6;
-            Text(690,389,650,28,Session.Conditions.WeatherStatus,body);
-            Text(690,420,650,42,"Live: Weather data by Open-Meteo.com (CC BY 4.0). Modelled conditions at the selected map location; refresh every 15 minutes.",small);
-            if(ControllerMenuGUI.Button(new Rect(690,470,650,28),"Open-Meteo weather data and attribution"))Application.OpenURL("https://open-meteo.com/");
-            p.clockMode=ControllerMenuGUI.Toolbar(new Rect(690,520,650,40),p.clockMode,new[]{"FIXED","CYCLE","MAP REAL TIME","COMPUTER TIME"});
-            Text(690,575,650,30,Session.Conditions.ClockStatus,heading);
-            Text(690,620,650,24,"Fixed hour: "+p.fixedHour.ToString("F1")+"   •   cycle length: "+p.dayMinutes.ToString("F0")+" min",small);
-            p.fixedHour=ControllerMenuGUI.HorizontalSlider(new Rect(690,653,310,20),p.fixedHour,0,23.99f);p.dayMinutes=ControllerMenuGUI.HorizontalSlider(new Rect(1030,653,310,20),p.dayMinutes,2,120);
-            Text(690,690,650,24,"Clock offset: "+p.clockOffset.ToString("+0.0;-0.0;0")+" hours (weather remains current)",body);
-            p.clockOffset=Mathf.Round(ControllerMenuGUI.HorizontalSlider(new Rect(690,730,650,20),p.clockOffset,-24,24)*2)/2;
-            bool today=string.IsNullOrEmpty(p.worldDate);
-            bool chooseToday=StateToggle(new Rect(690,760,190,28),today,"Today's date",toggle);
-            if(chooseToday!=today)p.worldDate=chooseToday?"":System.DateTime.Now.ToString("yyyy-MM-dd");
-            bool dateEnabled=GUI.enabled;GUI.enabled=dateEnabled&&!chooseToday;
-            p.worldDate=chooseToday?"":ControllerMenuGUI.TextField(new Rect(895,758,215,32),p.worldDate,10);GUI.enabled=dateEnabled;
-            Text(1125,758,210,35,"Sky date: yyyy-mm-dd",small);
-            if(Button(65,800,175,"BACK",37)){Session.Save();tab=0;}
-            if(Button(270,800,300,"MAP & SCENERY PACKS",37))tab=19;
-            if(Button(1040,800,300,"ZERO TIME OFFSET",37))p.clockOffset=0;
+            MenuGroup("WEATHER & TIME", "Set the conditions for this drive. Live weather follows the selected map location.");
+            var profile=Session.Profile;
+            Text(65,405,600,30,"Weather",heading);
+            int weather=ControllerMenuGUI.SelectionGrid(new Rect(65,450,600,125),Session.Weather,new[]{"CLEAR","RAIN","FOG","EVENING","DYNAMIC","LIVE","SNOW","FROST","ICE"},3,button);
+            if(weather!=Session.Weather)Session.Weather=weather;
+            Text(65,605,600,80,Session.Conditions.WeatherStatus,body);
+            Text(65,700,600,60,"Live weather: Open-Meteo modelled conditions, refreshed every 15 minutes.",small);
+            if(Button(65,765,600,"WEATHER DATA & ATTRIBUTION",30))Application.OpenURL("https://open-meteo.com/");
+            Text(735,405,600,30,"Clock",heading);
+            profile.clockMode=ControllerMenuGUI.SelectionGrid(new Rect(735,450,600,80),profile.clockMode,new[]{"FIXED","CYCLE","MAP REAL TIME","COMPUTER TIME"},2,button);
+            Text(735,545,600,30,Session.Conditions.ClockStatus,body);
+            Text(735,590,285,28,"Fixed hour: "+profile.fixedHour.ToString("F1"),small);
+            Text(1050,590,285,28,"Cycle: "+profile.dayMinutes.ToString("F0")+" minutes",small);
+            profile.fixedHour=ControllerMenuGUI.HorizontalSlider(new Rect(735,630,285,20),profile.fixedHour,0,23.99f,"Fixed hour");
+            profile.dayMinutes=ControllerMenuGUI.HorizontalSlider(new Rect(1050,630,285,20),profile.dayMinutes,2,120,"Cycle minutes");
+            Text(735,670,600,28,"Time offset: "+profile.clockOffset.ToString("+0.0;-0.0;0")+" hours",body);
+            profile.clockOffset=Mathf.Round(ControllerMenuGUI.HorizontalSlider(new Rect(735,710,600,20),profile.clockOffset,-24,24,"Time offset")*2)/2;
+            bool today=string.IsNullOrEmpty(profile.worldDate);
+            bool chosen=StateToggle(new Rect(735,750,220,32),today,"Today's date",toggle);
+            if(chosen!=today)profile.worldDate=chosen?"":System.DateTime.Now.ToString("yyyy-MM-dd");
+            if(!chosen)profile.worldDate=ControllerMenuGUI.TextField(new Rect(980,750,210,34),profile.worldDate,10);
+            Text(1200,750,135,30,"yyyy-mm-dd",small);
+            GroupBack(18);
         }
         void DrawControls()
         {
-            Panel(new Rect(35,245,1370,600),ink);Text(65,280,600,40,"KEYBOARD",heading);Text(735,280,600,40,"XBOX / PLAYSTATION",heading);
+            Panel(new Rect(35,245,1370,600),ink);Text(65,280,600,40,"KEYBOARD",heading);Text(735,280,600,40,"YOUR CONTROLLER ASSIGNMENTS",heading);
             Text(65,340,580,350,"W / Up     Accelerate / return to forward\nS / Down     Brake, then reverse\nA D / Left Right     Steer\nSpace     Handbrake\nP     Toggle parking brake\nC     Cycle seven camera views\nB     Hold to look back\nH     Horn\nT     Start / restart road or track session\nG     Free roadside repair / pit guidance\nR     Recover to road\nEscape     Pause / settings",body);
-            Text(735,340,580,350,"RT / R2     Accelerate / return to forward\nLT / L2     Brake, then reverse\nLeft stick     Steer\nRight stick     Look / set chase height · click to reset\nA / Cross     Handbrake\nD-pad down     Toggle parking brake\nRB / R1     Cycle camera\nY / Triangle     Hold to look back\nB / Circle     Horn\nX / Square     Start road / track session\nD-pad up     Free repair / pit guidance\nView / Create     Recover\nMenu / Options     Pause",body);
-            Text(65,710,1230,45,"Automatic: hold brake after stopping to reverse. Semi/manual use selected gears. [ / ] shift · N neutral · Left Shift clutch · I starter. Transmission settings are in Settings.",small);
-            if(Button(65,800,175,"BACK",37))tab=21;
+            var assigned=new System.Collections.Generic.List<string>();
+            foreach(var action in ControllerBindings.Actions)
+                if(action.Group=="Driving"||action.Group=="Camera")assigned.Add(ControllerBindings.DisplayPath(Session.Profile,action.Id)+"   ·   "+action.Label);
+            Text(735,340,600,350,string.Join("\n",assigned),body);
+            Text(65,710,1230,45,"Automatic: hold brake after stopping to reverse. Semi/manual use selected gears. [ / ] shift · N neutral · Left Shift clutch · I starter. Transmission: Settings / Controllers / Transmission & shifter.",small);
+            if(Button(65,800,175,"BACK",37))BackToParent();
         }
         readonly FrameTiming[] statsTimings=new FrameTiming[1];double statsGpu;
         float statsNext,statsFrame,statsFps;int statsFrames;float statsElapsed;

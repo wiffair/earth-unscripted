@@ -10,16 +10,15 @@ namespace EarthUnscripted
             Panel(new Rect(35,240,1370,620),ink);
             Text(65,265,1250,35,name,heading);Text(65,315,1240,65,explanation,body);
         }
-        void GroupBack(int parent=0){if(Button(65,800,175,"BACK",37))tab=parent;}
+        void GroupBack(int parent=0){if(Button(65,800,175,"BACK",37))BackToParent();}
         void DrawCarsHub()
         {
             MenuGroup("CARS & GARAGE","Manage owned cars, buy another model, import a car pack, or change its paint job.");
             if(Button(65,400,600,"MY GARAGE & UPGRADES"))ShowGarage();
             if(Button(65,460,600,"BUY A BUILT-IN CAR")){ShowGarage();garageMenu.ShowDealership();}
             if(Button(65,520,600,"CAR PACKS & IMPORTER"))ShowVehiclePacks();
-            if(Button(65,580,600,"PAINT JOBS & FINISH")){paintLoaded=false;tab=25;}
-            if(Button(65,640,600,"FREE ROADSIDE REPAIR"))Session.Repair();
-            if(Button(65,700,600,"TOW TO GARAGE"))Session.TowToGarage();
+            if(Button(65,580,600,"PAINT JOBS & FINISH")){paintLoaded=false;OpenPage(25);}
+            Text(65,650,600,65,"Roadside repair and recovery are available under Drive.",small);
             Text(735,400,590,90,"ACTIVE CAR\n"+ImportedVehicleCatalogue.DisplayName(Session.Profile.garage.Active),heading);
             Text(735,515,590,100,$"{Session.Economy.Credits:N0} credits · {Session.Profile.garage.cars.Count}/8 garage spaces\nImported packs are added to the local library first. Buying a car is a separate choice; its price is shown before purchase.",body);
             Text(735,655,590,100,string.IsNullOrEmpty(Session.VehicleSwapUnavailableReason)?Session.Notice:Session.VehicleSwapUnavailableReason,body);GroupBack();
@@ -29,8 +28,10 @@ namespace EarthUnscripted
             MenuGroup("LOCATIONS & MAP","Find somewhere to drive, plan a route, or return to a saved location.");
             if(Button(65,405,600,"SEARCH FOR A PLACE"))ShowWorldMap();
             if(Button(65,470,600,"OPEN MAP & PLAN ROUTE"))navigation.OpenMap(Session);
-            if(Button(65,535,600,"SAVED LOCATIONS"))tab=15;
-            if(Button(65,600,600,"MAP & SCENERY PACKS"))tab=19;
+            if(Button(65,535,600,"SAVED LOCATIONS"))OpenPage(15);
+            if(Button(65,600,600,"MAP & SCENERY PACKS"))OpenPage(19);
+            if(Button(735,405,600,"WEATHER & TIME"))OpenPage(3);
+            if(Button(735,470,600,"BUNDLED LOCATIONS"))OpenPage(46);
             GroupBack();
         }
         void DrawDataHub()
@@ -38,52 +39,36 @@ namespace EarthUnscripted
             MenuGroup("MAP & SCENERY PACKS","Inspect installed scenery and add optional map content.");
             if(Button(65,405,600,"INSTALLED SCENERY"))ShowSceneryPacks();
             if(Button(65,470,600,"IMPORT MAP OR CIRCUIT PACK"))ShowImportedPacks();
-            if(Button(65,535,600,"DATA CREDITS & LICENCES"))tab=13;
-            if(Button(65,600,600,"BENCHMARK DRIVES"))tab=33;
-            if(Button(735,405,600,"EXPORT DIAGNOSTIC REPORT"))BetaDiagnostics.Begin(Session);
-            if(Button(735,470,600,"OPEN REPORTS FOLDER"))BetaDiagnostics.OpenFolder();
-            Text(735,535,600,145,BetaDiagnostics.Status,small);
+            Text(735,405,580,120,"Use Help for credits and diagnostic reports. Cache limits and provider choices are in Settings.",body);
             GroupBack(18);
         }
         void DrawRacingHub()
         {
             MenuGroup("RACES & CHALLENGES","Choose a circuit session or the bundled county checkpoint challenge.");
-            if(Button(65,405,600,"CIRCUITS & TIME TRIALS")){tab=6;trackMode=Session.Profile.trackMode;difficulty=Session.Profile.raceDifficulty;lapChoice=Session.Profile.raceLaps==1?0:Session.Profile.raceLaps==3?1:2;LoadCircuitPreview();}
+            if(Button(65,405,600,"CIRCUITS & TIME TRIALS")){OpenPage(6);trackMode=Session.Profile.trackMode;difficulty=Session.Profile.raceDifficulty;lapChoice=Session.Profile.raceLaps==1?0:Session.Profile.raceLaps==3?1:2;LoadCircuitPreview();}
             if(Button(65,470,600,"COUNTY CHECKPOINT CHALLENGE"))Session.StartRun();
-            if(Session.World.IsCircuit&&Button(65,535,600,"CIRCUIT CAR HIRE & RETURN"))tab=12;
-            if(Session.World.IsCircuit&&Button(65,600,600,StigPracticeController.IsDriving(Session)?"STOP STIG90 PRACTICE":"STIG90 · DRIVE & LEARN IN PRACTICE"))
-            {bool wasDriving=StigPracticeController.IsDriving(Session);if(StigPracticeController.Toggle(Session)&&!wasDriving)Session.SetMenu(false);}
-            if(Session.World.IsCircuit)Text(735,555,580,115,"Stig needs an active PRACTICE session, an owned undamaged Brook and a stopped car. Manual driving inputs cancel. Stig laps never set your personal best or earn lap rewards; contextual experience stays in the local driver library.",small);
+            if(Session.World.IsCircuit&&Button(65,535,600,"CIRCUIT CAR HIRE & RETURN"))OpenPage(12);
             Text(735,405,580,120,"Imported cars currently support free drive. Choose an owned built-in car for timed circuit sessions. Race progress and hire charges remain separate from the car-pack library.",body);GroupBack();
         }
         void DrawSettingsHub()
         {
-            MenuGroup("SETTINGS","Display, audio, controls and storage.");
-            if(Button(65,405,600,"DISPLAY & AUDIO"))tab=22;
-            if(Button(65,470,600,"KEYBOARD & CONTROLLER"))tab=2;
-            if(Button(65,535,600,"STEERING WHEEL CALIBRATION"))tab=23;
-            if(Button(65,600,600,"WORLD CACHE & STORAGE"))tab=14;
-            if(Button(65,665,600,"TRAINS & TYRE TRACKS"))tab=26;
-            if(Button(735,600,600,"WORLD DETAIL & PERFORMANCE"))tab=35;
-            if(Button(735,665,600,"DRIVING ASSISTS"))tab=36;
-            if(Button(735,405,600,"WORLD DATA SOURCES"))tab=27;
-            if(SinglePlayerBeta.Enabled&&Button(735,470,600,"RADIO & MUSIC"))tab=28;
-            if(SinglePlayerBeta.Enabled&&Button(735,535,600,"GAME & PACK UPDATES"))tab=31;
+            MenuGroup("SETTINGS", "Choose a category. Controller setup stays together, separate from sound and display.");
+            string[] labels = { "DISPLAY", "AUDIO", "CONTROLLERS", "DRIVING ASSISTS", "WORLD & SCENERY", "INTERFACE", "CACHE & STORAGE", "UPDATES", "DEVELOPER TOOLS" };
+            int[] pages = { 22, 38, 37, 36, 35, 40, 14, 31, 43 };
+            for (int index = 0; index < pages.Length; index++)
+            {
+                int column = index / 5, row = index % 5;
+                if (Button(65 + column * 670, 405 + row * 66, 600, labels[index])) OpenPage(pages[index]);
+            }
             GroupBack();
         }
         void DrawHelpHub()
         {
-            MenuGroup("HELP & ABOUT","Driving controls, beta information and attribution.");
-            if(Button(65,405,600,"DRIVING CONTROLS"))tab=2;
-            if(Button(65,470,600,"ABOUT THIS BETA"))tab=4;
-            if(Button(65,535,600,"DATA CREDITS & LICENCES"))tab=13;
-            if(Button(65,600,600,"BENCHMARK DRIVES"))tab=33;
-            if(Button(735,405,600,"EXPORT DIAGNOSTIC REPORT"))BetaDiagnostics.Begin(Session);
-            if(Button(735,470,600,"OPEN REPORTS FOLDER"))BetaDiagnostics.OpenFolder();
-            if(Button(65,665,600,"EXPORT MAP ISSUES"))MapIssueReports.Export(Session);
-            if(Button(735,535,600,"REPORT MAP ISSUES ON WEBSITE"))MapIssueReports.OpenWebsite();
-            Text(735,600,600,80,BetaDiagnostics.Status,small);
-            Text(65,730,1270,65,MapIssueReports.Status,small);
+            MenuGroup("HELP", "Learn the controls, inspect a problem or view credits.");
+            if (Button(65,405,600,"CONTROLS GUIDE")) OpenPage(2);
+            if (Button(65,470,600,"DIAGNOSTICS & REPORTS")) OpenPage(42);
+            if (Button(65,535,600,"ABOUT THIS BETA")) OpenPage(4);
+            if (Button(65,600,600,"CREDITS & LICENCES")) OpenPage(13);
             GroupBack();
         }
         void DrawBenchmarks()
@@ -99,7 +84,7 @@ namespace EarthUnscripted
             GUI.enabled=benchmarkEnabled;
             if(BenchmarkDrives.Preparing){if(Button(735,615,600,"CANCEL TEST PREPARATION"))BenchmarkDrives.CancelPreparation();}
             else if(Button(735,615,600,"OPEN BENCHMARK REPORTS"))BenchmarkDrives.OpenReports();
-            Text(65,790,1240,55,BenchmarkDrives.Status,body);
+            Text(270,790,1060,55,BenchmarkDrives.Status,small);
             Session.Profile.detailedPerformanceCapture=StateToggle(new Rect(65,695,1230,32),Session.Profile.detailedPerformanceCapture,"Detailed diagnostics (adds overhead; off for baseline FPS)",toggle);
             Session.Profile.benchmarkLiveTraffic=StateToggle(new Rect(65,741,1230,32),Session.Profile.benchmarkLiveTraffic,"Include live traffic (variable queues; blocked runs are reported)",toggle);GroupBack(24);
         }

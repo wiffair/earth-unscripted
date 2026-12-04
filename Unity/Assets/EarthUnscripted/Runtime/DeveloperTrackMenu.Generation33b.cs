@@ -10,31 +10,33 @@ namespace EarthUnscripted
         void DrawGenerationControls33b(PlayerProfile profile)
         {
             bool previous = profile.generation33b;
-            bool choice = GUILayout.Toggle(previous, "33b exact ground/profile reuse and early tunnel rejection");
+            bool choice = ControllerLayoutGUI.Toggle(previous, "33b exact ground/profile reuse and early tunnel rejection");
             if (choice != previous)
             {
                 profile.generation33b = choice;
                 if (!profile.Save()) profile.generation33b = previous;
             }
-            GUILayout.Label("33b diagnostics (default OFF; world reload applies changes)");
+            GUILayout.Label("JUNCTION PREPARATION",boldStyle);
             bool oldHybrid=profile.generation33eHybridJunctions;
-            bool hybrid=GUILayout.Toggle(oldHybrid,"33E: 32-style base, optional 33 route upgrades (reload applies)");
+            bool hybrid=ControllerLayoutGUI.Toggle(oldHybrid,"33e hybrid junctions · base plus optional route upgrades");
             if(hybrid!=oldHybrid){profile.generation33eHybridJunctions=hybrid;if(!profile.Save())profile.generation33eHybridJunctions=oldHybrid;}
             bool oldRoute=profile.generation33dRouteJunctions;
-            bool route=GUILayout.Toggle(oldRoute,"33d local junction preparation (reload applies)");
+            bool route=ControllerLayoutGUI.Toggle(oldRoute,"33d local junction preparation");
             if(route!=oldRoute){profile.generation33dRouteJunctions=route;if(!profile.Save())profile.generation33dRouteJunctions=oldRoute;}
             bool oldOwners=profile.generation33cParallelOwners;
-            bool owners=GUILayout.Toggle(oldOwners,"33c parallel junction owners (default 2 workers; reload applies)");
+            bool owners=ControllerLayoutGUI.Toggle(oldOwners,"33c parallel junction owners · 2 workers by default");
             if(owners!=oldOwners){profile.generation33cParallelOwners=owners;if(!profile.Save())profile.generation33cParallelOwners=oldOwners;}
+            GUILayout.Space(12);
+            GUILayout.Label("GENERATION DIAGNOSTICS · world reload applies changes",boldStyle);
             int oldLevel = profile.generation33bDiagnostics;
-            int level = GUILayout.Toolbar(Mathf.Clamp(oldLevel, 0, 2), new[] { "OFF", "SUMMARY", "DETAILED" });
+            int level = ControllerLayoutGUI.Toolbar(Mathf.Clamp(oldLevel, 0, 2), new[] { "OFF", "SUMMARY", "DETAILED" });
             if (level != oldLevel)
             {
                 profile.generation33bDiagnostics = level;
                 if (!profile.Save()) profile.generation33bDiagnostics = oldLevel;
             }
             var native = FindAnyObjectByType<NewbridgeWorld>();
-            if (native && native.GenerationCapture.Enabled && GUILayout.Button("FLUSH GENERATION DIAGNOSTICS"))
+            if (native && native.GenerationCapture.Enabled && ControllerLayoutGUI.Button("FLUSH GENERATION DIAGNOSTICS"))
                 _ = native.FlushGenerationDiagnostics33b();
         }
 
@@ -45,13 +47,13 @@ namespace EarthUnscripted
             GUILayout.Label("33b OFFLINE EWC READER", new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold });
             GUILayout.Label("Local package directory or geographic ZIP");
             if (cachePath33b == null) cachePath33b = profile.offlineCache33bPath ?? "";
-            cachePath33b = GUILayout.TextField(cachePath33b);
+            cachePath33b = ControllerLayoutGUI.TextField(cachePath33b);
             GUILayout.Label("For ZIP: exact package manifest SHA256");
-            archiveManifest33b = GUILayout.TextField(archiveManifest33b);
+            archiveManifest33b = ControllerLayoutGUI.TextField(archiveManifest33b);
             var reader = owner.GetComponent<OfflineCache33bPreview>();
             bool prior = GUI.enabled;
             GUI.enabled = prior && (!reader || !reader.Loading);
-            if (GUILayout.Button("VERIFY AND PREVIEW CACHED SURFACES", GUILayout.Height(32)))
+            if (ControllerLayoutGUI.Button("VERIFY AND PREVIEW CACHED SURFACES", GUILayout.Height(32)))
             {
                 string previousPath=profile.offlineCache33bPath;
                 profile.offlineCache33bPath=cachePath33b;

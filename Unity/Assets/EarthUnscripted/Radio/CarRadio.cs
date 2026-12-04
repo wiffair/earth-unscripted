@@ -59,7 +59,7 @@ namespace EarthUnscripted.Radio
         void OnDisable(){AudioSettings.OnAudioConfigurationChanged-=AudioConfigurationChanged;}
         void AudioConfigurationChanged(bool deviceChanged){audioConfigurationChanged=true;}
 
-        public bool ControllerHeld=>Ready&&session&&!session.Menu&&Gamepad.current?.leftShoulder.isPressed==true;
+        public bool ControllerHeld=>Ready&&session&&!session.Menu&&ControllerBindings.Held(session.Profile,"radioModifier");
         public void Initialize(GameSession owner){session=owner;}
         IEnumerator Start()
         {
@@ -191,10 +191,10 @@ namespace EarthUnscripted.Radio
         {
             if(!ControllerHeld){controllerVolumeDirection=0;return;}
             var pad=Gamepad.current;
-            if(pad.dpad.left.wasPressedThisFrame)TuneNext(-1);
-            if(pad.dpad.right.wasPressedThisFrame)TuneNext(1);
-            if(pad.buttonNorth.wasPressedThisFrame)TogglePower();
-            int direction=pad.dpad.up.isPressed?1:pad.dpad.down.isPressed?-1:0;
+            if(ControllerBindings.Pressed(session.Profile,"radioPrevious",pad))TuneNext(-1);
+            if(ControllerBindings.Pressed(session.Profile,"radioNext",pad))TuneNext(1);
+            if(ControllerBindings.Pressed(session.Profile,"radioPower",pad))TogglePower();
+            int direction=ControllerBindings.Held(session.Profile,"radioUp",pad)?1:ControllerBindings.Held(session.Profile,"radioDown",pad)?-1:0;
             if(direction!=0&&(direction!=controllerVolumeDirection||Time.unscaledTime>=nextControllerVolume))
             {AdjustVolume(.05f*direction);nextControllerVolume=Time.unscaledTime+(direction!=controllerVolumeDirection?.35f:.13f);}
             controllerVolumeDirection=direction;

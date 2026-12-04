@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace EarthUnscripted.Packs
 {
@@ -12,9 +13,20 @@ namespace EarthUnscripted.Packs
     {
         public readonly Version EngineVersion;
         public readonly IReadOnlyDictionary<string, int> Features;
+        /// <summary>
+        /// Runtime releases include beta/build labels; pack reader API requirements
+        /// use their numeric major.minor.patch core. Validate the complete release
+        /// string before extracting that core. Manifest minimum versions continue
+        /// to use WorldPackPolicy.EngineVersion directly and remain numeric-only.
+        /// Reader capabilities are still negotiated independently of this version.
+        /// </summary>
         public PackEngineSupport(string version, IDictionary<string, int> features)
         {
-            EngineVersion = WorldPackPolicy.EngineVersion(version);
+            WorldPackPolicy.Require(version != null && version.Length <= 128, "runtime engine version length");
+            var release = Regex.Match(version,
+                @"\A(?<core>[0-9]+\.[0-9]+\.[0-9]+)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?\z");
+            WorldPackPolicy.Require(release.Success, "runtime engine version needs major.minor.patch with optional release/build labels");
+            EngineVersion = WorldPackPolicy.EngineVersion(release.Groups["core"].Value);
             WorldPackPolicy.Require(features != null && features.All(f => WorldPackPolicy.SafeId(f.Key) && f.Value >= 1 && f.Value <= 65535), "engine capabilities");
             Features = new ReadOnlyDictionary<string, int>(new Dictionary<string, int>(features, StringComparer.Ordinal));
         }

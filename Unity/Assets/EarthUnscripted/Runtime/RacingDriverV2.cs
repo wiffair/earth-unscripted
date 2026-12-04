@@ -13,6 +13,7 @@ public enum RacingDriverRoleV2 { Learner, InstructorReference }
 public sealed partial class RacingDriverV2 : ISilverstoneComparisonControl {
  public DriverResponseProfile Profile {get;private set;}
  FredDriverMind fredMind;
+ bool namedLearningAllowed=true;
  readonly FredRecoveryCoordinator fredRecovery=new FredRecoveryCoordinator();
  bool haveFredProjection;float fredProjectionArc;
  readonly FredGripCheck gripCheck=new FredGripCheck();
@@ -26,6 +27,14 @@ public sealed partial class RacingDriverV2 : ISilverstoneComparisonControl {
  double nextEnvironmentObservation;bool environmentTransitionDuringLap;double lastFredCollision=-1000;
  public bool IsExperiential=>fredMind!=null;
  public bool QuietObservedValidation=>lineLearner!=null&&lineLearner.IsObservedValidation;
+ /// <summary>Apply explicit named-driver configuration after restoring its own knowledge.</summary>
+ public void ApplyDriverDefinition(NamedDriverDefinition definition) {
+  if(fredMind==null||IsInstructorReference)throw new InvalidOperationException("Named learner required");
+  string before=JObject.FromObject(Profile.Snapshot()).ToString(Newtonsoft.Json.Formatting.None);
+  fredMind=fredMind.ApplyDefinition(definition);Profile=fredMind.Response;namedLearningAllowed=!definition.Frozen;
+  string after=JObject.FromObject(Profile.Snapshot()).ToString(Newtonsoft.Json.Formatting.None);
+  if(before!=after&&adaptive!=null)adaptive=adaptive.ForkForProfile(after);
+ }
  public void EnableExperientialDriver(uint seed=2033){if(IsInstructorReference||completedLaps!=0)throw new InvalidOperationException("Fresh learner configuration required");fredMind=new FredDriverMind(.9,seed);Profile=fredMind.Response;}
  public readonly RacingDriverRoleV2 Role;public bool IsInstructorReference=>Role==RacingDriverRoleV2.InstructorReference;
  RacingTrajectoryV2 trajectory,referenceTrajectory;CircuitLineLearner lineLearner;
@@ -54,7 +63,7 @@ public sealed partial class RacingDriverV2 : ISilverstoneComparisonControl {
  }
  public void BeginLap(GameSession s,RoutePath r,bool learn,int index) {
   if(!s.Car.PhysicalTrackDriverSupported)throw new InvalidOperationException("V2 requires an active supported physical car; imported qualification requires the pinned current 2.0.0/rev4 bundled packs");
-  bool fresh=route!=r||vehicle==null;learning=learn&&!IsInstructorReference;samples=0;maximumError=0;
+  bool fresh=route!=r||vehicle==null;learning=learn&&!IsInstructorReference&&namedLearningAllowed;samples=0;maximumError=0;
   if(fresh){haveFredProjection=false;haveVelocity=false;history.Clear();fredPedals.Reset();steeringLoad.Reset();previousSteer=Mathf.Clamp(s.Input.Steer,-1,1);previousThrottle=Mathf.Clamp01(s.Input.Throttle);}
   vehicle=new BrookVehicleCapabilityV2(s.Car);
   string next=Setup(s);tyre=s.Car.PhysicalModelActive?1:Mathf.Max(.0001f,s.Car.TyreFactor);

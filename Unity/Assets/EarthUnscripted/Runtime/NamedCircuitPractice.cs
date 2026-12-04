@@ -7,6 +7,6 @@ namespace EarthUnscripted
     public static class NamedCircuitPractice
     {
         public static bool Requested=>HasOwnerFlag(Environment.GetCommandLineArgs());
-        public static bool HasOwnerFlag(string[] arguments)=>Array.IndexOf(arguments,BertCircuitPractice.Flag)>=0||Array.IndexOf(arguments,FredCircuitPractice.Flag)>=0;
+        public static bool HasOwnerFlag(string[] arguments)=>Array.IndexOf(arguments,FredCircuitPractice.Flag)>=0;
     }
 }

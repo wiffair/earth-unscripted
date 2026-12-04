@@ -35,7 +35,7 @@ namespace EarthUnscripted
             Panel(new Rect(35,240,1370,620),ink);
             Text(65,270,1100,40,"SAVED LOCATIONS",heading);
             Text(65,320,1180,50,"Save a named road location to return to later. Your current credits and car stay with you. Roads are prepared before you arrive.",body);
-            locationsScroll=GUI.BeginScrollView(new Rect(65,390,1260,290),locationsScroll,new Rect(0,0,1215,Mathf.Max(290,savedLocations.locations.Count*52)));
+            locationsScroll=ControllerMenuGUI.BeginScrollView(new Rect(65,390,1260,290),locationsScroll,new Rect(0,0,1215,Mathf.Max(290,savedLocations.locations.Count*52)));
             for(int i=0;i<savedLocations.locations.Count;i++)
             {
                 var place=savedLocations.locations[i];float y=i*52;
@@ -46,9 +46,9 @@ namespace EarthUnscripted
                     else locationNotice=Session.Notice;
                 }
             }
-            GUI.EndScrollView();
+            ControllerMenuGUI.EndScrollView();
             if(savedLocations.locations.Count==0)Text(80,410,1120,40,"No saved locations yet. Start a drive, then pause here to save your current road.",body);
-            locationName=GUI.TextField(new Rect(65,705,700,38),locationName,48);
+            locationName=ControllerMenuGUI.TextField(new Rect(65,705,700,38),locationName,48);
             if(Button(795,705,500,"SAVE CURRENT LOCATION",38))
             {
                 if(locationsBlocked)locationNotice="The saved-locations file could not be read; it has not been overwritten.";
@@ -70,7 +70,7 @@ namespace EarthUnscripted
                 }
             }
             Text(660,785,660,50,locationNotice,small);
-            if(Button(65,790,235,"BACK"))tab=0;
+            if(Button(65,790,235,"BACK"))BackToParent();
         }
     }
 }

@@ -219,6 +219,14 @@ public sealed class CornerPolicyLearner {
  }
  // No filesystem IO. Host writes once at lap boundary using its existing checkpoint discipline.
  public JObject Export() {var a=new JArray();foreach(var s in states.Values.OrderBy(x=>Key(x.Context,x.Corner),StringComparer.Ordinal))a.Add(new JObject { ["context"]=s.Context,["corner"]=s.Corner,["stable"]=s.Stable.Json(),["baseline"]=s.Baseline?.Json(),["latest"]=s.Latest?.Json(),["clean"]=s.CleanSinceTrial,["sectorNoise"]=s.SectorNoise,["lapNoise"]=s.LapNoise,["ordinal"]=s.LastOrdinal,["tooLate"]=s.TooLate,["tooEarly"]=s.TooEarly,["freshRequired"]=s.RequiresFreshCar });for(int i=0;i<a.Count;i++){var saved=(JObject)a[i];var state=Get((string)saved["context"],(string)saved["corner"]);if(state.ComparisonIdentity!=null)saved["comparisonIdentity"]=state.ComparisonIdentity;if(state.Review!=null)saved["trialReview"]=state.Review.Json();}var j=new JObject { ["schema"]=2,["checksumEncoding"]=CanonicalChecksumEncoding,["provisional"]=provisional,["role"]=role.ToString(),["profile"]=profile,["bounds"]=bounds.Identity,["sequence"]=sequence,["states"]=a,["records"]=new JArray(records.Select(x=>x.DeepClone())),["pending"]=pending?.Json() };j=(JObject)CanonicalChecksumToken(j);j["sha256"]=Digest(j);return j; }
+ /// <summary>Fork bounded policy knowledge for an explicitly changed driver profile.
+ /// Historical evidence stays in the original copied checkpoint; the new profile
+ /// starts with those stable policies and requires fresh comparable observations.</summary>
+ public CornerPolicyLearner ForkForProfile(string nextProfile) {
+  var fork=new CornerPolicyLearner(role,nextProfile,bounds);fork.provisional=true;
+  foreach(var state in states.Values){var values=JArray.Parse(state.Context);var next=new LearningContext((string)values[0],(string)values[1],(string)values[2],(string)values[3],(string)values[4],nextProfile);fork.Register(next,state.Corner,state.Stable);fork.Get(next.Key,state.Corner).RequiresFreshCar=true;}
+  return fork;
+ }
  public static CornerPolicyLearner Restore(JObject checkpoint,DriverRole role,string profile,PolicyBounds bounds) {
   if(checkpoint==null||checkpoint.ToString().Length>16000000||(string)checkpoint["sha256"]!=Digest(checkpoint)||(int?)checkpoint["schema"]!=2||(string)checkpoint["role"]!=role.ToString()||(string)checkpoint["profile"]!=profile||(string)checkpoint["bounds"]!=bounds.Identity)throw new ArgumentException("Invalid checksum/schema/profile/role/capability identity");
   var l=new CornerPolicyLearner(role,profile,bounds);l.provisional=(bool?)checkpoint["provisional"]??false;l.sequence=(int)checkpoint["sequence"];if(l.sequence<0)throw new ArgumentException("Invalid sequence");

@@ -18,6 +18,8 @@ namespace EarthUnscripted
     /// </summary>
     public sealed class OfflineCache33bPreview : MonoBehaviour
     {
+        static OfflineCache33bPreview instance;
+        readonly ControllerMenuNavigation menuNavigation = new ControllerMenuNavigation();
         Task<EwcPackage> pending;
         readonly CancellationTokenSource cancellation = new CancellationTokenSource();
         EwcPackage package;
@@ -27,9 +29,23 @@ namespace EarthUnscripted
         readonly List<Mesh> meshes = new List<Mesh>();
         Material material;
         bool visible;
+        int closedFrame = -1;
         string status = "Choose an EWC package directory or geographic ZIP; meshes remain nonphysical.";
         public string Status => status;
         public bool Loading => pending != null;
+        // Reserve the closing frame too: another component's later Update must
+        // not reuse the same Back input on the newly exposed parent menu.
+        public static bool CapturesMenu => instance && (instance.visible || instance.closedFrame == Time.frameCount);
+
+        /// <summary>Close this preview before Escape reaches the underlying menu.</summary>
+        public static bool CloseIfOpen()
+        {
+            if (!CapturesMenu) return false;
+            if (instance.visible) instance.ClearPreview();
+            return true;
+        }
+
+        void Awake() { instance = this; }
 
         public void Load(string path, string archiveManifestHash, GenerationDiagnostics capture = null)
         {
@@ -46,6 +62,16 @@ namespace EarthUnscripted
 
         void Update()
         {
+            if (visible)
+            {
+                var owner = GetComponent<GameSession>();
+                if (owner && owner.Menu)
+                {
+                    menuNavigation.Profile = owner.Profile;
+                    menuNavigation.SetFeedback(owner.Feedback.MenuFeedback);
+                    menuNavigation.Update(true, ClearPreview);
+                }
+            }
             if (pending == null || !pending.IsCompleted) return;
             var completed = pending; pending = null;
             try
@@ -64,16 +90,33 @@ namespace EarthUnscripted
             if (loaded.Surfaces.Count == 0) throw new InvalidDataException("No supported exterior meshes in this package; base bytes verified");
             preview = CreateGeometry(loaded, meshes, out Vector3 extent);
             preview.transform.position = new Vector3(0, -10000, 0);
-            var shader = Shader.Find("Unlit/Color") ?? Shader.Find("HDRP/Unlit");
-            if (!shader) throw new InvalidOperationException("No numerical preview shader available");
-            material = new Material(shader);
-            var colour=new Color(.45f,.65f,.8f);
-            if(material.HasProperty("_UnlitColor"))material.SetColor("_UnlitColor",colour);
-            else if(material.HasProperty("_Color"))material.SetColor("_Color",colour);
+            var source = Resources.Load<Material>("DeveloperTools/CachePreview" + (GameGraphics.HighDefinition ? "HD" : "Standard"));
+            if (!source || !source.shader || !source.shader.isSupported)
+                throw new InvalidOperationException("The current renderer's numerical preview material is unavailable");
+            material = new Material(source);
+            var colour = new Color(.45f, .65f, .8f);
+            if (GameGraphics.HighDefinition)
+            {
+                material.SetColor("_UnlitColor", colour);
+                UnityEngine.Rendering.HighDefinition.HDMaterial.ValidateMaterial(material);
+            }
+            else material.SetColor("_BaseColor", colour);
             foreach (var renderer in preview.GetComponentsInChildren<MeshRenderer>()) renderer.sharedMaterial = material;
             var cameraRoot = new GameObject("Offline cache preview camera");
             cameraRoot.transform.SetParent(preview.transform, false);
             previewCamera = cameraRoot.AddComponent<Camera>();
+            if (GameGraphics.HighDefinition)
+            {
+                var additional = cameraRoot.AddComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData>();
+                GameGraphicsLighting.ConfigureLoadingCamera(previewCamera, additional);
+            }
+            else
+            {
+                var additional = cameraRoot.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+                additional.renderPostProcessing = false;
+                additional.renderShadows = false;
+                additional.volumeLayerMask = 0;
+            }
             previewCamera.cullingMask = 1 << 31;
             previewCamera.clearFlags = CameraClearFlags.SolidColor;
             previewCamera.backgroundColor = new Color(.04f, .06f, .08f);
@@ -140,15 +183,31 @@ namespace EarthUnscripted
         void OnGUI()
         {
             if (!visible || !image) return;
-            var rectangle = new Rect(20, 90, Math.Min(Screen.width - 40, 1000), Math.Min(Screen.height - 120, 640));
-            GUI.Box(rectangle, "OFFLINE CACHE · NUMERICAL PREVIEW · NO COLLIDERS");
-            GUI.DrawTexture(new Rect(rectangle.x + 10, rectangle.y + 30, rectangle.width - 20, rectangle.height - 90), image, ScaleMode.ScaleToFit);
-            GUI.Label(new Rect(rectangle.x + 10, rectangle.yMax - 55, rectangle.width - 130, 45), status);
-            if (GUI.Button(new Rect(rectangle.xMax - 115, rectangle.yMax - 45, 100, 30), "CLOSE")) ClearPreview();
+            var previousMatrix = GUI.matrix;
+            int previousDepth = GUI.depth;
+            GUI.depth = -1400;
+            try
+            {
+                float scale = Mathf.Max(.1f, Mathf.Min(Screen.width / 1440f, Screen.height / 900f));
+                GUI.matrix = Matrix4x4.TRS(new Vector3((Screen.width - 1440 * scale) * .5f,
+                    (Screen.height - 900 * scale) * .5f), Quaternion.identity, Vector3.one * scale);
+                InterfaceTheme.Apply();
+                BrandScreen.Background(BrandScreen.Canvas, .08f);
+                InterfaceTheme.Card(new Rect(35, 30, 1370, 830));
+                GUI.Label(new Rect(65, 55, 1250, 36), "DEVELOPER TOOLS  /  33b CACHE PREVIEW");
+                GUI.Label(new Rect(65, 110, 1250, 65), "Verified numerical surfaces · preview only · no driving colliders");
+                GUI.DrawTexture(new Rect(65, 185, 1310, 540), image, ScaleMode.ScaleToFit);
+                var wrapped = new GUIStyle(GUI.skin.label) { wordWrap = true };
+                GUI.Label(new Rect(65, 750, 875, 75), status, wrapped);
+                using (ControllerMenuGUI.Begin(menuNavigation, "offline-cache-preview"))
+                    if (ControllerMenuGUI.Button(new Rect(1000, 785, 370, 46), "CLOSE PREVIEW")) ClearPreview();
+            }
+            finally { GUI.matrix = previousMatrix; GUI.depth = previousDepth; }
         }
 
         void ClearPreview()
         {
+            if (visible) closedFrame = Time.frameCount;
             visible = false;
             if (preview) Destroy(preview); preview = null;
             foreach (var mesh in meshes) if (mesh) Destroy(mesh); meshes.Clear();
@@ -159,6 +218,7 @@ namespace EarthUnscripted
 
         void OnDestroy()
         {
+            if (instance == this) instance = null;
             cancellation.Cancel();
             if (pending != null) _ = pending.ContinueWith(task => { var observed = task.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
             cancellation.Dispose(); ClearPreview();

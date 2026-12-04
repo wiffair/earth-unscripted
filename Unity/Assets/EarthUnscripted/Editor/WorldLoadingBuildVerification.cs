@@ -14,8 +14,8 @@ namespace EarthUnscripted.Editor
                 if(!originalRefused)throw new Exception("Original Vector3 memory failure no longer reproduced");
                 var coordinates=AutodriveController.MemoryRoutePoints(route);
                 if(coordinates.Count!=2||coordinates[0].Type!=JTokenType.Array||coordinates[0].Count()!=3||(float)coordinates[0][0]!=-16||(float)coordinates[1][2]!=25)throw new Exception("Route memory coordinates changed");
-                var first=StigRoadPractice.DriverContext(new JObject{["route"]=coordinates},"Fred");
-                if(first!=StigRoadPractice.DriverContext(new JObject{["route"]=JArray.Parse(coordinates.ToString())},"Fred")||first==StigRoadPractice.DriverContext(new JObject{["route"]=coordinates},"Bert"))throw new Exception("Route memory identity unstable or shared between drivers");
+                var first=RoadLearningContext.DriverContext(new JObject{["route"]=coordinates},"Fred");
+                if(first!=RoadLearningContext.DriverContext(new JObject{["route"]=JArray.Parse(coordinates.ToString())},"Fred"))throw new Exception("Route memory identity unstable or shared between drivers");
                 ReturningJunctionSurface();
                 FiniteJunctionSurface();
                 ExposedTunnelPortalSurface();

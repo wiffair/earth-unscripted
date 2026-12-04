@@ -20,7 +20,7 @@ namespace EarthUnscripted
         void DrawWorldDetail()
         {
             MenuGroup("WORLD DETAIL & PERFORMANCE", "Choose world activity and optional generation. Choices are saved to this profile.");
-            worldDetailPage = GUI.Toolbar(new Rect(65, 385, 1265, 32), worldDetailPage,
+            worldDetailPage = ControllerMenuGUI.Toolbar(new Rect(65, 385, 1265, 32), worldDetailPage,
                 new[] { "ACTIVITY & LIGHTING", "GENERATION OPTIONS" });
             if (worldDetailPage == 0) DrawWorldActivity();
             else DrawWorldGeneration();
@@ -40,22 +40,31 @@ namespace EarthUnscripted
             WorldDetailChoice(735, 480, WorldDetailSettings.Option.Trains, "Simulated trains");
             WorldDetailChoice(735, 525, WorldDetailSettings.Option.Trees, "Trees and their optional trunk obstacles");
             WorldDetailChoice(735, 570, WorldDetailSettings.Option.BuildingFacades, "Decorative windows and facade details");
-            if (Button(735, 615, 600, "HIGH-DETAIL SCENERY PACKS")) ShowSceneryPacks();
+            if (Button(735, 615, 600, "SCENERY LIBRARY")) ShowSceneryPacks();
+            if (Button(735, 670, 600, "TRAIN SETTINGS")) OpenPage(26);
             Text(65, 713, 1260, 35, "Traffic changes apply on the next area/load. Generation controls are on the other tab.", small);
         }
 
         void DrawWorldGeneration()
         {
             WorldDetailChoice(65, 435, WorldDetailSettings.Option.SmoothJunctionFlares, "Generate smooth junction flares");
-            WorldDetailChoice(735, 435, WorldDetailSettings.Option.OsMapBuildings, "Generate using OS Local building data");
+            WorldDetailChoice(735, 435, WorldDetailSettings.Option.OsMapBuildings, "Use OS Local building data · reload to apply");
+            bool reloadEnabled=GUI.enabled;GUI.enabled=reloadEnabled&&!LocationLoading.Busy&&!(menuStop&&menuStop.Pending);
+            if(Button(1095,480,240,"RELOAD WORLD",34))
+                StopOperation.Begin(Session,()=>{
+                    if(!Session.TrySave()){worldDetailNotice="Could not save; current world retained.";return;}
+                    if(!Session.TryStartAt(Session.Profile.region,Session.Car.Body.position))worldDetailNotice="Reload unavailable; current world retained.";
+                });
+            GUI.enabled=reloadEnabled;
+            if(menuStop&&menuStop.Pending&&Button(735,530,600,"CANCEL RELOAD",32))menuStop.Cancel();
             Text(65, 475, 600, 28, "Experimental - may degrade performance.", small);
-            Text(735, 475, 595, 28, "Experimental - may degrade performance.", small);
+            Text(735, 575, 595, 45, menuStop&&(menuStop.Pending||menuStop.ChoiceRetained)?menuStop.Status:"OS data is optional. Reload keeps your current car and career.", small);
             WorldDetailChoice(65, 520, WorldDetailSettings.Option.MappedRoadsideBarriers, "Generate mapped roadside barriers");
-            WorldDetailChoice(735, 520, WorldDetailSettings.Option.RoadSigns, "Generate road sign props");
+            WorldDetailChoice(735, 620, WorldDetailSettings.Option.RoadSigns, "Generate road sign props");
             WorldDetailChoice(65, 575, WorldDetailSettings.Option.TrafficLightProps, "Generate mapped traffic-light props");
-            Text(735, 565, 595, 72, "Core roads, bridge/tunnel structures, required markings and traffic rules stay enabled.", small);
-            Text(65, 645, 1260, 65, "These switches control uncached realtime generation. Compatible cached detail remains visible. OS off uses OSM building data on a cache miss.", small);
-            Text(65, 713, 1260, 35, "Reload the world to apply. Offline generation can retain all detail independently of these choices.", small);
+            Text(65, 615, 600, 65, "Core roads, bridge/tunnel structures, required markings and traffic rules stay enabled.", small);
+            Text(65, 685, 1260, 45, "These switches control uncached realtime generation. Compatible cached detail remains visible. OS off uses OSM building data on a cache miss.", small);
+            Text(65, 730, 1260, 24, "Reload the world to apply. Offline generation can retain all detail independently of these choices.", small);
         }
     }
 }

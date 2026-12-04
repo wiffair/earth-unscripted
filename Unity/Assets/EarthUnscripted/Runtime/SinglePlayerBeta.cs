@@ -32,7 +32,7 @@ namespace EarthUnscripted
         static void Initialize()
         {
             var helperArguments = Environment.GetCommandLineArgs();
-            try{FixedPavingResourceStartup.ValidateBeforeBetaStorage(helperArguments);}
+            try{RetiredDriverModes.Validate(helperArguments);FixedPavingResourceStartup.ValidateBeforeBetaStorage(helperArguments);}
             catch(Exception error)
             {
                 GameSession.SuppressAutomaticLaunch=true;StartupError="Resource/dense private admission refused: "+error.Message;
@@ -57,12 +57,7 @@ namespace EarthUnscripted
             }
             if (!Enabled)
             {
-                if(RuntimeQaStigPracticeProof.Requested)
-                {
-                    GameSession.SuppressAutomaticLaunch=true;
-                    Debug.LogError("Ordinary Stig practice proof requires isolated Standard or HD beta product");
-                    Application.Quit(2);
-                }
+
                 if(BetaSteeringAlignmentVerification.Requested)
                 {
                     GameSession.SuppressAutomaticLaunch=true;
@@ -87,7 +82,6 @@ namespace EarthUnscripted
                 BenchmarkDrives.ValidateClipperHelperConfiguration(arguments);
                 BetaSteeringAlignmentVerification.ValidateArguments(arguments);
                 TerrainSideEvidenceAdmission.ValidateArguments(arguments);
-                RuntimeQaStigPracticeProof.ValidateArguments();
                 DataRoot = Path.Combine(ProductRoot, "BetaData");
                 BenchmarkDrives.WaitForPreviousPlayer();
                 int verification = Array.IndexOf(arguments, "-earthUnscriptedBetaSmoke");
@@ -147,7 +141,7 @@ namespace EarthUnscripted
                         profile.startZ=float.Parse(arguments[testStart+2],System.Globalization.CultureInfo.InvariantCulture);
                         if(float.IsNaN(profile.startX)||float.IsNaN(profile.startZ)||Mathf.Abs(profile.startX)>1000000||Mathf.Abs(profile.startZ)>1000000)throw new ArgumentException("Invalid verification start");
                     }
-                    if(RuntimeQaSilverstoneComparison.Requested||RuntimeQaStigPracticeProof.Requested||NamedCircuitPractice.Requested)RuntimeQaSilverstoneComparison.ConfigureIsolatedCircuit(profile,arguments);
+                    if(NamedCircuitPractice.Requested)CircuitPracticeFixtures.ConfigureIsolatedCircuit(profile,arguments);
                     if (!profile.Save()) throw new IOException("Could not create the separate beta save");
                 }
                 if (VerificationOutput != null && (Array.IndexOf(arguments, "-earthUnscriptedBetaStartupSmoke") >= 0 || BenchmarkDrives.Active&&Array.IndexOf(arguments,"-earthUnscriptedDetailedTiming")>=0))
@@ -177,16 +171,15 @@ namespace EarthUnscripted
             if(Application.platform==RuntimePlatform.OSXPlayer)services.AddComponent<MacDrivingActivity>();
             if (VerificationOutput != null)
             {
-                if(WorldLocationNativeProof.Requested)new GameObject("Isolated worldwide location proof").AddComponent<WorldLocationNativeProof>();
+                if(Beta35MenuNativeProof.Requested) { /* Dedicated menu proof installs itself; no competing smoke driver. */ }
+                else if(WorldLocationNativeProof.Requested)new GameObject("Isolated worldwide location proof").AddComponent<WorldLocationNativeProof>();
                 else if(ControllerDriveNativeProof.Requested) new GameObject("Isolated controller drive proof").AddComponent<ControllerDriveNativeProof>();
                 else if(RoadLampNativeProof.Requested) RoadLampNativeProof.Install();
                 else if(TrafficPerformanceProof.Requested) new GameObject("Isolated traffic performance acceptance").AddComponent<TrafficPerformanceProof>();
                 else if(HeadlightReachNativeProof.Requested) new GameObject("Isolated headlight reach comparison").AddComponent<HeadlightReachNativeProof>();
                 else if(NamedCircuitPractice.Requested){ /* Explicit named driver owner installed separately. */ }
-                else if(RuntimeQaStigPracticeProof.Requested)new GameObject("Explicit isolated ordinary Stig practice proof").AddComponent<RuntimeQaStigPracticeProof>();
                 else if(PrivateManualCarComparison.Requested) { /* Explicit private manual component owns no driving inputs. */ }
                 else if(RuntimeQaBrakingPhysicsProof.Requested) { /* Explicit isolated braking fixture owns driving. */ }
-                else if(RuntimeQaSilverstoneComparison.Requested) { /* Explicit private comparison owns driving. */ }
                 else if(BetaSteeringAlignmentVerification.Requested)new GameObject("Explicit isolated steering alignment acceptance").AddComponent<BetaSteeringAlignmentVerification>();
                 else if(Beta33SignalAcceptanceVerification.Requested)new GameObject("Explicit isolated Beta33 signal acceptance").AddComponent<Beta33SignalAcceptanceVerification>();
                 else if(Beta33RoadAcceptanceVerification.Requested)new GameObject("Explicit isolated Beta33 road acceptance").AddComponent<Beta33RoadAcceptanceVerification>();

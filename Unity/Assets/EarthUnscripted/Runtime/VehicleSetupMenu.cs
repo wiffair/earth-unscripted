@@ -50,7 +50,7 @@ namespace EarthUnscripted
             GUI.Label(new Rect(0, 27, area.width, 35), $"Engine {car.EngineTemperatureC:F0}°C · Brakes {car.MaximumBrakeTemperatureC:F0}°C · {engineering.Remaining:F0}s crew work remaining", detail);
             float viewportHeight = area.height - 145;
             float contentHeight = controls.Count * 75 + 440;
-            scroll = GUI.BeginScrollView(new Rect(0, 65, area.width, viewportHeight), scroll, new Rect(0, 0, area.width - 25, contentHeight));
+            scroll = ControllerMenuGUI.BeginScrollView(new Rect(0, 65, area.width, viewportHeight), scroll, new Rect(0, 0, area.width - 25, contentHeight));
             float y = 0, width = area.width - 30;
             foreach (var control in controls)
             {
@@ -91,11 +91,11 @@ namespace EarthUnscripted
             if (ControllerMenuGUI.Button(new Rect(width * .51f, y, width * .48f, 30), "TEST DRIVER VOICE")) engineering.PreviewVoice(RaceRadioSpeaker.Driver);
             y += 35;
             GUI.Label(new Rect(0, y, width, 45), engineering.SpeechIssue ?? "Speech uses the installed local voice engine. Muting keeps subtitles, feedback and learning active.", detail);
-            GUI.EndScrollView();
+            ControllerMenuGUI.EndScrollView();
             float footer = area.height - 72;
             if (!cockpitOnly)
             {
-                fresh = GUI.Toggle(new Rect(0, footer, width, 25), fresh, "Fit a fresh tyre set (otherwise preserve heat and wear)",checkStyle);
+                fresh = InterfaceTheme.CheckBox(new Rect(0, footer, width, 25), fresh, "Fit a fresh tyre set (otherwise preserve heat and wear)",checkStyle);
                 if (ControllerMenuGUI.Button(new Rect(0, footer + 30, width * .49f, 32), "QUEUE PIT CREW WORK"))
                 { if (!engineering.QueueWork(Merged(car), fresh, out string reason)) session.Notify(reason); else { ResetDraft(); fitted?.Invoke(); } }
                 if (ControllerMenuGUI.Button(new Rect(width * .51f, footer + 30, width * .49f, 32), "FIT AT GARAGE"))

@@ -10,7 +10,7 @@ namespace EarthUnscripted
     [Serializable] public sealed class DeveloperTrackRequest
     {
         public bool subtleTrackVariation=true;public int uncertaintySeed=2033;
-        public string driverName="Stig";public string circuitId=DeveloperCircuitCatalogue.DefaultId;public int car,mode,laps=2; public bool upgraded=true,instructor;
+        public string driverName="Fred";public string circuitId=DeveloperCircuitCatalogue.DefaultId;public int car,mode,laps=2; public bool upgraded=true,instructor;
         public void Validate(){NamedDriverExperience.Validate(driverName);if(car<0||car>6||mode<0||mode>2||laps<1||laps>20||string.IsNullOrWhiteSpace(circuitId)||circuitId.Length>80)throw new ArgumentOutOfRangeException("Developer track choices");}
         public OwnedCar Loan()
         {
@@ -43,12 +43,13 @@ namespace EarthUnscripted
         static string originalPath,originalRegion,originalHash;static Vector3 returnPosition;static Quaternion returnRotation;static bool returning,returnExactPose;static PlayerProfile devProfile;
         public static bool Active=>Request!=null;
         public static bool IsActiveOwner(GameSession owner)=>Active&&owner&&owner.Profile!=null&&ReferenceEquals(owner.Profile,devProfile);
-        public static bool CanSave(GameSession owner)=>devProfile==null||!ReferenceEquals(owner?.Profile,devProfile)||!returning&&PlayerProfile.StoragePath==ProfilePath;
-        public static bool Available(GameSession owner)=>PrivateBetaProductRoot.Active&&SinglePlayerBeta.OwnsSession&&owner&&owner.BootReady&&owner.Menu&&!owner.Network.Active&&!owner.IsRenting&&!LocationLoading.Busy;
+        public static bool CanSave(GameSession owner)=>!Active||!returning&&devProfile!=null&&ReferenceEquals(owner?.Profile,devProfile)&&PlayerProfile.StoragePath==ProfilePath;
+        public static bool Available(GameSession owner)=>SinglePlayerBeta.Enabled&&SinglePlayerBeta.OwnsSession&&owner&&owner.BootReady&&owner.Menu&&(owner.Profile.developerMenuEnabled||RequestedPrivateTools)&&!owner.Network.Active&&!owner.IsRenting&&!LocationLoading.Busy;
+        static bool RequestedPrivateTools=>DeveloperTrackMenu.Requested&&PrivateBetaProductRoot.Active;
         static string UnderData(string path)
         {
             string root=Path.GetFullPath(SinglePlayerBeta.DataRoot).TrimEnd(Path.DirectorySeparatorChar)+Path.DirectorySeparatorChar,p=Path.GetFullPath(path);
-            if(!p.StartsWith(root,StringComparison.Ordinal))throw new InvalidOperationException("Developer track storage must remain inside this isolated candidate profile");
+            if(!p.StartsWith(root,StringComparison.Ordinal))throw new InvalidOperationException("Developer storage must remain inside the owned beta data folder");
             for(var d=new DirectoryInfo(Path.GetDirectoryName(p));d!=null&&d.FullName.StartsWith(root,StringComparison.Ordinal);d=d.Parent)if(d.Exists&&(d.Attributes&FileAttributes.ReparsePoint)!=0)throw new IOException("Developer track storage cannot use symbolic links");return p;
         }
         internal static string RequirePrivateChild(string path)=>UnderData(path);
@@ -72,18 +73,19 @@ namespace EarthUnscripted
         }
         public static bool Enter(GameSession owner,DeveloperTrackRequest request)
         {
+            bool beganScope=false;
             try
             {
-                request.Validate();if(Active||!Available(owner)||owner.Car.AbsoluteSpeed>.5f||owner.Run.Active||owner.Wanted>0||owner.Racing.HasPendingLap)throw new InvalidOperationException("Pause a stopped local car outside a challenge before opening the developer track");
-                var loan=request.Loan();if(request.driverName=="Stig")ReadPackaged("stig-starting-knowledge.json",SeedHash);
+                request.Validate();if(Active||DeveloperRoadSession.Active||DeveloperLoanScope.Active||!Available(owner)||owner.Car.AbsoluteSpeed>.5f||owner.Run.Active||owner.Wanted>0||owner.Racing.HasPendingLap)throw new InvalidOperationException("Pause a stopped local car outside a challenge before opening the developer track");
+                var loan=request.Loan();
                 if(!owner.TrySave())throw new IOException("The current career could not be saved");originalPath=UnderData(PlayerProfile.StoragePath);originalHash=Hash(File.ReadAllBytes(originalPath));originalRegion=owner.Profile.region;returnPosition=owner.Car.Body.position;returnRotation=owner.Car.Body.rotation;
-                RunFolder=UnderData(Path.Combine(SinglePlayerBeta.DataRoot,"DeveloperTrack","Runs",Guid.NewGuid().ToString("N"),"receipt.json"));RunFolder=Path.GetDirectoryName(RunFolder);Directory.CreateDirectory(RunFolder);
+                RunFolder=DeveloperLoanScope.Begin(owner);beganScope=true;
                 ProfilePath=Path.Combine(RunFolder,"profile.json");if(File.Exists(ProfilePath))throw new IOException("Fresh developer profile required");var profile=CreateLoanProfile(owner.Profile,request);
                 var prior=PlayerProfile.StorageOverride;try{PlayerProfile.StorageOverride=ProfilePath;Selection=DeveloperCircuitCatalogue.Prepare(request.circuitId);profile.region=Selection.RegionId;if(!profile.Save())throw new IOException("Developer profile could not be saved");}finally{PlayerProfile.StorageOverride=prior;}
                 File.WriteAllText(Path.Combine(RunFolder,"entry.json"),new JObject{["kind"]="private-developer-track-loan",["originalProfileSha256"]=originalHash,["originalProfilePath"]=originalPath,["temporaryProfilePath"]=ProfilePath,["request"]=JObject.FromObject(request),["routeFingerprint"]=Selection.RouteHash,["circuitName"]=Selection.Name,["circuitStatus"]=Selection.Status,["sourceCatalogueMetadata"]=DeveloperCircuitCatalogue.Metadata(request.circuitId),["careerOwnershipGranted"]=false,["qualification"]="Main-only OSM/ALS 12m developer proxy; approximate main sectors and10synthetic subdivisions, not surveyed official timing"}.ToString());
                 Request=request;returning=false;devProfile=null;PlayerProfile.StorageOverride=ProfilePath;GameSession.AutoStartCircuit=false;Status="Opening developer track";Time.timeScale=1;LocationLoading.Open(Selection.Name);return true;
             }
-            catch(Exception error){Status=error.Message;owner?.Notify("Developer track: "+Status);return false;}
+            catch(Exception error){if(beganScope&&!Active)DeveloperLoanScope.Complete();Status=error.Message;owner?.Notify("Developer track: "+Status);return false;}
         }
         public static void Bind(GameSession owner)
         {if(!Active||returning||PlayerProfile.StoragePath!=ProfilePath||owner.Profile.region!=Selection.RegionId||RacingDriverV2.Fingerprint(owner.World.Route)!=Selection.RouteHash)throw new InvalidOperationException("Developer boot identity mismatch");devProfile=owner.Profile;}
@@ -91,7 +93,7 @@ namespace EarthUnscripted
         {
             if(!Active)return;owner?.GetComponent<DeveloperTrackRun>()?.Stop("Returned to the main game");
             if(originalPath==null||!File.Exists(originalPath)){Status="Original career file is unavailable; retained developer session without overwrite";owner?.SetMenu(true);return;}returnExactPose=Hash(File.ReadAllBytes(originalPath))==originalHash;
-            returning=true;PlayerProfile.StorageOverride=originalPath;GameSession.AutoStartCircuit=false;Time.timeScale=1;if(LocationLoading.Busy)LocationLoading.Retry();else LocationLoading.Open(originalRegion);Status="Returning to the preserved main-game car";
+            returning=true;DeveloperLoanScope.ReturnToCareer();PlayerProfile.StorageOverride=originalPath;GameSession.AutoStartCircuit=false;Time.timeScale=1;if(LocationLoading.Busy)LocationLoading.Retry();else LocationLoading.Open(originalRegion);Status="Returning to the preserved main-game car";
         }
         public static void RecordFailure(string message)
         {
@@ -101,7 +103,7 @@ namespace EarthUnscripted
         public static void PollBoot(GameSession owner)
         {
             if(!Active||!owner||!owner.BootReady||LocationLoading.Busy)return;
-            if(returning){if(PlayerProfile.StoragePath!=originalPath||ReferenceEquals(owner.Profile,devProfile))return;if(returnExactPose&&!owner.Car.TryInitializeSupportedRest(returnPosition,returnRotation,out var why,out _))owner.Notify("Returned to saved location; exact stopped pose could not be restored: "+why);Request=null;devProfile=null;ProfilePath=null;returning=false;Status="Main-game career and car restored";return;}
+            if(returning){if(PlayerProfile.StoragePath!=originalPath||ReferenceEquals(owner.Profile,devProfile))return;if(returnExactPose&&!owner.Car.TryInitializeSupportedRest(returnPosition,returnRotation,out var why,out _))owner.Notify("Returned to saved location; exact stopped pose could not be restored: "+why);Request=null;devProfile=null;ProfilePath=null;returning=false;DeveloperLoanScope.Complete();if(!owner.Menu)owner.SetMenu(true);DeveloperTrackMenu.Reopen(owner);Status="Career restored · returned to Developer Tools";return;}
             if(devProfile==null){Bind(owner);owner.gameObject.AddComponent<DeveloperTrackRun>().Begin(owner,Request);}
         }
     }

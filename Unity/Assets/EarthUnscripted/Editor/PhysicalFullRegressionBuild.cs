@@ -20,7 +20,7 @@ public static class PhysicalFullRegressionBuild {
    phase="actual physical persistence and adaptive API";PhysicalPersistenceVerification.Run();
    typeof(PhysicalIntegrationQaBuild).GetMethod("AdaptiveLifecycle",BindingFlags.NonPublic|BindingFlags.Static).Invoke(null,null);
    phase="original full Beta10 regression";Beta10Verification.Run();
-   phase="extra physical contact and Stig numeric gates";TyreContactFrameVerification.Run();QaProjectionSwitchVerification.Run();StigAdaptiveVerification.Run();
+   phase="extra physical contact and Stig numeric gates";TyreContactFrameVerification.Run();QaProjectionSwitchVerification.Run();FredDriverRetirementVerification.Run();
    Debug.Log("PHYSICAL FULL ORIGINAL BETA10 REGRESSION COMPLETE — starting private Standard/HD build pair");
    if(Array.IndexOf(args,"-earthPhysicalRegressionOnly")>=0){phase="full original regression complete; no build requested";Debug.Log("FULL ORIGINAL REGRESSION ONLY PASS — no Standard/HD build claimed");EditorApplication.Exit(0);return;}
    phase="original SharedBetaBuild pair";SharedBetaBuild.BuildPair();

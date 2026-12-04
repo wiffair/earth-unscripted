@@ -17,7 +17,7 @@ namespace EarthUnscripted
         public void Draw(GameSession session,Action back)
         {
             if(title==null){title=new GUIStyle(GUI.skin.label){fontSize=25,fontStyle=FontStyle.Bold};body=new GUIStyle(GUI.skin.label){fontSize=16,wordWrap=true,richText=false};small=new GUIStyle(body){fontSize=14};title.normal.textColor=body.normal.textColor=small.normal.textColor=Color.white;var asset=Resources.Load<TextAsset>("Notices/DataCredits");notices=asset?asset.text:"Data notices unavailable in this build";}
-            var old=GUI.color;GUI.color=new Color(.035f,.055f,.07f,.99f);GUI.DrawTexture(new Rect(35,240,1370,620),Texture2D.whiteTexture);GUI.color=old;
+            InterfaceTheme.Card(new Rect(35,240,1370,620));
             GUI.Label(new Rect(65,265,1250,40),"DATA CREDITS & LICENCES",title);
             string area=session.World.Route.Region?.attribution??"Original fictional county";
             if(session.World.AutomaticWorld?.Renderer)area+="\n\nGROUND APPEARANCE\n"+session.World.AutomaticWorld.Renderer.GroundAppearanceSource+"\nNASA GIBS / ESDIS imagery acknowledgement. https://nasa-gibs.github.io/gibs-api-docs/\nApproximate annual land cover: barren combines sand, soil and rock; permanent snow/ice is independent of current weather. Elevation and tyre physics use separate sources.";

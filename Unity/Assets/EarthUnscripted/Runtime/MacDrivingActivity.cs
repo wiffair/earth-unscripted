@@ -53,7 +53,7 @@ namespace EarthUnscripted
             if(!session)session=FindFirstObjectByType<GameSession>();
             // Each explicitly selected benchmark opens a fresh player. Request
             // activation once; never reclaim focus if the user switches away.
-            if(!benchmarkFocusRequested&&BenchmarkDrives.Active&&session&&session.BootReady&&!session.Menu)
+            if(!benchmarkFocusRequested&&session&&session.BootReady&&(BenchmarkDrives.Active&&!session.Menu||DeveloperTrackMenu.Requested&&session.Menu))
             {benchmarkFocusRequested=true;try{RequestBenchmarkActivation();}catch(DllNotFoundException){}catch(EntryPointNotFoundException){}}
             if(unavailable)return;
             bool wanted=session && (!session.BootReady || session.PreparingStart || !session.Menu);

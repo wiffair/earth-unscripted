@@ -5,19 +5,20 @@ using UnityEngine;
 using EarthUnscripted.RoadStudy;
 namespace EarthUnscripted
 {
-    // Open-road adaptation of the same Stig90 profile/general car feel. Ordinary inputs only.
+    // Shared ordinary road-control adapter for Fred and the fixed instructor.
+    // Historical type name is retained for internal callers; Stig/Bert training branches are removed.
     public sealed class StigRoadDriverV2
     {
-        FredDriverMind fredMind;JObject fredUnderstanding;Vector3 fredVelocity;bool fredHaveVelocity;double fredLastSave,fredLastObserve;float fredSource;double fredEnvironmentAt;
+        string namedDriverName="Fred";bool namedLearningAllowed=true;FredDriverMind fredMind;JObject fredUnderstanding;Vector3 fredVelocity;bool fredHaveVelocity;double fredLastSave,fredLastObserve;float fredSource;double fredEnvironmentAt;
         struct FredSense {public double At;public float Dt,Speed,Lat,Long,Beta,Yaw,Wanted,Spin,Downforce;public int Contacts;public bool Braking,Usable;}
         readonly System.Collections.Generic.Queue<FredSense> fredSenses=new System.Collections.Generic.Queue<FredSense>();
         public double DriverSkill=>fredMind!=null?fredMind.Skill:policy.Profile.Skill;
         public RoadOvertakeKnowledge OvertakingKnowledge=>fredMind?.Overtaking;
         public JObject FredDiagnostic=>fredMind==null?null:new JObject{["recipe"]="fred-open-road-adapter-v1",["skill"]=fredMind.Skill,["overtaking"]=fredMind.Overtaking.Export(),["roadCrashCount"]=fredMind.RoadCrashCount,["roadCrashReward"]=fredMind.RoadCrashReward,["naturalAbility"]=fredMind.NaturalAbility,["conditions"]=fredMind.ConditionsSummary,["savedLearningSeconds"]=fredLastSave,["scope"]="Fred portable experiential mind and own route learning; shared ordinary road steering/pedal adapter"};
         public bool RecordRoadCrash(GameSession session,string incidentId)
-        {if(developer!=null&&(!developer.learning||developer.instructor))return false;if(fredMind==null)return true;bool changed=fredMind.RecordRoadCrash(incidentId);if(changed)SaveFredMind(session);return changed;}
+        {if(!namedLearningAllowed||developer!=null&&(!developer.learning||developer.instructor))return false;if(fredMind==null)return true;bool changed=fredMind.RecordRoadCrash(incidentId);if(changed)SaveFredMind(session);return changed;}
         public void SaveFredMind(GameSession session)
-        {if(fredMind==null||developer!=null&&!developer.learning)return;fredUnderstanding["experientialDriverV1"]=fredMind.Export(false);fredUnderstanding["skill"]=fredMind.Skill;NamedDriverExperience.SaveUnderstanding("Fred",session.Car,fredUnderstanding,new JObject{["kind"]="open-road-learning",["station"]=fredSource,["adapter"]="fred-open-road-adapter-v1",["conditions"]=fredMind.ConditionsSummary});fredLastSave=clock;}
+        {if(fredMind==null||!namedLearningAllowed)return;fredUnderstanding["experientialDriverV1"]=fredMind.Export(false);fredUnderstanding["skill"]=fredMind.Skill;fredUnderstanding["naturalAbility"]=fredMind.NaturalAbility;NamedDriverExperience.SaveUnderstanding(namedDriverName,session.Car,fredUnderstanding,new JObject{["kind"]="open-road-learning",["station"]=fredSource,["adapter"]="fred-open-road-adapter-v1",["conditions"]=fredMind.ConditionsSummary});fredLastSave=clock;}
         readonly StigContactTraction contactTraction=new StigContactTraction();float blockedSlipSeconds;
         public float LastAvailableTarget,LastDriverPoweredSlip;public int LastContacts;
         public bool TakeupNeedsRetry=>Takeup.Failed||blockedSlipSeconds>=4;
@@ -26,10 +27,10 @@ namespace EarthUnscripted
         public StigRoadTrafficSafety TrafficSafety {get;}=new StigRoadTrafficSafety();
         public StigRoadControlSafety ControlSafety=>controlSafety;
         readonly Light[] vehicleLights;
-        readonly float vehicleWheelbase;StigRoadPolicy policy;StigRoadKnowledgeSeed seed;readonly DeveloperRoadRequest developer;JObject developerReceipt;double clock;
+        readonly float vehicleWheelbase;StigRoadPolicy policy;readonly DeveloperRoadRequest developer;JObject developerReceipt;double clock;
         public readonly string InitialPhysicalIdentity;
         public StigRoadPolicy.Command LastCommand{get;private set;}public float LastHeading,LastLineError,LastCurvature,LastSideslip;public Vector3 LastAim;
-        public JObject Receipt=>developerReceipt!=null?(JObject)developerReceipt.DeepClone():new JObject{["seed"]=seed.Receipt.DeepClone(),["physicalIdentity"]=InitialPhysicalIdentity,["sourceControlAdapter"]=StigNativeRoadControls.AdapterIdentity,["retainedLearningEnabled"]=false,["trafficControlPolicy"]=ComparableRoadStudy.TrafficControlIdentity,["controlScope"]="Open route uses real admitted lane points, current physical capabilities and ordinary DriverInput. No Rigidbody/force/pose writes. Mapped signal/priority compliance follows the explicit recorded study policy; physical safety is active, retained strategy/ability are fixed."};
+        public JObject Receipt => developerReceipt != null ? (JObject)developerReceipt.DeepClone() : throw new InvalidOperationException("Road driver is not initialized");
         public static string WeatherIdentity(GameSession s)=>s.Weather+"|"+s.Conditions.SurfaceTemperature.ToString("R",CultureInfo.InvariantCulture)+"|"+s.Car.SurfaceWetness.ToString("R",CultureInfo.InvariantCulture)+"|"+s.Car.SurfaceIce.ToString("R",CultureInfo.InvariantCulture)+"|"+s.Car.SurfaceFrost.ToString("R",CultureInfo.InvariantCulture)+"|"+s.Car.SurfaceSnow.ToString("R",CultureInfo.InvariantCulture);
         public StigRoadDriverV2(GameSession session,byte[] seedBytes,string seedSha)
         {
@@ -40,18 +41,18 @@ namespace EarthUnscripted
         }
         void InitializeNamed(GameSession session,string name,byte[] seedBytes=null,string seedSha=null)
         {
-            if(name=="Fred") {                fredUnderstanding=NamedDriverExperience.LoadUnderstanding("Fred",session.Car);if(fredUnderstanding==null){var fresh=new RacingDriverV2();fresh.EnableExperientialDriver();fredUnderstanding=fresh.ExportPortableUnderstanding();}
-                fredMind=FredDriverMind.Restore((JObject)fredUnderstanding["experientialDriverV1"]);fredMind.ObserveEnvironment(session.Car.ReadFredEnvironment());
+            NamedDriverExperience.Validate(name);namedDriverName=name;var definition=NamedDriverRegistry.Get(name);namedLearningAllowed=!definition.Frozen&&(developer==null||developer.learning);
+            {                fredUnderstanding=NamedDriverExperience.LoadUnderstanding(name,session.Car);if(fredUnderstanding==null){var fresh=new RacingDriverV2();fresh.EnableExperientialDriver();fredUnderstanding=fresh.ExportPortableUnderstanding();}
+                fredMind=FredDriverMind.Restore((JObject)fredUnderstanding["experientialDriverV1"]).ApplyDefinition(definition);fredMind.ObserveEnvironment(session.Car.ReadFredEnvironment());
                 policy=new StigRoadPolicy((double)fredUnderstanding["brakeGain"],(double)fredUnderstanding["yawResponseGain"],1,.9,fredMind.Response);
-                developerReceipt=new JObject{["driverName"]="Fred",["skill"]=fredMind.Skill,["naturalAbility"]=fredMind.NaturalAbility,["sameDriverGeneralUnderstandingLoaded"]=true,["packagedStigSeedApplied"]=false,["routeSpecificMemoryCopied"]=false,["physicalIdentity"]=InitialPhysicalIdentity,["sourceControlAdapter"]="fred-open-road-adapter-v1",["scope"]="Fred experiential mind and persistent road learning through shared ordinary road controls"};
-            }else if(name=="Bert") {                var general=NamedDriverExperience.LoadUnderstanding(name,session.Car);var cap=session.Car.CapturePhysicalCapability();double brake=general!=null?(double)general["brakeGain"]:Math.Max(8,Math.Min(30,cap.BrakeForcePerUnitNewtons/session.Car.Body.mass)),yaw=general!=null?(double)general["yawResponseGain"]:1;
-                policy=new StigRoadPolicy(brake,yaw,1,.9);developerReceipt=new JObject{["driverName"]=name,["skill"]=.9,["naturalAbility"]=.9,["sameDriverGeneralUnderstandingLoaded"]=general!=null,["packagedStigSeedApplied"]=false,["routeSpecificMemoryCopied"]=false,["physicalIdentity"]=InitialPhysicalIdentity,["sourceControlAdapter"]=StigNativeRoadControls.AdapterIdentity};
-            }else {if(seedBytes==null)throw new ArgumentException("Stig seed required");seed=new StigRoadKnowledgeSeed(seedBytes,seedSha,InitialPhysicalIdentity,WeatherIdentity(session));policy=new StigRoadPolicy(seed.BrakeFeel,seed.YawFeel,seed.SpeedUse);}
+                developerReceipt=new JObject{["driverName"]=name,["skill"]=fredMind.Skill,["naturalAbility"]=fredMind.NaturalAbility,["sameDriverGeneralUnderstandingLoaded"]=true,["packagedStigSeedApplied"]=false,["routeSpecificMemoryCopied"]=false,["physicalIdentity"]=InitialPhysicalIdentity,["sourceControlAdapter"]="fred-open-road-adapter-v1",["scope"]="Fred experiential mind and persistent road learning through shared ordinary road controls"};
+            }
+
         }
         // This explicit private developer path uses the selected ACTUAL physical car.
         // Its general-response transfer is qualified; track-specific corner policy is never relabelled.
         public static StigRoadDriverV2 CreateDeveloper(GameSession session,JObject retainedCheckpoint,DeveloperRoadRequest request)
-        {if(request==null||request.navigationRoute||!DeveloperRoadSession.IsActiveOwner(session)||!PrivateBetaProductRoot.Active)throw new InvalidOperationException("Admitted developer road owner required");return new StigRoadDriverV2(session,retainedCheckpoint,request);}
+        {if(request==null||request.navigationRoute||!DeveloperRoadSession.IsActiveOwner(session)||!DeveloperLoanScope.Authorized)throw new InvalidOperationException("Admitted developer road owner required");return new StigRoadDriverV2(session,retainedCheckpoint,request);}
         // Generic navigation auto-drive uses the actual ordinary main owner, outside either developer loan runner.
         public static StigRoadDriverV2 CreateAutodrive(GameSession session,JObject retainedCheckpoint,DeveloperRoadRequest request)
         {
@@ -68,17 +69,13 @@ namespace EarthUnscripted
                 var cap=session.Car.CapturePhysicalCapability();double brake=Math.Max(8,Math.Min(30,cap.BrakeForcePerUnitNewtons/session.Car.Body.mass));policy=new StigRoadPolicy(brake,1,1,.95);
                 receipt=new JObject{["role"]="InstructorReference",["ability"]=.95,["retainedLearningEnabled"]=false,["retainedCheckpointApplied"]=false,["strategy"]="Fixed actual-car mechanical starting response; no calibration or experiment promotion"};
             }
-            else if(request.driverName!="Stig")
-            {
-                InitializeNamed(session,request.driverName);receipt=(JObject)developerReceipt.DeepClone();receipt["role"]="Learner";receipt["ability"]=policy.Profile.NaturalAbility;receipt["learningEnabled"]=request.learning;
-            }
             else
             {
-                if(retainedCheckpoint==null)throw new ArgumentException("Full retained Stig checkpoint required");
-                // Existing strict road-seed validator verifies original checksum/profile and a NEW explicit context envelope.
-                var condition=JObject.FromObject(session.Car.SnapshotPhysicalState());var envelope=new JObject{["schema"]=1,["kind"]="developer-qualified-general-feel-road-seed",["vehicleSetupIdentity"]=InitialPhysicalIdentity,["weatherIdentity"]=WeatherIdentity(session),["initialPhysicalState"]=condition,["initialPhysicalStateSha256"]=StigRoadKnowledgeSeed.CanonicalHash(condition),["checkpoint"]=retainedCheckpoint.DeepClone()};var bytes=System.Text.Encoding.UTF8.GetBytes(envelope.ToString(Newtonsoft.Json.Formatting.None));
-                seed=StigRoadKnowledgeSeed.CreateDeveloperQualified(bytes,StigRoadKnowledgeSeed.Hash(bytes),InitialPhysicalIdentity,WeatherIdentity(session));policy=new StigRoadPolicy(seed.BrakeFeel,seed.YawFeel,seed.SpeedUse);
-                receipt=new JObject{["role"]="Learner",["ability"]=.9,["retainedStartingGeneralFeelApplied"]=true,["retainedKnowledgeChecksum"]=seed.KnowledgeChecksum,["originalCheckpointRetainedWhole"]=true,["retainedRoadStrategyPromotionEnabled"]=false,["transferQualification"]="Retained general brake/yaw feel is an explicit starting estimate on this selected car/setup/weather. It is not a measured calibration of another car or road context. Original track corner/history is retained unchanged and not applied to unrelated road corners; new attributable road traces are retained locally, no road experiment acceptance claimed."};
+                InitializeNamed(session, request.driverName);
+                receipt = (JObject)developerReceipt.DeepClone();
+                receipt["role"] = "Learner";
+                receipt["ability"] = policy.Profile.NaturalAbility;
+                receipt["learningEnabled"] = request.learning;
             }
             receipt["physicalSetupIdentity"]=InitialPhysicalIdentity;receipt["weatherIdentity"]=WeatherIdentity(session);receipt["parameters"]=JObject.FromObject(request);receipt["sourceControlAdapter"]=StigNativeRoadControls.AdapterIdentity;receipt["ordinaryPhysicalInputsOnly"]=true;developerReceipt=receipt;
         }
@@ -110,8 +107,8 @@ namespace EarthUnscripted
             var local=car.transform.InverseTransformPoint(aim);float angle=Mathf.Atan2(2*car.Metrics.Wheelbase*local.x,Mathf.Max(1,local.x*local.x+local.z*local.z));
             float steerLimit=car.DriverSteeringLimitDegrees(speed)*Mathf.Deg2Rad;
             float currentCap=developer!=null?developer.RoadCapMps(session.CurrentRoad?.kind):(float)StigRoadPolicy.RoadCapMps(session.CurrentRoad?.kind);
-            if(StigRoadPractice.HighSpeedTest)currentCap=100*.44704f;
-            if(StigRoadPractice.NoSpeedLimit)currentCap=StigRoadPractice.UncappedTarget;
+            if(RoadLearningContext.HighSpeedTest)currentCap=100*.44704f;
+            if(RoadLearningContext.NoSpeedLimit)currentCap=RoadLearningContext.UncappedTarget;
             if(session.CurrentRoad==null)currentCap=0;
             var intended=aim-car.Body.position;intended.y=0;if(intended.sqrMagnitude<.01f)intended=car.transform.forward;
             if(developer!=null){controlSafety.IgnoreTrafficSignalsOverride=!developer.obeyTrafficLights;controlSafety.IgnorePrioritySignsOverride=!developer.obeyPrioritySigns;if(developer.obeySpeedLimits)currentCap=Mathf.Min(currentCap,DeveloperRoadRequest.PostedTarget(session.CurrentRoad,intended));}
@@ -134,7 +131,7 @@ namespace EarthUnscripted
                 fredVelocity=velocity;fredHaveVelocity=true;fredLastObserve=Time.realtimeSinceStartupAsDouble;
                 var sourceRoute=ActiveRoute??BenchmarkEndurance.Guide;fredSource=sourceRoute!=null?sourceRoute.Closest(new Vector3(car.Body.position.x,0,car.Body.position.z),out _,out _):0;
                 fredSenses.Enqueue(new FredSense{At=clock,Dt=delta,Speed=speed,Lat=Vector3.Dot(acceleration,car.transform.right),Long=Vector3.Dot(acceleration,car.transform.forward),Beta=sideslip,Yaw=car.Body.angularVelocity.y,Wanted=speed*curvature,Spin=session.Input.Throttle>.1f&&session.Input.Brake<.05f?Mathf.Max(0,car.PhysicalLongitudinalSlip[0],car.PhysicalLongitudinalSlip[2]):0,Downforce=car.PhysicalDownforceCoefficient*speed*speed/car.Body.mass,Contacts=contacts,Braking=session.Input.Brake>.15f,Usable=usable});
-                while(fredSenses.Count>0&&fredSenses.Peek().At<=clock-policy.Profile.PerceptionDelaySeconds){var sensed=fredSenses.Dequeue();fredMind.Observe(sensed.At,sensed.Dt,fredSource,sensed.Speed,sensed.Lat,sensed.Long,sensed.Beta,sensed.Yaw,sensed.Wanted,sensed.Spin,sensed.Contacts,sensed.Braking,developer==null||developer.learning,sensed.Downforce,sensed.Usable);}
+                while(fredSenses.Count>0&&fredSenses.Peek().At<=clock-policy.Profile.PerceptionDelaySeconds){var sensed=fredSenses.Dequeue();fredMind.Observe(sensed.At,sensed.Dt,fredSource,sensed.Speed,sensed.Lat,sensed.Long,sensed.Beta,sensed.Yaw,sensed.Wanted,sensed.Spin,sensed.Contacts,sensed.Braking,namedLearningAllowed,sensed.Downforce,sensed.Usable);}
                 if(clock-fredLastSave>=30)SaveFredMind(session);
             }
             LastContacts=contacts;LastAvailableTarget=laneReady&&contacts>=3?live:0;

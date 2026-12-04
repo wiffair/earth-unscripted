@@ -58,7 +58,11 @@ namespace EarthUnscripted
             PhysicalStartRequested=Input.StartEngineHeld;
             float pedal=Input.ClutchPedal;
             bool clutchFinite=!float.IsNaN(pedal)&&!float.IsInfinity(pedal);
-            PhysicalClutchEngagement=mode==2?(clutchFinite?1-Mathf.Clamp01(pedal):0):PhysicalStartRequested?0:1;
+            // A menu-owned stop operates the clutch as well as the service
+            // brake. Leaving a manual clutch engaged would stall the engine
+            // immediately before applying the newly selected transmission mode.
+            // This is a physical open-clutch request, never a velocity reset.
+            PhysicalClutchEngagement=Input.ControlledStop?0:mode==2?(clutchFinite?1-Mathf.Clamp01(pedal):0):PhysicalStartRequested?0:1;
             if(mode==2&&!clutchFinite)physicalTransmissionRoutingIssue="Clutch input unavailable; clutch held open";
             if(mode==0)PhysicalRequestedGear=null;
             else

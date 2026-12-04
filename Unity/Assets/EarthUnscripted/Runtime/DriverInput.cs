@@ -9,6 +9,8 @@ namespace EarthUnscripted
     public sealed partial class DriverInput : MonoBehaviour
     {
         public float Steer,Throttle,Brake,Handbrake;
+        // Menu transitions use the ordinary vehicle service brake, never reverse power.
+        public bool ControlledStop { get; set; }
         public bool ParkingBrakePressed;public bool ParkingInputAllowed;
         public bool ParkingBrakeRequest {get;private set;}public int ParkingBrakeCommand {get;private set;}
         bool parkingWasDown,parkingArmed,radioDownCaptured,radioUpCaptured,radioNorthCaptured;
@@ -26,6 +28,7 @@ namespace EarthUnscripted
 #endif
         InputAction bindingAction;
         InputActionRebindingExtensions.RebindingOperation rebinding;
+        int bindingEndedFrame=-1;
         public float ReadAxis(string path)
         {
             if(string.IsNullOrWhiteSpace(path))return 0;
@@ -42,34 +45,48 @@ namespace EarthUnscripted
 #if UNITY_EDITOR
             if(VerificationInput){k=VerificationKeyboard;p=VerificationPad;}
 #endif
-            if (Calibrating && p?.buttonEast.wasPressedThisFrame == true) CancelBinding();
+            ControllerBindings.CurrentProfile=Profile;
+            bool Held(string action)=>ControllerBindings.Held(Profile,action,p);
+            bool Pressed(string action)=>ControllerBindings.Pressed(Profile,action,p);
+            float Value(string action)=>ControllerBindings.Value(Profile,action,p);
             bool setupMenu=DrivingUI.LiveEngineeringInput;
-            bool radio=p?.leftShoulder.isPressed==true&&Time.timeScale>0;
-            radioDownCaptured=p?.dpad.down.isPressed==true&&(radio||radioDownCaptured);
-            radioUpCaptured=p?.dpad.up.isPressed==true&&(radio||radioUpCaptured);
-            radioNorthCaptured=p?.buttonNorth.isPressed==true&&(radio||radioNorthCaptured);
-            bool parkingDown=k?.pKey.isPressed==true||!radioDownCaptured&&p?.dpad.down.isPressed==true;
+            bool radio=Held("radioModifier")&&Time.timeScale>0;
+            radioDownCaptured=Held("radioDown")&&(radio||radioDownCaptured);
+            radioUpCaptured=Held("radioUp")&&(radio||radioUpCaptured);
+            radioNorthCaptured=Held("radioPower")&&(radio||radioNorthCaptured);
+            bool parkingDown=k?.pKey.isPressed==true||!radioDownCaptured&&Held("parking");
             ParkingBrakePressed=ParkingInputAllowed&&!Calibrating&&!setupMenu&&parkingArmed&&parkingDown&&!parkingWasDown;
             if(!ParkingInputAllowed||Calibrating)parkingArmed=false;else if(!parkingDown)parkingArmed=true;parkingWasDown=parkingDown;
-            PausePressed=!setupMenu&&(k?.escapeKey.wasPressedThisFrame==true||p?.startButton.wasPressedThisFrame==true);
-            CameraPressed=k?.cKey.wasPressedThisFrame==true||p?.rightShoulder.wasPressedThisFrame==true;
-            ResetPressed=k?.rKey.wasPressedThisFrame==true||p?.selectButton.wasPressedThisFrame==true;
-            RepairPressed=k?.gKey.wasPressedThisFrame==true||!radioUpCaptured&&p?.dpad.up.wasPressedThisFrame==true;
-            ChallengePressed=k?.tKey.wasPressedThisFrame==true||p?.buttonWest.wasPressedThisFrame==true;
-            Horn=k?.hKey.isPressed==true||p?.buttonEast.isPressed==true;
-            LookBack=k?.bKey.isPressed==true||!radioNorthCaptured&&p?.buttonNorth.isPressed==true;
+            // InputSystem may finish/cancel a capture before this Update. The
+            // same Escape must not then navigate the underlying paused menu.
+            PausePressed=!ControlledStop&&!setupMenu&&Time.frameCount!=bindingEndedFrame&&(k?.escapeKey.wasPressedThisFrame==true||Pressed("pause"));
+            CameraPressed=k?.cKey.wasPressedThisFrame==true||Pressed("camera");
+            ResetPressed=k?.rKey.wasPressedThisFrame==true||Pressed("recover");
+            RepairPressed=k?.gKey.wasPressedThisFrame==true||!radioUpCaptured&&Pressed("repair");
+            ChallengePressed=k?.tKey.wasPressedThisFrame==true||Pressed("challenge");
+            Horn=k?.hKey.isPressed==true||Held("horn");
+            LookBack=k?.bKey.isPressed==true||!radioNorthCaptured&&Held("lookBack");
+            if(SelectedTransmissionMode!=0&&CameraPressed&&ControllerBindings.CameraSharesShiftControl(Profile))
+                CameraPressed=k?.cKey.wasPressedThisFrame==true;
             if(setupMenu){ParkingBrakePressed=CameraPressed=RepairPressed=ChallengePressed=Horn=LookBack=false;}
             float keyboardSteer=(k?.dKey.isPressed==true||!setupMenu&&k?.rightArrowKey.isPressed==true?1:0)-(k?.aKey.isPressed==true||!setupMenu&&k?.leftArrowKey.isPressed==true?1:0);
             float gas=k?.wKey.isPressed==true||!setupMenu&&k?.upArrowKey.isPressed==true?1:0;
             float brake=k?.sKey.isPressed==true||!setupMenu&&k?.downArrowKey.isPressed==true?1:0;
             Steer=keyboardSteer;Throttle=gas;Brake=brake;Handbrake=k?.spaceKey.isPressed==true?1:0;
             if(keyboardSteer!=0||gas>0||brake>0)DeviceName="Keyboard";
-            if(p!=null)
+            // Assignments may resolve to a joystick/wheel button or axis even
+            // when no Gamepad exists. Resolve the mapped controls independently;
+            // the separately enabled calibrated wheel path still takes priority.
+            float stick=DrivingMath.Deadzone(Value("steer"),.12f);
+            float mappedThrottle=Value("throttle"),mappedBrake=Value("brake");
+            if(Mathf.Abs(stick)>.01f||mappedThrottle>.02f||mappedBrake>.02f)
             {
-                float stick=DrivingMath.Deadzone(p.leftStick.x.ReadValue(),.12f);
-                if(Mathf.Abs(stick)>.01f||p.rightTrigger.ReadValue()>.02f||p.leftTrigger.ReadValue()>.02f){DeviceName=p.displayName;Steer=stick;}
-                Throttle=Mathf.Max(Throttle,p.rightTrigger.ReadValue());Brake=Mathf.Max(Brake,p.leftTrigger.ReadValue());if(!setupMenu)Handbrake=Mathf.Max(Handbrake,p.buttonSouth.ReadValue());
+                string activeAction=Mathf.Abs(stick)>.01f?"steer":mappedThrottle>.02f?"throttle":"brake";
+                DeviceName=ControllerBindings.DeviceFor(Profile,activeAction,p)?.displayName??"Controller";
+                Steer=stick;
             }
+            Throttle=Mathf.Max(Throttle,mappedThrottle);Brake=Mathf.Max(Brake,mappedBrake);
+            if(!setupMenu)Handbrake=Mathf.Max(Handbrake,Value("handbrake"));
             if(Profile!=null&&Profile.wheelEnabled&&WheelConnected&&!Calibrating)
             {
                 Steer=DrivingMath.Deadzone(DrivingMath.Steering(ReadAxis(Profile.steerPath),Profile.steerLeft,Profile.steerCentre,Profile.steerRight),.015f);
@@ -90,7 +107,13 @@ namespace EarthUnscripted
                 .OnCancel(op=>{CancelBinding();complete?.Invoke();});
             rebinding.Start();
         }
-        public void CancelBinding(){var old=rebinding;rebinding=null;old?.Dispose();bindingAction?.Dispose();bindingAction=null;}
+        public void CancelBinding()
+        {
+            var old=rebinding;
+            if (old!=null) bindingEndedFrame=Time.frameCount;
+            rebinding=null;
+            old?.Dispose();bindingAction?.Dispose();bindingAction=null;
+        }
         void OnDisable(){ParkingBrakePressed=false;ParkingInputAllowed=parkingArmed=false;CancelBinding();}
     }
 }
