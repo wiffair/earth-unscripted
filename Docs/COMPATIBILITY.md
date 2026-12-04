@@ -27,6 +27,7 @@ Standard and HD store their shared career under its `BetaData` folder.
 | Vehicle | `.eucar` | `EarthUnscriptedVehiclePack` | Hekla Formula Offroad 2.0.0 |
 | Radio | `.euradio` | `EarthUnscriptedRadioPack` | Iron & Ash 2.0.0; Two Stations 3.0.0 |
 | World | `.euworld` | `EarthUnscriptedWorldPack` | Format available for new packs |
+| Driver | `.eudriver` | `EarthUnscriptedDriverPack` | Format 1.0; Fred-compatible knowledge |
 
 These are versioned ZIP containers. The importers validate their manifests and
 payloads; renaming an old archive's extension is insufficient. The converted
