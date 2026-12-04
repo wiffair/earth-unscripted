@@ -73,12 +73,16 @@ links. Revisit that page if these choices change.
 
 ## Promote a game release
 
-Run this only after the players and their release checks are approved:
+The current game release is [Beta 35](https://github.com/wiffair/earth-unscripted/releases/tag/v0.24.1-beta.35).
+The public [download page](https://earthunscripted.com/download) uses the same
+verified catalogue as the stable platform links below.
+
+Run this only after both platform packages and their release checks pass:
 
 ```sh
-node tools/promote-release.mjs --tag v0.24.0-beta.6
-npm test
-npm run check
+node tools/promote-release.mjs --tag v0.24.1-beta.35
+# Copy the reviewed publisher-signed envelope to data/install-beta.json.
+npm run verify
 ```
 
 The GitHub CLI must be authenticated locally. Set `GH_BINARY` if it is not on
@@ -87,6 +91,12 @@ archives and their GitHub SHA-256 digests, and compares those digests with the
 release's checksum file. Review and commit the resulting catalogue, then deploy.
 It never selects GitHub's generic “latest release”: the newest release may be a
 car or radio pack.
+
+Promotion prepares the manual catalogue. The signed installer envelope must match
+its exact platform filenames, sizes, hashes and URLs. Follow
+[update operations](../Docs/UPDATES.md) to sign it with the existing publisher key
+outside the checkout. `npm run verify` checks both documents against the client
+trust key before building the pages. Never publish mismatched feeds.
 
 `data/beta.json` is the single source for the displayed version, file sizes,
 checksums, stable download redirects and discovery feed. Production paths:

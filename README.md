@@ -11,9 +11,14 @@ traffic along the way.
 
 ## Play the beta
 
-**Current release: Beta 34 (0.24.1-beta.34).**
+**Current release: [Beta 35 (0.24.1-beta.35)](https://github.com/wiffair/earth-unscripted/releases/tag/v0.24.1-beta.35).**
 
-This beta improves worldwide loading, terrain selection and bounded road closures.
+This beta reorganises the menus, brings all controller setup under Settings →
+Controllers and adds full-screen Developer Tools in the current game. Developer
+Tools keeps its enabled setting across restarts and returns there after test runs.
+Named drivers can clone knowledge, freeze or resume learning, and exchange driver
+packs. Circuit lists are alphabetic with stable selection.
+
 Some complex roads remain unavailable; the loading screen and exported map report
 identify them. See [release status](Docs/RELEASE_STATUS.md) for verified scope and open incidents.
 

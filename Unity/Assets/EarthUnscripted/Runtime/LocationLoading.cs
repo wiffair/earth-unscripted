@@ -31,13 +31,15 @@ namespace EarthUnscripted
         void Update()
         {
             var session = FindAnyObjectByType<GameSession>();
+            if (DeveloperTrackMenu.HandlesFailure(session)) { controller.Suspend(); return; }
             if(session && session.ChoosingFailedLocation)return;
             if(!session||!session.BootReady)GameSession.LoadingRenderBudget(!string.IsNullOrEmpty(loadFailure)||(session&&session.BootFailed));
+            controller.Profile = session ? session.Profile : null;
             controller.Update(session && !session.BootReady, () => { if (session && !session.BootFailed) session.CancelBoot(); });
         }
         void OnGUI()
         {
-            var choosing=FindAnyObjectByType<GameSession>();if(choosing&&choosing.ChoosingFailedLocation)return;
+            var choosing=FindAnyObjectByType<GameSession>();if(choosing&&(choosing.ChoosingFailedLocation||DeveloperTrackMenu.HandlesFailure(choosing)))return;
             GUI.depth=-1000;
             GUI.color=Color.white;
             var session=FindAnyObjectByType<GameSession>();

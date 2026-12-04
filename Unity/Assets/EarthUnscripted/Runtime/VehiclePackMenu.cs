@@ -100,7 +100,7 @@ namespace EarthUnscripted
                 heading.normal.textColor = body.normal.textColor = small.normal.textColor = Color.white;
             }
             if (controllerBrowser.IsOpen) { controllerBrowser.Draw(path => { archivePath = path; ImportArchive(path); }); return; }
-            GUI.Box(new Rect(35, 240, 1370, 620), GUIContent.none);
+            InterfaceTheme.Card(new Rect(35, 240, 1370, 620));
             GUI.Label(new Rect(65, 260, 1250, 35), "CAR PACKS · IMPORT & SELECT", heading);
             GUI.Label(new Rect(65, 305, 1250, 48), "Add cars alongside the built-in collection. Packs have their own versions; updates keep your owned car and upgrades.", body);
             bool oldEnabled = GUI.enabled;
@@ -138,7 +138,7 @@ namespace EarthUnscripted
             if (ControllerMenuGUI.Button(new Rect(65, 800, 175, 37), "BACK", button)) back();
             var roadCar = session.Profile.garage.cars.Find(c => string.IsNullOrEmpty(c.packVehicleId) && c.model < ImportedVehicleCatalogue.BuiltInCount);
             if (roadCar != null && ControllerMenuGUI.Button(new Rect(265, 800, 300, 37), "USE OWNED ROAD CAR", button)) session.SelectPackVehicle(roadCar.model);
-            GUI.Label(new Rect(595, 796, 730, 50), "Swap while stopped in free drive; Harbor Auto is not required. All owned cars are also in Cars & Garage → My Garage.", small);
+            GUI.Label(new Rect(595, 796, 730, 50), "Swap while stopped in free drive; Harbor Auto is not required. All owned cars are also in Garage / My garage & upgrades.", small);
         }
         public void Dispose()
         {

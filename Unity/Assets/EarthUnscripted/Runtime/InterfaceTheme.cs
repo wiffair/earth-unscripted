@@ -4,7 +4,7 @@ namespace EarthUnscripted
     public static class InterfaceTheme
     {
         static Font font,displayFont;static bool fontInitialized,displayFontInitialized;static Texture2D normal,hover,active,primary,panel,disc;static GUISkin skin;
-        static GUIStyle card;
+        static GUIStyle card,focusFrame;
         public static readonly Color Navy = new Color(.025f,.053f,.08f);
         public static readonly Color Paper = new Color(.96f,.94f,.87f);
         public static readonly Color Gold = new Color(.94f,.72f,.39f);
@@ -19,6 +19,27 @@ namespace EarthUnscripted
         public static void Card(Rect bounds,float opacity=1)
         {
             Apply();var previous=GUI.color;GUI.color=new Color(1,1,1,opacity);GUI.Box(bounds,GUIContent.none,card);GUI.color=previous;
+        }
+        /// <summary>
+        /// Paint a transparent gold border without allocating a control ID.
+        /// Focus is decoration, and Register calls it on repaint only. GUI.Box
+        /// would change the ID sequence between layout and repaint passes.
+        /// Unity reference: https://github.com/Unity-Technologies/UnityCsReference/blob/master/Modules/IMGUI/GUI.cs
+        /// </summary>
+        public static void FocusFrame(Rect bounds)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            if(focusFrame==null)
+            {
+                const int size=16,edge=2;var pixels=new Color[size*size];
+                for(int y=0;y<size;y++)for(int x=0;x<size;x++)
+                    pixels[y*size+x]=x<edge||y<edge||x>=size-edge||y>=size-edge?Gold.linear:Color.clear;
+                var texture=new Texture2D(size,size,TextureFormat.RGBA32,false){filterMode=FilterMode.Point};
+                texture.SetPixels(pixels);texture.Apply(false,true);
+                focusFrame=new GUIStyle{border=new RectOffset(edge,edge,edge,edge)};
+                focusFrame.normal.background=texture;
+            }
+            focusFrame.Draw(bounds,GUIContent.none,false,false,false,false);
         }
         public static void Disc(Rect bounds,Color colour)
         {
@@ -102,7 +123,15 @@ namespace EarthUnscripted
                     foreach(var state in new[]{style.normal,style.hover,style.active,style.focused,style.onNormal,style.onHover,style.onActive,style.onFocused})state.textColor=Paper;
                     style.border=new RectOffset(8,8,8,8);style.clipping=TextClipping.Clip;
                 }
-                skin.button.fontSize=16;skin.button.padding=new RectOffset(15,15,6,6);skin.textField.fontSize=17;skin.textField.padding=new RectOffset(10,10,7,7);skin.label.font=Font;skin.label.normal.textColor=Paper;
+                skin.button.onNormal.background=primary;skin.button.onHover.background=primary;skin.button.onActive.background=primary;skin.button.onFocused.background=primary;
+                foreach(var state in new[]{skin.button.onNormal,skin.button.onHover,skin.button.onActive,skin.button.onFocused})state.textColor=Navy;
+                skin.button.fontSize=16;skin.button.padding=new RectOffset(15,15,6,6);skin.textField.fontSize=17;skin.textField.padding=new RectOffset(10,10,7,7);skin.label.font=Font;skin.label.fontSize=16;skin.label.normal.textColor=Paper;
+                // Containers need a quieter surface than interactive controls.
+                // Sharing the button texture made resolution/map actions appear
+                // as unbounded text on an identical background.
+                foreach (var state in new[] { skin.box.normal, skin.box.hover, skin.box.active, skin.box.focused,
+                    skin.box.onNormal, skin.box.onHover, skin.box.onActive, skin.box.onFocused })
+                    state.background = panel;
                 card=new GUIStyle(skin.box);foreach(var state in new[]{card.normal,card.hover,card.active,card.focused,card.onNormal,card.onHover,card.onActive,card.onFocused})state.background=panel;
                 skin.horizontalSlider.normal.background=Tile(new Color(.24f,.32f,.37f));skin.horizontalSlider.fixedHeight=5;skin.horizontalSlider.margin=new RectOffset(0,0,9,9);
                 skin.horizontalSliderThumb.normal.background=primary;skin.horizontalSliderThumb.hover.background=primary;skin.horizontalSliderThumb.active.background=primary;skin.horizontalSliderThumb.fixedWidth=14;skin.horizontalSliderThumb.fixedHeight=20;

@@ -1,37 +1,38 @@
-# Earth Unscripted Beta 34 — worldwide loading
+# Earth Unscripted Beta 35 — menus and Developer Tools
 
-Version **0.24.1-beta.34**, published candidate derived from worldwide-loading candidate 57. Both Standard (SD) and HD are included in each Mac and Windows download.
+Download [Beta 35](https://github.com/wiffair/earth-unscripted/releases/tag/v0.24.1-beta.35) for Apple silicon Mac or Windows x64. Both downloads contain Standard and HD.
 
-## Global repairs
+## What changed
 
-- Terrain acquisition encloses downstream road widths, interpolation, tunnel probes and transformed sample bounds. Missing coverage still fails validation.
-- Structural contact ownership, walking lifts, optional parking, ambiguous topology and road/tunnel preparation have focused regressions. An unavailable lift or optional parking section does not abort the surrounding map.
-- Bounded, reported road closures allow the remaining certified geometry to load. A short, source-connected service connector is tried before closing the whole conflict witness; all remaining roads are regenerated and refitted. No location ID exception, flat-terrain substitute or silent validation bypass.
-- Empty road coverage can start on valid terrain. Coarse desert/snow materials and terrain navigation support off-road exploration; these are approximations, not surveyed surface classifications or physical sand simulation.
-- Provider provenance, quality, coordinate systems, nodata and source identities remain explicit. NSW stereo terrain is photogrammetric, not LiDAR or measured road decks. Player and worker provider catalogues now match.
+The main menus share Home, Drive, Explore, Garage, Racing, Settings and Help. All controller setup belongs under Settings → Controllers. Button assignments cover the complete action registry, and transmission changes use a controlled physical stop. World/scenery has Reload beside OS Local building data.
 
-## Monaco evidence and remaining incidents
+Developer Tools is a full-screen menu in the current game. Its enable setting persists until deselected, and exiting circuit/road loans returns to the retained tab/options. All 46 circuit layouts are alphabetic with stable selection. Temporary test cars and run profiles preserve the career and existing cache/storage selection. Fred and local training remain separate user data. Named drivers share the learner, clone knowledge independently, adjust ratings, freeze/thaw learning and exchange expandable `.eudriver` packs. See [Playing](PLAYING.md) and [Packs](PACKS.md).
 
-Two full production areas now close the 6.799 m service connector instead of the connected descent. Other independent conflicts still close additional roads: this is not a claim that Monaco has only one closure. The main ring/join/descent roads remain.
+## Verification
 
-Candidate 57 passed fresh startup (293.655 s) and cached startup (42.008/42.898 s), using the normal profile, Fred selected, top-spec Brook and traffic off. Manual driving crossed the approach, underground ring and mapped ramp join and covered almost all of the 152.181 m descent. The final 4.2 m exit was not verified continuously. The final rolling buffer contained 96.025 m of motion; 97 moving samples had four contacts, 53 on asphalt at all four wheels. Other samples included wall/shoulder/terrain contacts.
+The corrected signed Mac packages passed all eight workflows below with zero captured runtime errors. Counts include repeated per-frame assertions, rather than independent scenarios. Standard ran at 1280×720 and HD at 1920×1080.
 
-- [Worldwide loading and reported closures #98](https://github.com/wiffair/earth-unscripted/issues/98).
-- [Saved position changes branch #99](https://github.com/wiffair/earth-unscripted/issues/99).
-- [Fred auto-drive stops early #100](https://github.com/wiffair/earth-unscripted/issues/100).
-- [Tunnel/terrain distortion and daylight bloom #101](https://github.com/wiffair/earth-unscripted/issues/101).
-- Original New York tunnel-fit [#57](https://github.com/wiffair/earth-unscripted/issues/57) and Brooklyn–Battery coverage [#55](https://github.com/wiffair/earth-unscripted/issues/55) remain open. Monaco results do not resolve these other locations.
+| Workflow | Checks |
+| --- | --- |
+| StandardDeveloper | 40117 |
+| HDDeveloper | 37427 |
+| RestartEnabled | 290 |
+| RestartDisabled | 284 |
+| StandardNamedDrivers | 3827 |
+| HDFredPersistence | 3739 |
+| StandardSelector | 3778 |
+| HDSelector | 3779 |
 
-Background acquisition of unvisited surrounds still encountered provider outages/bounded query limits. No unrestricted worldwide streaming, full city fidelity or automatic Monaco through-route pass is claimed.
+The package inventory and signatures remained unchanged by native tests. Both platforms compiled Standard/HD with identical gameplay assemblies within each platform. Source identity is `f398c6901ad13eb3eda9eb6503158bc9ee719eba98760fe8d0579f0d6bb57865` across 987 runtime C# files. The full production gates ran; the final correction reused only the freshly completed junction numerical subtest with unchanged geometry/verification/fixture inputs and an explicitly qualified nonparticipating menu-layout difference. All other gates reran for Mac and Windows. No new duplicate junction performance result is claimed.
 
-## Verification and packaging
+The unchanged portable cache core also retains 22 signed/adversarial directory/ZIP, diagnostics, memo and cancellation checks. Signed EWC surfaces remain a numerical preview, without physical driving admission.
 
-Candidate logic: 68 focused Python regressions; Unity 883 physical-support, 296 pedal and six tunnel-wall checks. Two production Monaco tiles passed (218.929 s/3653 features and 322.777 s/3828 features). The [location matrix](WORLDWIDE_LOADING_MATRIX.md) records earlier native checks separately from this publication build.
+The Windows archive is cross-built and byte-verified. Its native packaged headless smoke check [passed](https://github.com/wiffair/earth-unscripted/actions/runs/47439440141); the release's VERIFICATION asset records the exact archive and qualification scope. Headless startup does not qualify rendered Windows driving or physical controller/wheel hardware.
 
-Release versioning and public metadata paths differ from the private candidate. Metadata-only path redaction rebinds exact fixture hashes; source geometry and raster hashes are unchanged. Original private evidence is retained. Runtime source identity: `d284ee5b43589ad04dbd443daea12b4bfe81be0a74b908d615118fa015ecf11a`. Worker identity: `b77656c796aabbbede41cf685c17342bd985933d50335860b1ef45e5575e7f0a`. Packaged platform checks are recorded in the release verification asset. Rendered Windows driving requires Windows hardware.
+An earlier Source06 package completed its scenario but captured a first-open GUILayout error; it was rejected and never installed/published. The corrected menu waits for a valid Layout before drawing its body.
 
-## Reporting
+## Remaining incidents
 
-[Report a map issue](https://earthunscripted.com/report-map) accepts a locally exported report. It shows the bounded road/lift/parking details for review, then opens a prefilled GitHub issue. The user submits it. The reporting worker does not receive the local JSON or automatically file an incident.
+[#112](https://github.com/wiffair/earth-unscripted/issues/112) remains open for general intermittent HDRP startup presentation timing, although the normal developer menu no longer launches a child. The render-readiness guard remains intact. Existing worldwide loading/closures[#98](https://github.com/wiffair/earth-unscripted/issues/98), saved-position branch[#99](https://github.com/wiffair/earth-unscripted/issues/99), Fred road stopping[#100](https://github.com/wiffair/earth-unscripted/issues/100), tunnel/daylight bloom[#101](https://github.com/wiffair/earth-unscripted/issues/101) and stationary traffic[#58](https://github.com/wiffair/earth-unscripted/issues/58) are not resolved by this menu update. Experimental circuit presence does not certify every layout. The Mac beta is ad-hoc signed, not notarized; Windows has no publisher signing certificate.
 
-Final packaged checks: Mac Standard and HD cached Monaco startup and bounded manual motion passed with established Fred/Brook profile and traffic off (1.651 m and 45.441 m recent buffers, four contacts). Both packaged Windows headless players/workers/GIS/launcher/updater passed in [read-only CI](https://github.com/wiffair/earth-unscripted/actions/runs/46546401196). These are package smoke checks; rendered Windows driving and full Monaco exit remain unverified. The actual Beta34 native 67-record export also passed the deployed reporting client’s local preview.
+[Beta 34's worldwide-loading evidence](BETA34_VERIFICATION.md) is retained separately.

@@ -831,7 +831,9 @@ namespace EarthUnscripted
                 NavigationTopReferencePixels,
                 ScrollViewportWidthReferencePixels,
                 NavigationHeightReferencePixels),
-                "Tab/D-pad: focus · ←→: adjust · Enter/confirm: select · shoulders: view · stick: scroll",
+                ControllerMenuGUI.Enabled
+                    ? "Use your menu bindings to choose controls, adjust values and change views."
+                    : "Tab/D-pad: focus · ←→: adjust · Enter/confirm: select · shoulders: view · stick: scroll",
                 detailStyle);
         }
     }

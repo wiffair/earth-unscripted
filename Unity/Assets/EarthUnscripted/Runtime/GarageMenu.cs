@@ -18,15 +18,15 @@ namespace EarthUnscripted
         const int GaragePanelLeftReferencePixels = 35;
         const int GaragePanelTopReferencePixels = 240;
         const int GaragePanelWidthReferencePixels = 680;
-        const int GaragePanelHeightReferencePixels = 650;
+        const int GaragePanelHeightReferencePixels = 620;
         const int PanelContentLeftReferencePixels = 65;
         const int PageTabsTopReferencePixels = 253;
         const int WideContentWidthReferencePixels = 620;
         const int PageTabsHeightReferencePixels = 36;
         const int SpecificationPanelLeftReferencePixels = 760;
-        const int SpecificationPanelTopReferencePixels = 55;
+        const int SpecificationPanelTopReferencePixels = 240;
         const int SpecificationPanelWidthReferencePixels = 625;
-        const int SpecificationPanelHeightReferencePixels = 195;
+        const int SpecificationPanelHeightReferencePixels = 155;
         const int OwnedListTopReferencePixels = 350;
         const int OwnedViewportHeightReferencePixels = 315;
         const int ContentOriginXReferencePixels = 0;
@@ -47,14 +47,14 @@ namespace EarthUnscripted
         const int PageHintHeightReferencePixels = 14;
         const int CreditsTopReferencePixels = 304;
         const int CreditsHeightReferencePixels = 35;
-        const int NoticeTopReferencePixels = 733;
-        const int NoticeHeightReferencePixels = 49;
+        const int NoticeTopReferencePixels = 720;
+        const int NoticeHeightReferencePixels = 25;
         const int SpecificationTextLeftReferencePixels = 785;
-        const int SpecificationNameTopReferencePixels = 72;
+        const int SpecificationNameTopReferencePixels = 257;
         const int SpecificationTextWidthReferencePixels = 575;
         const int SpecificationNameHeightReferencePixels = 35;
-        const int SpecificationDetailsTopReferencePixels = 115;
-        const int SpecificationDetailsHeightReferencePixels = 108;
+        const int SpecificationDetailsTopReferencePixels = 300;
+        const int SpecificationDetailsHeightReferencePixels = 80;
         const int PaintLabelTopReferencePixels = 348;
         const int StyleLabelWidthReferencePixels = 600;
         const int StyleLabelHeightReferencePixels = 25;
@@ -63,10 +63,10 @@ namespace EarthUnscripted
         const int FinishLabelTopReferencePixels = 598;
         const int DealerHintTopReferencePixels = 707;
         const int DealerHintHeightReferencePixels = 24;
-        const int ConfirmationTopReferencePixels = 788;
+        const int ConfirmationTopReferencePixels = 750;
         const int TwoColumnButtonWidthReferencePixels = 295;
         const int SecondColumnButtonLeftReferencePixels = 375;
-        const int FooterActionTopReferencePixels = 845;
+        const int FooterActionTopReferencePixels = 800;
         const int BackButtonWidthReferencePixels = 180;
         const int TrackActionLeftReferencePixels = 370;
         const int TrackActionWidthReferencePixels = 300;
@@ -375,7 +375,7 @@ namespace EarthUnscripted
         {
             Styles();
             ProcessPageNavigation();
-            GUI.Box(new Rect(GaragePanelLeftReferencePixels, GaragePanelTopReferencePixels, GaragePanelWidthReferencePixels, GaragePanelHeightReferencePixels), GUIContent.none);
+            InterfaceTheme.Card(new Rect(GaragePanelLeftReferencePixels, GaragePanelTopReferencePixels, GaragePanelWidthReferencePixels, GaragePanelHeightReferencePixels));
             int nextPage = ControllerMenuGUI.Toolbar(new Rect(PanelContentLeftReferencePixels,
                 PageTabsTopReferencePixels,
                 WideContentWidthReferencePixels,
@@ -397,7 +397,7 @@ namespace EarthUnscripted
                 PageHintTopReferencePixels,
                 WideContentWidthReferencePixels,
                 PageHintHeightReferencePixels,
-                "1–5: garage pages · controller: click left stick to change page",
+                "1–5: garage pages · focus the tabs, then use left / right",
                 navigationStyle);
             DrawLabel(PanelContentLeftReferencePixels,
                 CreditsTopReferencePixels,

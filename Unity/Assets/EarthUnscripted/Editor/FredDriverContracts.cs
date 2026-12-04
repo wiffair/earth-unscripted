@@ -14,7 +14,7 @@ namespace EarthUnscripted.Editor
         static void Need(bool value, string reason) { checks++; if (!value) throw new Exception("Fred: " + reason); }
         public static void Run()
         {
-            Need(NamedCircuitPractice.HasOwnerFlag(new[]{FredCircuitPractice.Flag})&&NamedCircuitPractice.HasOwnerFlag(new[]{BertCircuitPractice.Flag}),"Fred and Bert share explicit isolated-circuit boot admission");
+            Need(NamedCircuitPractice.HasOwnerFlag(new[]{FredCircuitPractice.Flag})&&!NamedCircuitPractice.HasOwnerFlag(new[]{"-earthUnscriptedBertCircuitPractice"}),"Only Fred retains explicit isolated-circuit boot admission");
             Need(!NamedCircuitPractice.HasOwnerFlag(new[]{"-earthUnscriptedDriverName","Fred"}),"Driver name alone cannot grant private circuit fixture admission");
             Need(NamedDriverExperience.Validate("Fred") == "Fred", "Named Fred unavailable");
             var human = DriverResponseProfile.CreateExperiential(1, 1, 1);

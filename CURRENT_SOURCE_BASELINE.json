@@ -1,0 +1,19 @@
+{
+  "sourceBaseline": "Source07",
+  "runtimeSource": "f398c6901ad13eb3eda9eb6503158bc9ee719eba98760fe8d0579f0d6bb57865",
+  "runtimeFiles": 987,
+  "purpose": "Immutable source baseline before cache-builder/game-sharing successor changes",
+  "functionalNativeTests": "Eight corrected signed Mac package workflows passed with zero runtime errors; complete final release qualification is recorded in the release VERIFICATION asset.",
+  "portableCoreContracts": "22 passed, including signed directory/ZIP and adversarial cache cases",
+  "productionBuild": "Corrected Mac and Windows Standard/HD pairs complete; exact completed junction numerical subtest retained with qualified UI-only delta; all other gates rerun.",
+  "privateCareerOrTrainingIncluded": false,
+  "physicalEwcAdmission": false,
+  "largeAssets": "Existing .gitignore/export policy retained; hydrate licensed source assets using the repository tools/provenance",
+  "parentRemoteCommit": "1e4dabd07eb59a179ae4420a2c5abfbbed2c4a20",
+  "supersedesUnacceptedPackageSource": "Source06 first-open layout error; immutable baseline retained for recovery.",
+  "windowsPackagedCI": {
+    "status": "passed",
+    "url": "https://github.com/wiffair/earth-unscripted/actions/runs/47439440141"
+  },
+  "sourceReleaseCommit": "fd649e309b1cccf9dde91f811f53fe71509fc7c8"
+}

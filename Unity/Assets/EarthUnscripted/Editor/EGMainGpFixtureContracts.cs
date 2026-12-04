@@ -20,9 +20,9 @@ namespace EarthUnscripted.Editor
         static void Need(bool value,string label){checks++;if(!value)throw new InvalidOperationException("EG fixture contract: "+label);}
         static string Sha(byte[] value){using(var h=SHA256.Create())return BitConverter.ToString(h.ComputeHash(value)).Replace("-","").ToLowerInvariant();}
         static byte[] Changed(byte[] source)=>source.Concat(new[]{(byte)' '}).ToArray();
-        static readonly MethodInfo Build=typeof(RuntimeQaSilverstoneComparison).GetMethod("BuildMainGpCircuitFixture",BindingFlags.Static|BindingFlags.NonPublic);
-        static readonly MethodInfo Expected=typeof(RuntimeQaSilverstoneComparison).GetMethod("ExpectedCircuitIdFromAdmission",BindingFlags.Static|BindingFlags.NonPublic);
-        static readonly MethodInfo ExpectedConfigured=typeof(RuntimeQaSilverstoneComparison).GetMethod("ExpectedConfiguredCircuitId",BindingFlags.Static|BindingFlags.NonPublic);
+        static readonly MethodInfo Build=typeof(CircuitPracticeFixtures).GetMethod("BuildMainGpCircuitFixture",BindingFlags.Static|BindingFlags.NonPublic);
+        static readonly MethodInfo Expected=typeof(CircuitPracticeFixtures).GetMethod("ExpectedCircuitIdFromAdmission",BindingFlags.Static|BindingFlags.NonPublic);
+        static readonly MethodInfo ExpectedConfigured=typeof(CircuitPracticeFixtures).GetMethod("ExpectedConfiguredCircuitId",BindingFlags.Static|BindingFlags.NonPublic);
         static string ExpectedId(string manifest,string receiptManifest,string id,string source)=>(string)Expected.Invoke(null,new object[]{manifest,receiptManifest,id,source});
         static string ConfiguredId(string[] args)=>(string)ExpectedConfigured.Invoke(null,new object[]{args});
         static JObject Prepare(byte[] manifest,byte[] source,byte[] evidence)=>(JObject)Build.Invoke(null,new object[]{manifest,source,evidence});
@@ -33,7 +33,7 @@ namespace EarthUnscripted.Editor
         public static JObject RunContracts()
         {
             checks=0;Need(!Application.isPlaying,"inactive actual Unity only");
-            Need(RuntimeQaSilverstoneComparison.Requested,"root must explicitly request comparison flag for actual entry-point guards");
+            Need(CircuitPracticeFixtures.Requested,"root must explicitly request comparison flag for actual entry-point guards");
             Need(UnityEngine.Object.FindObjectsByType<GameSession>(FindObjectsInactive.Include,FindObjectsSortMode.None).Length==0,"no user game session");
             Need(Build!=null,"actual production parser available");
             byte[] m=File.ReadAllBytes(FixtureRoot+"spielberg-main-12m-manifest.json"),s=File.ReadAllBytes(FixtureRoot+"spielberg-gp-main-12m.json"),e=File.ReadAllBytes(FixtureRoot+"source-evidence.json");
@@ -62,13 +62,13 @@ namespace EarthUnscripted.Editor
             try
             {
                 RegionCache.OverrideFolder=regions;PlayerProfile.StorageOverride=Path.Combine(root,"never-saved-profile.json");outputField.SetValue(null,null);
-                Refuse(()=>RuntimeQaSilverstoneComparison.ConfigureIsolatedCircuit(profile,Args(manifest,token)),"missing private output guard");
+                Refuse(()=>CircuitPracticeFixtures.ConfigureIsolatedCircuit(profile,Args(manifest,token)),"missing private output guard");
                 outputField.SetValue(null,output);string before=Inventory(root);
-                Refuse(()=>RuntimeQaSilverstoneComparison.ConfigureIsolatedCircuit(profile,Args(manifest,"not-a-guid")),"invalid smoke GUID refused before writes");
-                Refuse(()=>RuntimeQaSilverstoneComparison.ConfigureIsolatedCircuit(profile,Args("relative.json",token)),"relative manifest refused before reads");
-                Refuse(()=>RuntimeQaSilverstoneComparison.ConfigureIsolatedCircuit(profile,Args(manifest,token),true),"verify-only requires actual ordinary-practice proof role");
+                Refuse(()=>CircuitPracticeFixtures.ConfigureIsolatedCircuit(profile,Args(manifest,"not-a-guid")),"invalid smoke GUID refused before writes");
+                Refuse(()=>CircuitPracticeFixtures.ConfigureIsolatedCircuit(profile,Args("relative.json",token)),"relative manifest refused before reads");
+                Refuse(()=>CircuitPracticeFixtures.ConfigureIsolatedCircuit(profile,Args(manifest,token),true),"verify-only requires actual ordinary-practice proof role");
                 Need(before==Inventory(root)&&profileBefore==JsonUtility.ToJson(profile),"guard refusals preserve files and profile");
-                RuntimeQaSilverstoneComparison.ConfigureIsolatedCircuit(profile,Args(manifest,token));
+                CircuitPracticeFixtures.ConfigureIsolatedCircuit(profile,Args(manifest,token));
                 Need(ConfiguredId(Args(manifest,token))==profile.region,"actual new Configure receipt accepted by native lifecycle identity selection");
                 Need(profile.region=="download-circuit-proof-spielberg-main-ei1"&&!profile.customStart&&profile.trackMode==0,"actual public Configure selects corrected disposable region");
                 string cache=RegionCache.PathFor(profile.region);Need(File.ReadAllText(cache)==(string)parsed["fixture"],"actual Configure writes exact prepared fixture");
@@ -87,11 +87,11 @@ namespace EarthUnscripted.Editor
                     ["contract"]="Exact UTF8 equality to the original production JObject.ToString serialization. No floating tolerance/rounding waiver; native parser and identity guards separately exercised."};
                 Need(File.ReadAllBytes(Path.Combine(output,"spielberg-original-source.json")).SequenceEqual(s)&&File.ReadAllBytes(Path.Combine(output,"spielberg-original-manifest.json")).SequenceEqual(m)&&File.ReadAllBytes(Path.Combine(output,"spielberg-source-evidence.json")).SequenceEqual(e),"original current input bytes retained in output");
                 before=Inventory(root);string selectedProfile=JsonUtility.ToJson(profile);
-                Refuse(()=>RuntimeQaSilverstoneComparison.ConfigureIsolatedCircuit(profile,Args(manifest,token)),"existing comparison cache refused without ordinary-practice role");
+                Refuse(()=>CircuitPracticeFixtures.ConfigureIsolatedCircuit(profile,Args(manifest,token)),"existing comparison cache refused without ordinary-practice role");
                 Need(before==Inventory(root)&&selectedProfile==JsonUtility.ToJson(profile),"second admission refusal leaves cache/profile/receipts unchanged");
                 string alteredManifest=Path.Combine(input,"unknown-manifest.json");File.WriteAllBytes(alteredManifest,Changed(m));before=Inventory(root);
-                Refuse(()=>RuntimeQaSilverstoneComparison.ConfigureIsolatedCircuit(profile,Args(alteredManifest,token)),"unknown exact manifest cannot fall through old guard");Need(before==Inventory(root),"unknown manifest refusal has no writes");
-                RuntimeQaSilverstoneComparison.ConfigureIsolatedCircuit(profile,Args(FixtureRoot+"old/spielberg-manifest.json",token));
+                Refuse(()=>CircuitPracticeFixtures.ConfigureIsolatedCircuit(profile,Args(alteredManifest,token)),"unknown exact manifest cannot fall through old guard");Need(before==Inventory(root),"unknown manifest refusal has no writes");
+                CircuitPracticeFixtures.ConfigureIsolatedCircuit(profile,Args(FixtureRoot+"old/spielberg-manifest.json",token));
                 Need(ConfiguredId(Args(FixtureRoot+"old/spielberg-manifest.json",token))==profile.region,"actual old Configure receipt accepted by native lifecycle identity selection");
                 Need(profile.region=="download-circuit-proof-spielberg"&&File.Exists(cache)&&File.Exists(RegionCache.PathFor(profile.region)),"old exact hybrid path preserved in distinct cache alongside new main");
                 Need(Sha(File.ReadAllBytes(FixtureRoot+"spielberg-main-12m-manifest.json"))==mh&&Sha(File.ReadAllBytes(FixtureRoot+"spielberg-gp-main-12m.json"))==sh&&Sha(File.ReadAllBytes(FixtureRoot+"source-evidence.json"))==eh,"all original frozen fixture inputs unchanged");

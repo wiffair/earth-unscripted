@@ -58,9 +58,9 @@ namespace EarthUnscripted
         {
             var right=Vector3.Cross(Vector3.up,tangent);
             if(!UsesSupportedKerbs(route,options))
-                return RuntimeQaSilverstoneComparison.CircuitPavement(route,centre,out height)&&
-                    RuntimeQaSilverstoneComparison.CircuitPavement(route,centre+right*(options.HalfCarWidth+StreetBodyReserveMetres),out _)&&
-                    RuntimeQaSilverstoneComparison.CircuitPavement(route,centre-right*(options.HalfCarWidth+StreetBodyReserveMetres),out _);
+                return CircuitPracticeFixtures.CircuitPavement(route,centre,out height)&&
+                    CircuitPracticeFixtures.CircuitPavement(route,centre+right*(options.HalfCarWidth+StreetBodyReserveMetres),out _)&&
+                    CircuitPracticeFixtures.CircuitPavement(route,centre-right*(options.HalfCarWidth+StreetBodyReserveMetres),out _);
             height=0;
             bool atLeastOneTyreTouchesTrack=false;
             for(int axle=-1;axle<=1;axle+=2)for(int side=-1;side<=1;side+=2)
@@ -77,7 +77,7 @@ namespace EarthUnscripted
         static readonly ConditionalWeakTable<RoutePath,Kerbs> cache=new ConditionalWeakTable<RoutePath,Kerbs>();
         public static bool Support(RoutePath route,Vector3 point,out float height)
         {
-            if(RuntimeQaSilverstoneComparison.CircuitPavement(route,point,out height))return true;
+            if(CircuitPracticeFixtures.CircuitPavement(route,point,out height))return true;
             if(!UsesSupportedKerbs(route))return false;
             var profiled=CircuitKerbGeometry.For(route.Region);
             return profiled!=null?profiled.Height(point,out height):cache.GetValue(route,r=>new Kerbs(r)).Height(point,out height);

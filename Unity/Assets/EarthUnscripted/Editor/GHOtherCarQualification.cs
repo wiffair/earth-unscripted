@@ -123,7 +123,7 @@ namespace EarthUnscripted.Editor
   static GarageState Fixture(Car car,int level,out JObject ledger)
   {
    var original=GarageRules.CreateDefault();original.Active.physicalState=PhysicalVehicleState.Create(false,0);GarageState result;
-   if(level==3){GarageTransaction tx=car.Model==0?RuntimeQaSilverstoneComparison.BuildFullyUpgradedFixture(original,1200,out ledger):RuntimeQaSilverstoneComparison.BuildOtherCarFixture(original,1200,car.Model,out ledger);result=tx.Garage;Need(tx.Credits==1200,"explicit QA funding nets1200");if(car.Model!=0)Need((bool)ledger["originalBrookRetained"]&&((JArray)ledger["transactions"]).Count==19,"real purchase plus18 upgrades retains Brook");}
+   if(level==3){GarageTransaction tx=car.Model==0?CircuitPracticeFixtures.BuildFullyUpgradedFixture(original,1200,out ledger):CircuitPracticeFixtures.BuildOtherCarFixture(original,1200,car.Model,out ledger);result=tx.Garage;Need(tx.Credits==1200,"explicit QA funding nets1200");if(car.Model!=0)Need((bool)ledger["originalBrookRetained"]&&((JArray)ledger["transactions"]).Count==19,"real purchase plus18 upgrades retains Brook");}
    else{ledger=new JObject{["baseFactoryFixture"]=true,["uiPurchaseVerified"]=false};if(car.Model==0)result=original.Clone();else{var tx=GarageRules.Buy(original,1200+GarageRules.Catalogue[car.Model].Price,car.Model,false);Need(tx!=null&&tx.Credits==1200&&tx.Garage.cars.Count==2,"base real nontrade purchase and exact funding");result=tx.Garage;}}
    if(result.Active.physicalState==null)result.Active.physicalState=Tyres(car,level);Need(result.Active.model==car.Model&&Enumerable.Range(0,6).All(i=>result.Active.Level(i)==level),"exact active hardware levels");return result;
   }
@@ -181,9 +181,9 @@ namespace EarthUnscripted.Editor
     var world=worldRoot.AddComponent<WorldBuilder>();var method=typeof(GeoRegion).GetMethod("FromCachedSource",BindingFlags.Static|BindingFlags.NonPublic);world.PrepareRegionGeometry((GeoRegion)method.Invoke(null,new object[]{File.ReadAllText(RouteSource)}));var reports=new JArray();
     foreach(var car in cars)foreach(int level in new[]{0,3})
     {
-     var record=new JObject{["id"]=car.Id,["model"]=car.Model,["archiveSha256"]=car.Archive,["level"]=level,["status"]="running"};attempted.Add(record);var garage=Fixture(car,level,out var ledger);var owned=garage.Active;var config=RuntimeQaSilverstoneComparison.OtherCarConfig(owned);activeFrontBrakeBias=car.Model==3?owned.raceSetup.brakeBias:config.FixedFrontBrakeBias;record["solverFrontBrakeBias"]=activeFrontBrakeBias;
+     var record=new JObject{["id"]=car.Id,["model"]=car.Model,["archiveSha256"]=car.Archive,["level"]=level,["status"]="running"};attempted.Add(record);var garage=Fixture(car,level,out var ledger);var owned=garage.Active;var config=CircuitPracticeFixtures.OtherCarConfig(owned);activeFrontBrakeBias=car.Model==3?owned.raceSetup.brakeBias:config.FixedFrontBrakeBias;record["solverFrontBrakeBias"]=activeFrontBrakeBias;
      Need(config.GearCount==(car.Model==0?5:car.Id=="earthunscripted.vw-splittie"?4:car.Id=="earthunscripted.hekla-formula-offroad"?3:6),"car-appropriate actual gear count");Need(config.IdleRpm>0&&config.LimiterRpm>config.UpshiftRpm&&config.UpshiftRpm>config.DownshiftRpm,"car-specific idle/limiter/selection bounds");
-     record["specification"]=RuntimeQaSilverstoneComparison.OtherCarSpecification(owned);record["fixtureLedger"]=ledger;
+     record["specification"]=CircuitPracticeFixtures.OtherCarSpecification(owned);record["fixtureLedger"]=ledger;
      record["stage"]="observer isolation/internal coupling";Debug.Log("GH CASE START "+car.Id+" level="+level+" stage="+record["stage"]);record["observerIsolationAndInternalCoupling"]=ObserverContracts(car,owned,config);
      record["stage"]="physical transmission modes";Debug.Log("GH CASE STAGE "+car.Id+" level="+level+" stage="+record["stage"]);record["physicalTransmissionModes"]=Modes(car,owned,config);
      record["stage"]="runtime routing and strict67 knowledge";Debug.Log("GH CASE STAGE "+car.Id+" level="+level+" stage="+record["stage"]);record["runtimeAndKnowledge"]=RuntimeAndKnowledge(car,garage,config,world);

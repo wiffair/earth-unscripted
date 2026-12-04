@@ -28,6 +28,9 @@ namespace EarthUnscripted
             IsOpen=true;session.SetMenu(true);var p=session.Car.Body.position;centre=new Vector2(p.x,p.z);span=4000;
             chosen=destination??directDestination;preview=Current;directSelection=session.World.Route.Region.terrainOnly||directDestination.HasValue;status=directSelection?"Click the map to set a direct destination. This provides a bearing, not a road route.":Current==null?"Click a road to choose a destination.":"Current route · choose another destination or resume.";revision++;requestPending=false;
         }
+        /// <summary>Close planning without resuming physics or discarding an active route.</summary>
+        public void ReturnToMenu()
+        { IsOpen = false; revision++; requestPending = false; preview = null; chosen = null; }
         void CloseMap(GameSession session){IsOpen=false;revision++;requestPending=false;preview=null;chosen=null;session.SetMenu(false);}
         public void CancelRoute(){aiRoadPlan=null;Current=null;destination=null;directDestination=null;preview=null;chosen=null;activeWaypoints=new Vector3[0];waypoints.Clear();revision++;requestPending=false;status="Route cancelled. Click a road to choose another destination.";}
         void Request(GameSession session,Vector3 target,bool driving)
@@ -124,7 +127,10 @@ namespace EarthUnscripted
             if(label==null){label=new GUIStyle(GUI.skin.label){fontSize=22,wordWrap=true};small=new GUIStyle(label){fontSize=15};button=new GUIStyle(GUI.skin.button){fontSize=17};}
             var incoming=GUI.color;GUI.color=Color.white;
             GUI.Box(new Rect(25,35,1390,830),GUIContent.none);GUI.Label(new Rect(55,48,800,38),"PLAN YOUR DRIVE",label);
-            GUI.Label(new Rect(55,88,1300,28),"Mouse: drag / scroll / click · Controller: focus map, sticks pan, triggers zoom, A selects centre",small);
+            string selectHint = ControllerBindings.DisplayPath(session.Profile, "menuConfirm");
+            string zoomOutHint = ControllerBindings.DisplayPath(session.Profile, "zoomOut");
+            string zoomInHint = ControllerBindings.DisplayPath(session.Profile, "zoomIn");
+            GUI.Label(new Rect(55,88,1300,28),"Mouse: drag / scroll / click · Focus map: sticks pan · "+zoomOutHint+" / "+zoomInHint+": zoom · "+selectHint+" / Enter: select centre",small);
             if(ControllerMenuGUI.Button(new Rect(735,48,245,38),directSelection?"Mode: DIRECT BEARING":"Mode: ROAD ROUTE",button))
             {directSelection=!directSelection;revision++;requestPending=false;preview=null;if(chosen.HasValue)Request(session,chosen.Value,false);else status=directSelection?"Click the map for a direct destination.":"Click a road to plan a route.";}
             var rect=new Rect(55,125,1330,620);var e=Event.current;
@@ -195,7 +201,7 @@ namespace EarthUnscripted
             if(ControllerMenuGUI.Button(new Rect(55,800,270,42),directSelection?"SET DESTINATION":"START ROUTE AND DRIVE",button))
             {if(directSelection){SetDirectDestination(chosen.Value);}else{directDestination=null;Current=preview;activeWaypoints=waypoints.ToArray();reachedWaypoint=0;destination=preview.points[preview.points.Length-1];retryAt=Time.realtimeSinceStartupAsDouble+5;}CloseMap(session);}
             GUI.enabled=enabled;
-            if(ControllerMenuGUI.Button(new Rect(345,800,240,42),"CANCEL / RETURN",button))CloseMap(session);
+            if(ControllerMenuGUI.Button(new Rect(345,800,240,42),"BACK TO EXPLORE",button)){ReturnToMenu();session.GetComponent<DrivingUI>().ShowExplore();}
             if((Current!=null||directDestination.HasValue)&&ControllerMenuGUI.Button(new Rect(605,800,240,42),"CANCEL NAVIGATION",button))CancelRoute();
             if(ControllerMenuGUI.Button(new Rect(865,800,180,42),"CENTRE ON CAR",button)){var car=session.Car.Body.position;centre=new Vector2(car.x,car.z);}
             if((preview!=null||Current!=null)&&ControllerMenuGUI.Button(new Rect(1060,800,155,42),"SHOW ROUTE",button))FitRoute(preview??Current);

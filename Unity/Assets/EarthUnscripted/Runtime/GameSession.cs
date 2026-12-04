@@ -140,12 +140,22 @@ namespace EarthUnscripted
             if(DeveloperRoadSession.IsActiveOwner(this)){UpdateDeveloperRoadPresentationState();return;}
             if (!BootReady)
             {
+                if (DeveloperTrackMenu.HandlesFailure(this)) return;
+                bootMenus.Profile = Profile;
                 bootMenus.Update(!LocationLoading.Busy || ChoosingFailedLocation, () => { if(ChoosingFailedLocation) CloseFailedLocationChooser(); else if (!BootFailed) CancelBoot(); });
                 return;
             }
             if(PreparingDrivePresentation){Input.ParkingInputAllowed=false;Feedback.Driving=false;return;}
             Input.ParkingInputAllowed=!Menu&&!PreparingStart&&!Input.Calibrating;
-            if(Input.PausePressed&&!Input.Calibrating&&!PreparingStart){if(Menu)ResumeDrive();else SetMenu(true);}
+            if(Input.PausePressed&&!Input.Calibrating&&!PreparingStart)
+            {
+                if(OfflineCache33bPreview.CloseIfOpen())return;
+                if(DeveloperTrackMenu.CloseIfOpen())return;
+                if(AutodriveController.CloseMenuIfOpen())return;
+                var menu=GetComponent<DrivingUI>();
+                if(Menu){if(!menu||!menu.NavigateBackIfNested())ResumeDrive();}
+                else SetMenu(true);
+            }
             RefillAutomaticTraffic();
             if(Menu){Feedback.Driving=false;return;}
             Feedback.Driving=true;

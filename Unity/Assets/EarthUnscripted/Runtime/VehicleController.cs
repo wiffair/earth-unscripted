@@ -139,6 +139,7 @@ namespace EarthUnscripted
 
             if(Replica||(!Input&&!NetworkDriven)||Time.timeScale==0){ResetPhysicalTyreLanding();return;}
             float throttle=NetworkDriven?NetworkThrottle:Input.Throttle,brakeInput=NetworkDriven?NetworkBrake:Input.Brake,steerInput=NetworkDriven?NetworkSteer:Input.Steer,handbrakeInput=NetworkDriven?NetworkHandbrake:Input.Handbrake;
+            if(Input && Input.ControlledStop){throttle=steerInput=handbrakeInput=0;brakeInput=1;}
             if(StartLocked){throttle=steerInput=0;brakeInput=handbrakeInput=1;}
             // Coverage forecasts the consumed driver request before its own filter.
             // Otherwise an injected stationary handbrake can prevent checking a safe escape.
@@ -160,7 +161,7 @@ namespace EarthUnscripted
             // negative engine power when reverse is already selected. Keep the
             // actual gear/direction and suppress power while the guard owns it;
             // the pre-filter driver request still forecasts a supported escape.
-            if(StartLocked||StreamingBrake)
+            if(StartLocked||StreamingBrake||Input && Input.ControlledStop)
             {
                 // W is the ordinary brake while Auto is reversing. Preserve
                 // that stronger real brake request as well as the S pedal.

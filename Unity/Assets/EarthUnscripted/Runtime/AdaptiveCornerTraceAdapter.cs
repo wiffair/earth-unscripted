@@ -30,7 +30,7 @@ public sealed class EntryReference {
 public sealed class LapQualification {
  public bool Completed,TimingValid,ConditionsStable,FreshComparableCar;
  public double LapSeconds;public string ComparableCarIdentity;
- // Exact current RuntimeQaSilverstoneComparison report names. A sparse telemetry replay does
+ // Exact current CircuitPracticeFixtures report names. A sparse telemetry replay does
  // not become a complete physics trace merely because its authoritative lap was valid.
  public static LapQualification FromHarnessReport(JObject report,string physicalCarIdentity,bool declaredFreshComparableCar=false){
   if(report==null||string.IsNullOrWhiteSpace(physicalCarIdentity)||!(report["simulationLapSeconds"] is JValue)||!PolicyBounds.Finite((double)report["simulationLapSeconds"])||(double)report["simulationLapSeconds"]<=0)throw new ArgumentException("Authoritative lap report");

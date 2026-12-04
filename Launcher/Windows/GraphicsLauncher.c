@@ -14,8 +14,8 @@
 #include <wchar.h>
 #include <string.h>
 
-static const char *source="d284ee5b43589ad04dbd443daea12b4bfe81be0a74b908d615118fa015ecf11a";
-static const char *version="0.24.1-beta.34";
+static const char *source="f398c6901ad13eb3eda9eb6503158bc9ee719eba98760fe8d0579f0d6bb57865";
+static const char *version="0.24.1-beta.35";
 static const wchar_t *names[]={L"Earth Unscripted Beta",L"Earth Unscripted Beta HD"};
 static wchar_t root[32768];
 static HWND window, buttons[2];

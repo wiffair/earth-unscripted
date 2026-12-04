@@ -104,7 +104,11 @@ namespace EarthUnscripted
             string identity = verification.GetAwaiter().GetResult();
             workerExecutable = executable;
             expectedWorkerIdentity = identity;
-            sessionFolder = Path.Combine(Application.temporaryCachePath, "AutomaticWorldSessions", Guid.NewGuid().ToString("N"));
+            // Explicit private developer/QA sessions keep worker handshakes and
+            // evidence with that product's lifecycle, rather than accumulating
+            // in the ordinary application's shared Unity temporary cache.
+            string sessionRoot=PrivateBetaProductRoot.Active?SinglePlayerBeta.ProductRoot:Application.temporaryCachePath;
+            sessionFolder = Path.Combine(sessionRoot, "AutomaticWorldSessions", Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(sessionFolder);
             var config = new SessionInput { latitude = source.latitude, longitude = source.longitude,
                 datum = source.datum, countryCode = source.countryCode, name = source.name,

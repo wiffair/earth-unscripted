@@ -8,7 +8,7 @@ namespace EarthUnscripted
         // Ordinary AI reads the ACTUAL actor through the same GameSession API.
         internal T WithDeveloperActor<T>(VehicleController actor,DriverInput actorInput,PlayerProfile actorProfile,Func<GameSession,T> action)
         {
-            if(!DeveloperTrackSession.IsActiveOwner(this)||!PrivateBetaProductRoot.Active||actor==null||actorInput==null||actorProfile==null||action==null)throw new InvalidOperationException("Admitted developer actor context required");
+            if(!DeveloperTrackSession.IsActiveOwner(this)||!DeveloperLoanScope.Authorized||actor==null||actorInput==null||actorProfile==null||action==null)throw new InvalidOperationException("Admitted developer actor context required");
             var priorCar=Car;var priorInput=Input;var priorProfile=Profile;
             try{Car=actor;Input=actorInput;Profile=actorProfile;return action(this);}finally{Car=priorCar;Input=priorInput;Profile=priorProfile;}
         }
@@ -49,7 +49,7 @@ namespace EarthUnscripted
         {
             if(!DeveloperTrackSession.IsActiveOwner(this)||!actor||!World||World.Route==null)throw new InvalidOperationException("Active developer actor environment required");
             var surfaceWeather=Conditions.ApplySurface(actor);
-            bool asphalt=RuntimeQaSilverstoneComparison.CircuitPavement(World.Route,actor.Body.position,out _);
+            bool asphalt=CircuitPracticeFixtures.CircuitPavement(World.Route,actor.Body.position,out _);
             actor.RoadSurface=asphalt;actor.Grip=(asphalt?1:actor.OffroadGripFactor)*WeatherSurfaceRules.Grip(surfaceWeather,actor.IsRacingHardware,asphalt)*actor.TyreFactor;
             return asphalt;
         }

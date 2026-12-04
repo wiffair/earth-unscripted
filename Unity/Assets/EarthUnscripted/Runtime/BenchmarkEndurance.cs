@@ -13,7 +13,7 @@ namespace EarthUnscripted
         [Serializable] sealed class Spec {public Vector3[] points;public float distanceMetres,m32StartMetres;public string routeName;public Checkpoint[] checkpoints;}
         static bool? active;static Spec spec;
         public static bool Active=>active??(active=BenchmarkDrives.Endurance).Value;
-        static Spec Specification=>spec??(spec=JsonUtility.FromJson<Spec>(StigRoadPractice.ReadRouteOverride()??Resources.Load<TextAsset>(BenchmarkDrives.BristolWye?"Benchmarks/BristolWyeRoute":"Benchmarks/M4M32Route").text));
+        static Spec Specification=>spec??(spec=JsonUtility.FromJson<Spec>(RoadLearningContext.ReadRouteOverride()??Resources.Load<TextAsset>(BenchmarkDrives.BristolWye?"Benchmarks/BristolWyeRoute":"Benchmarks/M4M32Route").text));
         public static float RouteLength=>Specification.distanceMetres;
         public static float LengthFor(string scenario)=>JsonUtility.FromJson<Spec>(Resources.Load<TextAsset>(scenario=="bristol-wye"?"Benchmarks/BristolWyeRoute":"Benchmarks/M4M32Route").text).distanceMetres;
         public static float TargetMph(float station)=>ComparableRoadStudy.Active?100:BenchmarkDrives.BristolWye?120:station<Specification.m32StartMetres?100:70;
@@ -52,7 +52,7 @@ namespace EarthUnscripted
         public static float StigRoadTarget(GeoRoad road,float bend,float grip,bool highSpeedTest,out string reason,float driverGripUse=.9f,bool uncapped=false)
         {
             reason="source road unavailable";if(road==null)return 0;
-            float next=uncapped?StigRoadPractice.UncappedTarget:highSpeedTest?100*.44704f:(float)RoadStudy.StigRoadPolicy.RoadCapMps(road.kind);reason=uncapped?"no imposed speed limit":highSpeedTest?"100mph test ceiling":"road category cap";
+            float next=uncapped?RoadLearningContext.UncappedTarget:highSpeedTest?100*.44704f:(float)RoadStudy.StigRoadPolicy.RoadCapMps(road.kind);reason=uncapped?"no imposed speed limit":highSpeedTest?"100mph test ceiling":"road category cap";
             if(!highSpeedTest&&!uncapped)
             {
                 if(road.roundabout){next=Mathf.Min(next,15*.44704f);reason="ordinary roundabout cap";}
@@ -70,7 +70,7 @@ namespace EarthUnscripted
             if(Time.unscaledTime<studyPreviewAt&&Mathf.Abs(station-studyPreviewStation)<10)return studyPreviewTarget;
             studyPreviewAt=Time.unscaledTime+.1f;studyPreviewStation=station;
             var cap=session.Car.CapturePhysicalCapability();float deceleration=Mathf.Max(.1f,Mathf.Min(cap.BrakeForcePerUnitNewtons/session.Car.Body.mass,cap.GripMultiplier*1.05f*9.81f)*.65f);
-            float target=StigRoadPractice.NoSpeedLimit?StigRoadPractice.UncappedTarget:100*.44704f,preview=StigRoadTrafficSafety.PlanningPreviewMetres(session.Car.AbsoluteSpeed,deceleration);
+            float target=RoadLearningContext.NoSpeedLimit?RoadLearningContext.UncappedTarget:100*.44704f,preview=StigRoadTrafficSafety.PlanningPreviewMetres(session.Car.AbsoluteSpeed,deceleration);
             var region=session.World.AutomaticWorld.Region;
             var trafficPoints=new System.Collections.Generic.List<Vector3>(66);var trafficSources=new System.Collections.Generic.List<string>(66);bool trafficContinuous=true;
             for(float distance=0;distance<=preview;distance+=8)
@@ -78,7 +78,7 @@ namespace EarthUnscripted
                 float at=Mathf.Min(station+distance,Guide.Length-1);var projection=region.ProjectRoutePlanXZ(Guide.At(at),Guide.PlanarForward(at));
                 float bend=Mathf.Abs(Vector3.SignedAngle(Guide.PlanarForward(at-2),Guide.PlanarForward(at+2),Vector3.up))*Mathf.Deg2Rad/4;
                 if(PracticeTurnPlan!=null&&PracticeTurnPlan.Contains(at))bend=Mathf.Abs(PracticeTurnPlan.BendAt(at));
-                float next=StigRoadTarget(projection.Road,bend,cap.GripMultiplier,StigRoadPractice.HighSpeedTest,out string reason,DriverCornerGripUse,StigRoadPractice.NoSpeedLimit);
+                float next=StigRoadTarget(projection.Road,bend,cap.GripMultiplier,RoadLearningContext.HighSpeedTest,out string reason,DriverCornerGripUse,RoadLearningContext.NoSpeedLimit);
                 if(PracticeTurnPlan!=null&&PracticeTurnPlan.Contains(at))next=Mathf.Min(next,PracticeTurnPlan.SpeedAt(at));
                 if(trafficContinuous)
                 {

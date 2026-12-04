@@ -77,7 +77,7 @@ namespace EarthUnscripted.Editor
                 {
                     var position=driver.InitialPositionAtSource(station);
                     Need(DrivingCorridorAllowance.Support(route,position,out _),"Admitted initial path lost surface support");
-                    if(!RuntimeQaSilverstoneComparison.CircuitPavement(route,position,out _))offAsphaltSupportedStarts++;
+                    if(!CircuitPracticeFixtures.CircuitPavement(route,position,out _))offAsphaltSupportedStarts++;
                     Need(!float.IsNaN(driver.InitialRotationAtSource(station).w),"Rotation lookup must admit both neighbouring supported kerb positions");
                 }
                 Need(offAsphaltSupportedStarts>0,"Initialisation proof must exercise an admitted centre on a kerb outside asphalt");

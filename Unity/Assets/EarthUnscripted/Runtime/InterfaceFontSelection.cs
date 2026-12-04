@@ -5,6 +5,9 @@ namespace EarthUnscripted
 {
     public static class InterfaceFontSelection
     {
+        // Explicit private A/B fixture only; the admitted native proof sets this
+        // before UI styles load. Ordinary font selection remains unchanged.
+        internal static bool BuiltInFontForPrivateProof;
         static bool enumerated;
         static string[] installed;
         static readonly string[] WindowsBody = { "Segoe UI", "Arial", "Liberation Sans", "DejaVu Sans", "Noto Sans" };
@@ -43,6 +46,11 @@ namespace EarthUnscripted
         // font; only the body falls back to Unity's built-in runtime font.
         public static Font Create(bool display, int size, Font fallback = null)
         {
+            if (BuiltInFontForPrivateProof)
+            {
+                Debug.Log("[InterfaceFont] explicit private builtin diagnostic: " + (display ? "display" : "body"));
+                return Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            }
             string family = SelectFamily(Installed(), Application.platform, display);
             Font candidate = null;
             if (family != null)

@@ -25,11 +25,11 @@ namespace EarthUnscripted
             }
             if(Input.CameraPressed&&Time.timeScale>0){Mode=(Mode+1)%7;yaw=0;}
             var pad=Gamepad.current;
-            if(Mode!=1&&Time.timeScale>0){float look=pad?.rightStick.x.ReadValue()??0;yaw=Mathf.MoveTowards(yaw,look*100,Time.deltaTime*140);}
+            if(Mode!=1&&Time.timeScale>0){float look=ControllerBindings.Value(ControllerBindings.CurrentProfile,"lookX",pad);yaw=Mathf.MoveTowards(yaw,look*100,Time.deltaTime*140);}
             if((Mode==0||Mode==4)&&Time.timeScale>0&&!Input.Calibrating)
             {
-                if(pad?.rightStickButton.wasPressedThisFrame==true)ChasePitch=0;
-                float vertical=pad?.rightStick.y.ReadValue()??0;
+                if(ControllerBindings.Pressed(ControllerBindings.CurrentProfile,"lookReset",pad))ChasePitch=0;
+                float vertical=ControllerBindings.Value(ControllerBindings.CurrentProfile,"lookY",pad);
                 ChasePitch=CameraLookRules.Pitch(ChasePitch,vertical,Time.deltaTime);
             }
             var root=Car.transform;var forward=Quaternion.AngleAxis(yaw,Vector3.up)*root.forward;var p=root.position;

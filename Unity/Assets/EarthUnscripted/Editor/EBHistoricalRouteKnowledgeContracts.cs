@@ -72,7 +72,7 @@ namespace EarthUnscripted.Editor
         static void OptionContracts()
         {
             const string pathFlag="-earthUnscriptedRacingV2HistoricalRouteSource",shaFlag="-earthUnscriptedRacingV2HistoricalRouteSourceSha256";
-            var method=typeof(RuntimeQaSilverstoneComparison).GetMethod("ValidateHistoricalRouteOptions",BindingFlags.Static|BindingFlags.NonPublic);
+            var method=typeof(CircuitPracticeFixtures).GetMethod("ValidateHistoricalRouteOptions",BindingFlags.Static|BindingFlags.NonPublic);
             var valid=new[]{pathFlag,Root+"historical-spielberg.json",shaFlag,HistoricalSha};
             void Call(string[] args,bool modern=true,bool learner=true,int laps=1,string checkpoint="original.json")=>method.Invoke(null,new object[]{args,modern,learner,laps,checkpoint});
             void Refuse(string[] args,string label,bool modern=true,bool learner=true,int laps=1,string checkpoint="original.json")

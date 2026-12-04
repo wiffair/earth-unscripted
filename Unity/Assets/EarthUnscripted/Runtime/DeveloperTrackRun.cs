@@ -65,7 +65,10 @@ namespace EarthUnscripted
             public readonly CircuitStallRecovery Manoeuvre=new CircuitStallRecovery();public double NextSupportedRecovery;
             public readonly DeveloperSupportDropGuard SupportDrop=new DeveloperSupportDropGuard();public LapTracker Lap;public readonly CircuitProjectionContinuity.State Projection=new CircuitProjectionContinuity.State();public TrackTimingHud.Track Timing;public bool EngineerPit,Visible,Measured,Done,Collision,LimitsKnown=true;public int Completed,Checkpoint=1,Impact;public double Started,StartedWall,PreviousTime,PreviousWall,Distance,Travel,LastMotion;public float PreviousStation,InitialDamage;public Vector3 PreviousPosition;public readonly HashSet<string> Faults=new HashSet<string>();public JObject StartCondition;public StreamWriter Trace;public SilverstoneComparisonCommand PreviousCommand;
         }
-        GameSession session;DeveloperTrackRequest request;readonly List<Actor> actors=new List<Actor>();bool active,stopping,closed,supportDropFailure,recoveryAttempted;string output,status="Preparing track";RacingRuleSet rules;JArray results=new JArray();
+        GameSession session;DeveloperTrackRequest request;readonly List<Actor> actors=new List<Actor>();bool active,stopping,closed,supportDropFailure,recoveryAttempted;string output,status="Preparing track";IDisposable namedDriverLease;RacingRuleSet rules;JArray results=new JArray();
+        // Separate navigation owner prevents the hidden normal-game menu from
+        // consuming input during a paused or failed developer run.
+        readonly ControllerMenuNavigation pauseNavigation = new ControllerMenuNavigation();
         internal void Begin(GameSession owner,DeveloperTrackRequest chosen)
         {
             session=owner;request=chosen;request.Validate();if(!DeveloperTrackSession.IsActiveOwner(owner)||!owner.World.IsCircuit||RacingDriverV2.Fingerprint(owner.World.Route)!=DeveloperTrackSession.Selection.RouteHash||owner.Network.Active||owner.IsRenting||!owner.Car.PhysicalTrackDriverSupported)throw new InvalidOperationException("Exact developer boot required");
@@ -80,13 +83,13 @@ namespace EarthUnscripted
                     var car=owner.Racing.CreateDeveloperOpponent(owned,aiProfile,out var input);var ai=new Actor{Name=request.instructor?"INSTRUCTOR":request.driverName.ToUpperInvariant(),Car=car,Input=input,Profile=aiProfile};actors.Add(ai);owner.Conditions.ApplySurface(car);PrepareDriver(ai);
                     DrivingAudio.AttachActor(car,input,aiProfile,true);
                 }
-                if(request.driverName=="Fred")foreach(var actor in actors)
+                if(!request.instructor)foreach(var actor in actors)
                 {
                     actor.Car.MicroConditions=actor.Car.gameObject.AddComponent<CircuitMicroConditions>();
                     actor.Car.MicroConditions.Configure(actor.Car,owner.World.Route,request.subtleTrackVariation,(uint)request.uncertaintySeed,actor.Visible);
                 }
                 var route=owner.World.Route;float start=KerbProofProfile=="positive"?330:KerbProofProfile=="negative"?3050:route.Length-500;
-                if(request.driverName=="Fred"&&!RecoveryProofRequested&&KerbProofProfile==null)
+                if(!request.instructor&&!RecoveryProofRequested&&KerbProofProfile==null)
                     start=FredGripCheck.StartStation(route,start);
                 for(int i=0;i<actors.Count;i++)
                 {
@@ -96,7 +99,7 @@ namespace EarthUnscripted
                     if(!actor.Car.TryInitializeSupportedRest(position,rotation,out var why,out _))throw new InvalidOperationException("Supported grid placement: "+why);
                     if(actor.Driver!=null){actor.Car.UseAutomaticTransmissionForDriver();actor.Input.enabled=false;actor.Driver.BeginUnmeasuredCalibrationApproach();}else actor.Input.enabled=true;
                     actor.Input.Steer=actor.Input.Throttle=actor.Input.Brake=actor.Input.Handbrake=0;actor.Car.StartLocked=false;
-                    actor.Lap=new LapTracker(route.Length,rules){ContinueInvalidPracticeLap=request.driverName=="Fred"&&!request.instructor};actor.PreviousStation=route.Closest(actor.Car.Body.position,out _,out _);actor.Lap.Reset(actor.PreviousStation);actor.PreviousPosition=actor.Car.Body.position;actor.PreviousTime=Time.fixedTimeAsDouble;actor.PreviousWall=actor.LastMotion=Time.realtimeSinceStartupAsDouble;actor.Impact=actor.Car.HapticImpactRevision;
+                    actor.Lap=new LapTracker(route.Length,rules){ContinueInvalidPracticeLap=!request.instructor};actor.PreviousStation=route.Closest(actor.Car.Body.position,out _,out _);actor.Lap.Reset(actor.PreviousStation);actor.PreviousPosition=actor.Car.Body.position;actor.PreviousTime=Time.fixedTimeAsDouble;actor.PreviousWall=actor.LastMotion=Time.realtimeSinceStartupAsDouble;actor.Impact=actor.Car.HapticImpactRevision;
                     actor.Timing=With(actor,s=>TrackTimingHud.CreateForCircuit(s,route,actor.Name));var witness=actor.Car.gameObject.AddComponent<DeveloperTrackContact>();witness.Observe=c=>Contact(actor,c);
                     if(!DriveTimeOnlyMode.Enabled)actor.Trace=new StreamWriter(Path.Combine(output,"trace-"+actor.Name.ToLowerInvariant()+".jsonl"),false);
                 }
@@ -178,17 +181,19 @@ namespace EarthUnscripted
         {
             actor.Car.UseAutomaticTransmissionForDriver();actor.Driver=new RacingDriverV2(request.instructor ? .95 : .9,request.instructor ? .95 : .9,request.instructor?RacingDriverRoleV2.InstructorReference:RacingDriverRoleV2.Learner);
             var route=session.World.Route;
-            if(!request.instructor&&request.driverName=="Fred")actor.Driver.EnableExperientialDriver();
+            if(!request.instructor){if(namedDriverLease==null)namedDriverLease=NamedDriverRegistry.AcquireSession(request.driverName);actor.Driver.EnableExperientialDriver();}
             if(!request.instructor)
             {
                 string context="developer-track-v1|"+DeveloperTrackSession.Selection.RouteHash+"|"+actor.Car.PhysicalSetupIdentity+"|dry12C|rating90/ability90";
                 actor.Library=new DriverKnowledgeLibrary(NamedDriverExperience.Root(request.driverName),context,DeveloperTrackSession.Selection.RouteHash,request.driverName);var checkpoint=actor.Library.Load();
-                if(checkpoint==null&&request.driverName=="Stig"&&DeveloperTrackSession.Selection.RouteHash==DeveloperTrackSession.RouteHash){string seed=DeveloperTrackSession.ReadPackaged("stig-starting-knowledge.json",DeveloperTrackSession.SeedHash);using(var reader=new JsonTextReader(new StringReader(seed))){reader.DateParseHandling=DateParseHandling.None;checkpoint=JObject.Load(reader);}}
                 if(checkpoint!=null)With(actor,s=>{actor.Driver.RestoreCheckpoint(s,route,checkpoint);return true;});
                 else{var general=NamedDriverExperience.LoadUnderstanding(request.driverName,actor.Car);if(general!=null)actor.Driver.RestorePortableUnderstanding(general);}
-                if(request.driverName=="Fred"){var portableMind=NamedDriverExperience.LoadFredPortableMind();if(portableMind!=null)actor.Driver.MergeFredPortableMind(portableMind);}
-                File.WriteAllText(Path.Combine(output,"driver-start-"+actor.Name.ToLowerInvariant()+".json"),new JObject{["driverName"]=request.driverName,["skill"]=.9,["naturalAbility"]=.9,["checkpointLoaded"]=checkpoint!=null,["packagedStigSeedAllowed"]=request.driverName=="Stig",["persistentRoot"]=NamedDriverExperience.Root(request.driverName),["initialCompletedLearningLaps"]=actor.Driver.CompletedLearningLaps,["understanding"]=actor.Driver.ExportPortableUnderstanding()}.ToString());
+                if(!request.instructor){var portableMind=NamedDriverExperience.LoadPortableMind(request.driverName);if(portableMind!=null)actor.Driver.MergeFredPortableMind(portableMind);}
+                actor.Driver.ApplyDriverDefinition(NamedDriverRegistry.Get(request.driverName));
+                File.WriteAllText(Path.Combine(output,"driver-start-"+actor.Name.ToLowerInvariant()+".json"),new JObject{["driverName"]=request.driverName,["skill"]=actor.Driver.Profile.Skill,["naturalAbility"]=actor.Driver.Profile.NaturalAbility,["checkpointLoaded"]=checkpoint!=null,["packagedStigSeedAllowed"]=false,["persistentRoot"]=NamedDriverExperience.Root(request.driverName),["initialCompletedLearningLaps"]=actor.Driver.CompletedLearningLaps,["understanding"]=actor.Driver.ExportPortableUnderstanding()}.ToString());
+
             }
+
             With(actor,s=>{actor.Driver.BeginLap(s,route,false,actor.Driver.CompletedLearningLaps);return true;});
         }
         static void Contact(Actor actor,Collision collision)
@@ -197,7 +202,11 @@ namespace EarthUnscripted
         }
         void Update()
         {
-            if(!active)return;if(Keyboard.current?.escapeKey.wasPressedThisFrame==true||Gamepad.current?.startButton.wasPressedThisFrame==true)session.SetMenu(!session.Menu);
+            if (!session) return;
+            pauseNavigation.Profile = session.Profile;
+            pauseNavigation.SetFeedback(session.Feedback.MenuFeedback);
+            pauseNavigation.Update(session.Menu || !active, null);
+            if(!active)return;if(Keyboard.current?.escapeKey.wasPressedThisFrame==true||ControllerBindings.Pressed(session.Profile,"pause",Gamepad.current))session.SetMenu(!session.Menu);
             session.Feedback.Driving=!session.Menu&&!session.PreparingDrivePresentation&&request.mode!=0;
             session.Input.ParkingInputAllowed=request.mode!=0&&!session.Menu&&!session.PreparingDrivePresentation&&!session.PreparingStart&&!session.Input.Calibrating;
             if(session.Menu||session.PreparingDrivePresentation)return;
@@ -225,14 +234,14 @@ namespace EarthUnscripted
             bool collision=actor.Collision||car.HapticImpactRevision!=actor.Impact;actor.Collision=false;actor.Impact=car.HapticImpactRevision;
             if(actor.Driver!=null&&!actor.Manoeuvre.Active)With(actor,s=>{actor.Driver.ObserveAppliedOrdinaryInputs(s,asphalt,collision);return true;});
             if(car.AbsoluteSpeed>.5f)actor.LastMotion=now;if(now-actor.LastMotion>599)throw new InvalidOperationException(actor.Name+" stationary hold exceeded599s");
-            if(actor.Measured){actor.Distance+=moved;actor.Travel+=RuntimeQaSilverstoneComparison.PreciseStationDelta(actor.PreviousStation,station,route.Length);while(actor.Checkpoint<=80&&actor.Travel>=actor.Checkpoint*route.Length/80){if(actor.Travel-actor.Checkpoint*route.Length/80>Mathf.Max(3,moved*1.7f+1))actor.Faults.Add("Missed ordered checkpoint");actor.Checkpoint++;}}
+            if(actor.Measured){actor.Distance+=moved;actor.Travel+=CircuitPracticeFixtures.PreciseStationDelta(actor.PreviousStation,station,route.Length);while(actor.Checkpoint<=80&&actor.Travel>=actor.Checkpoint*route.Length/80){if(actor.Travel-actor.Checkpoint*route.Length/80>Mathf.Max(3,moved*1.7f+1))actor.Faults.Add("Missed ordered checkpoint");actor.Checkpoint++;}}
             var crossed=actor.Lap.Tick(dt,station,!limits.AllFourOutside,car.Speed,car.Grounded,proof);
             if(crossed==LapEvent.Aborted){if(actor.Measured)Complete(actor,sim,now,false,"Production tracker aborted: "+actor.Lap.Reason);actor.Measured=false;}
             else if(crossed==LapEvent.Finished||crossed==LapEvent.Started)
             {
                 double fraction=actor.Lap.CrossingFraction,crossSim=actor.PreviousTime+dt*fraction,crossWall=actor.PreviousWall+(now-actor.PreviousWall)*fraction;
                 if(actor.Measured)Complete(actor,crossSim,crossWall,crossed==LapEvent.Finished,null);
-                if(request.driverName=="Fred"&&!request.instructor&&!RecoveryProofRequested)
+                if(!request.instructor&&!RecoveryProofRequested)
                 {
                     float beforeDamage=car.Damage;
                     car.RepairPracticeDamageOnly();
@@ -325,11 +334,12 @@ namespace EarthUnscripted
         {
             if(!actor.Measured)return;actor.Measured=false;if(reason!=null)actor.Faults.Add(reason);if(completed){if(!actor.Lap.LastValid)actor.Faults.Add("Production lap invalid");if(actor.Checkpoint<=80||actor.Travel<session.World.Route.Length-4)actor.Faults.Add("Incomplete source coverage");double required=actor.Driver?.PlannedLapLength??session.World.Route.Length;if(actor.Distance<required*.98)actor.Faults.Add("Incomplete physical distance");}
             bool valid=completed&&actor.Faults.Count==0&&actor.LimitsKnown;double seconds=Math.Max(0,sim-actor.Started);var report=new JObject{["phase"]="developer_"+actor.Name.ToLowerInvariant()+"_"+(actor.Completed+1),["completed"]=completed,["valid"]=valid,["simulationLapSeconds"]=seconds,["wallLapSeconds"]=Math.Max(0,wall-actor.StartedWall),["faults"]=new JArray(actor.Faults.OrderBy(x=>x)),["physicalDistanceMetres"]=actor.Distance,["orderedCheckpointsPassed"]=actor.Checkpoint-1,["checkpointsRequired"]=80,["trackLimitsVerified"]=actor.LimitsKnown,["startCondition"]=actor.StartCondition,["endCondition"]=Condition(actor),["personalRecordsOrRewards"]=false};
-            if(completed)actor.Timing.Complete(seconds,valid);else actor.Timing.Abort(reason??"Stopped");report["microConditions"]=actor.Car.MicroConditions?actor.Car.MicroConditions.Export():null;report["displayTiming"]=actor.Timing.Export();report["driverProcessingCost"]=DriverCost(actor);actor.Driver?.EndLap(report);if(actor.Library!=null&&!RecoveryProofRequested){actor.Library.Save(actor.Driver.ExportCheckpoint(),report);NamedDriverExperience.SaveUnderstanding(request.driverName,actor.Car,actor.Driver.ExportPortableUnderstanding(),report);}results.Add(report);actor.Trace?.Flush();File.WriteAllText(Path.Combine(output,"laps.json"),results.ToString());if(completed){actor.Completed++;int epoch=actors.Max(item=>item.Completed);foreach(var item in actors)item.Car.MicroConditions?.SetLap(epoch);}if(actor.Completed>=request.laps){actor.Done=true;if(actor.Driver!=null)With(actor,s=>{actor.Driver.BeginLap(s,session.World.Route,false,actor.Driver.CompletedLearningLaps);actor.Driver.BeginUnmeasuredCalibrationApproach();return true;});}
+            if(completed)actor.Timing.Complete(seconds,valid);else actor.Timing.Abort(reason??"Stopped");report["microConditions"]=actor.Car.MicroConditions?actor.Car.MicroConditions.Export():null;report["displayTiming"]=actor.Timing.Export();report["driverProcessingCost"]=DriverCost(actor);actor.Driver?.EndLap(report);if(actor.Library!=null&&!RecoveryProofRequested&&!NamedDriverRegistry.Get(request.driverName).Frozen){actor.Library.Save(actor.Driver.ExportCheckpoint(),report);NamedDriverExperience.SaveUnderstanding(request.driverName,actor.Car,actor.Driver.ExportPortableUnderstanding(),report);}results.Add(report);actor.Trace?.Flush();File.WriteAllText(Path.Combine(output,"laps.json"),results.ToString());if(completed){actor.Completed++;int epoch=actors.Max(item=>item.Completed);foreach(var item in actors)item.Car.MicroConditions?.SetLap(epoch);}if(actor.Completed>=request.laps){actor.Done=true;if(actor.Driver!=null)With(actor,s=>{actor.Driver.BeginLap(s,session.World.Route,false,actor.Driver.CompletedLearningLaps);actor.Driver.BeginUnmeasuredCalibrationApproach();return true;});}
         }
         public void Stop(string reason)
         {
             if(stopping||closed)return;stopping=true;foreach(var actor in actors){try{if(actor.Measured)Complete(actor,Time.fixedTimeAsDouble,Time.realtimeSinceStartupAsDouble,false,reason);}catch(Exception error){Debug.LogWarning("Retained dev trace; checkpoint save refused: "+error.Message);}actor.Car?.MicroConditions?.Deactivate();actor.Trace?.Dispose();actor.Trace=null;if(actor.Input){actor.Input.Steer=actor.Input.Throttle=0;actor.Input.Brake=actor.Input.Handbrake=1;}if(actor.Car&&session&&session.Racing&&actor.Car!=session.Car)session.Racing.RetireDeveloperOpponent(actor.Car);}
+            namedDriverLease?.Dispose();namedDriverLease=null;
             active=false;status=reason;if(!string.IsNullOrEmpty(output)&&Directory.Exists(output))try{File.WriteAllText(Path.Combine(output,"run-end.json"),new JObject{["status"]=reason,["request"]=JObject.FromObject(request),["laps"]=results.DeepClone(),["actors"]=new JArray(actors.Select(a=>new JObject{["name"]=a.Name,["completedLaps"]=a.Completed,["faults"]=new JArray(a.Faults)})),["rawTracesRetained"]=true,["supportDropFailed"]=supportDropFailure,["failureKind"]=supportDropFailure?"unsupported_drop":null,["supportDropEvidence"]=new JArray(actors.Select(a=>new JObject{["actor"]=a.Name,["support"]=a.SupportDrop.Export()}))}.ToString());}catch(Exception error){Debug.LogWarning("Developer final receipt could not be written: "+error.Message);}closed=true;stopping=false;
         }
         void OnGUI()
@@ -341,14 +351,18 @@ namespace EarthUnscripted
             if(learner!=null){var skillStyle=new GUIStyle(style){fontSize=11};GUI.Label(new Rect((width-410)*.5f,98,410,20),"SKILL "+(learner.Profile.Skill*100).ToString("F2")+"% · NATURAL ABILITY "+(learner.Profile.NaturalAbility*100).ToString("F0")+"%",skillStyle);}
             if(session.Menu||!active)
             {
+                InterfaceTheme.Apply();
+                using (ControllerMenuGUI.Begin(pauseNavigation, "developer-track-paused"))
+                {
                 GUI.Box(new Rect((width-440)*.5f,225,440,supportDropFailure?205:145),GUIContent.none);var pausedStyle=new GUIStyle(style){wordWrap=true};GUI.Label(new Rect((width-420)*.5f,238,420,60),active?"DEVELOPER TRACK PAUSED":status,pausedStyle);
-                if(active&&actors.Any(a=>!a.Done)&&GUI.Button(new Rect((width-320)*.5f,298,320,30),"RESUME"))session.SetMenu(false);
+                if(active&&actors.Any(a=>!a.Done)&&ControllerMenuGUI.Button(new Rect((width-320)*.5f,298,320,30),"RESUME"))session.SetMenu(false);
                 if(supportDropFailure&&!active)
                 {
                     GUI.Label(new Rect((width-420)*.5f,300,420,25),recoveryAttempted?"Recovery requested · run remains failed and stopped":"Partial lap and private failure evidence retained",second);
-                    if(GUI.Button(new Rect((width-380)*.5f,330,380,30),"RECOVER CAR · RUN STAYS STOPPED")){recoveryAttempted=true;session.Recover();session.SetMenu(true);}
+                    if(ControllerMenuGUI.Button(new Rect((width-380)*.5f,330,380,30),"RECOVER CAR · RUN STAYS STOPPED")){recoveryAttempted=true;session.Recover();session.SetMenu(true);}
                 }
-                if(GUI.Button(new Rect((width-320)*.5f,supportDropFailure?385:335,320,30),"RETURN TO MAIN GAME"))DeveloperTrackSession.Exit(session);
+                if(ControllerMenuGUI.Button(new Rect((width-400)*.5f,supportDropFailure?385:335,400,30),"BACK · DEVELOPER TOOLS"))DeveloperTrackSession.Exit(session);
+                }
             }
             GUI.matrix=old;
         }

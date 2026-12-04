@@ -32,7 +32,9 @@ namespace EarthUnscripted
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Install()
         {
-            if(!DeveloperCandidateAdmission.ProofRequested||installed)return;
+            // A named Beta35 menu recipe uses the same strict private proof
+            // admission but owns its own bounded coroutine; never install both.
+            if(!DeveloperCandidateAdmission.ProofRequested||installed||Beta35MenuNativeProof.DeveloperChildRequested)return;
             var root=new GameObject("Explicit private developer candidate proof");DontDestroyOnLoad(root);installed=root.AddComponent<DeveloperCandidateNativeProof>();
         }
         void Start()
@@ -221,7 +223,7 @@ namespace EarthUnscripted
         }
         void EnvironmentState(GameSession owner)
         {
-            var car=owner.Car;var route=owner.World.Route;float station=route.Closest(car.Body.position,out _,out _);bool paved=RuntimeQaSilverstoneComparison.CircuitPavement(route,car.Body.position,out _);
+            var car=owner.Car;var route=owner.World.Route;float station=route.Closest(car.Body.position,out _,out _);bool paved=CircuitPracticeFixtures.CircuitPavement(route,car.Body.position,out _);
             Need(Math.Abs(DrivingMath.SignedRouteDelta(owner.Progress,station,route.Length))<1,"Developer session UI progress must follow actual human physical position");Need(owner.OnRoad==paved&&car.RoadSurface==paved,"Player UI and actual physical surface must follow the same circuit pavement");
             Need(!float.IsNaN(car.PhysicalGripMultiplier)&&!float.IsInfinity(car.PhysicalGripMultiplier)&&car.PhysicalGripMultiplier>0,"Finite actual condition-dependent physical grip required");Need(!float.IsNaN(car.SurfaceWetness)&&!float.IsNaN(car.SurfaceIce)&&!float.IsNaN(car.SurfaceSnow)&&!float.IsNaN(car.SurfaceFrost),"Actual car weather state must be valid");
         }

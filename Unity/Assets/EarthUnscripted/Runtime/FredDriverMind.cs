@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 using Earth33.DriverResponse;
@@ -26,6 +27,7 @@ namespace EarthUnscripted
         const double MaximumSkill = .999, SkillLearningPerBrakeSecond = .000002;
         const float MaximumExplorationPace = 1.08f, PaceStep = .005f;
         readonly uint seed;
+        JObject namedDriverModel;
         public double NaturalAbility { get; }
         public double BrakingSkill { get; private set; } = .9;
         public double LineSkill { get; private set; } = .9;
@@ -62,10 +64,48 @@ namespace EarthUnscripted
             public int CleanPasses, LimitPasses;
         }
 
-        public FredDriverMind(double ability = .9, uint seed = 2033)
+        public FredDriverMind(double ability = .9, uint seed = 2033) : this(ability,seed,false) { }
+        FredDriverMind(double ability,uint seed,bool named)
         {
-            if (ability != .9) throw new ArgumentException("Fred's founding talent is fixed at0.9");
-            NaturalAbility = ability; this.seed = seed;
+            if (!named && ability != .9) throw new ArgumentException("Fred's founding talent is fixed at0.9");
+            NamedDriverRegistry.ValidateRatings(.9,ability);
+            NaturalAbility=ability;this.seed=seed;
+        }
+
+        /// <summary>
+        /// Explicit independent-driver rating fork. Preserve observations and
+        /// learned environment/route knowledge; set the four skill ratings to the
+        /// requested starting skill. A matching revision preserves later learning.
+        /// Fred itself retains its original talent and current learned ratings.
+        /// </summary>
+        public FredDriverMind ApplyDefinition(NamedDriverDefinition definition)
+        {
+            if(definition.IsFred)
+            {
+                if(namedDriverModel!=null||NaturalAbility!=.9)throw new InvalidOperationException("A cloned model cannot replace Fred");
+                return this;
+            }
+            if((string)namedDriverModel?["id"]==definition.Id&&(int?)namedDriverModel?["revision"]==definition.Revision)return this;
+            var state=Export();
+            state["namedDriverModel"]=new JObject{["recipe"]="named-fred-model-v1",["id"]=definition.Id,["revision"]=definition.Revision};
+            state["naturalAbility"]=definition.NaturalAbility;
+            var fields=new[]{"brakingSkill","lineSkill","recoverySkill","conditionsSkill"};
+            // Preserve relative strengths when changing overall skill. Equal
+            // clone ratings preserve all acquired subskills exactly.
+            if(Math.Abs(definition.InitialSkill-Skill)>.000001)
+            {
+                for(int pass=0;pass<8;pass++)
+                {
+                    double sum=0;foreach(string field in fields)sum+=(double)state[field];
+                    double difference=definition.InitialSkill*fields.Length-sum;
+                    if(Math.Abs(difference)<1e-12)break;
+                    var adjustable=System.Linq.Enumerable.Where(fields,field=>difference>0?(double)state[field]<1:(double)state[field]>0).ToArray();
+                    if(adjustable.Length==0)break;
+                    foreach(string field in adjustable)state[field]=Math.Max(0,Math.Min(1,(double)state[field]+difference/adjustable.Length));
+                }
+            }
+            double total=0;foreach(string field in fields)total+=(double)state[field];state["skill"]=total/fields.Length;
+            return Restore(state);
         }
 
         public void ObserveVisibleConditions(float declaredDryGrip, float visibleWeatherGrip)
@@ -230,7 +270,7 @@ namespace EarthUnscripted
             limitCells.Clear();
         }
 
-        static double Grow(double skill, double evidence) => Math.Min(MaximumSkill, skill + evidence * (1.1 - skill));
+        static double Grow(double skill, double evidence) => Math.Min(Math.Max(MaximumSkill,skill), skill + evidence * (1.1 - skill));
         JObject LegacyDiagnostics(bool includeRoute)
         {
             if(legacySenseDiagnostics==null)return null;
@@ -240,6 +280,7 @@ namespace EarthUnscripted
         }
         public JObject Export(bool includeRoute = true) => new JObject
         {
+            ["namedDriverModel"]=namedDriverModel?.DeepClone(),
             ["roadOvertaking"]=Overtaking.Export(),
             ["roadCrashFeedback"]=new JObject{["recipe"]="road-crash-negative-v1",["incidents"]=RoadCrashCount,["reward"]=RoadCrashReward,["recentIncidentIds"]=JArray.FromObject(roadCrashIds),["automaticResetIsSuccessfulRecovery"]=false},["recipe"] = Recipe,["tyreWeatherKnowledge"]=environment.Export(),["preAwarenessBelief"]=preAwarenessBelief?.DeepClone(),["legacySenseDiagnostics"]=LegacyDiagnostics(includeRoute), ["naturalAbility"] = NaturalAbility, ["brakingSkill"] = BrakingSkill,
             ["lineSkill"] = LineSkill, ["recoverySkill"] = RecoverySkill, ["conditionsSkill"] = ConditionsSkill,
@@ -253,14 +294,20 @@ namespace EarthUnscripted
 
         public static FredDriverMind Restore(JObject state)
         {
-            if (state == null || ((string)state["recipe"] != Recipe&&(string)state["recipe"]!=PreviousRecipe&&(string)state["recipe"]!=LegacyRecipe) || (double?)state["naturalAbility"] != .9)
-                throw new ArgumentException("Unknown Fred model or changed fixed talent");
-            var mind = new FredDriverMind(.9, (uint)state["seed"]);
+            if(state==null||((string)state["recipe"]!=Recipe&&(string)state["recipe"]!=PreviousRecipe&&(string)state["recipe"]!=LegacyRecipe))
+                throw new ArgumentException("Unknown experiential driver model");
+            var named=state["namedDriverModel"] as JObject;
+            if(state["namedDriverModel"]!=null&&state["namedDriverModel"].Type!=JTokenType.Null&&named==null)throw new ArgumentException("Invalid named model identity");
+            if(named!=null&&((string)named["recipe"]!="named-fred-model-v1"||!Guid.TryParseExact((string)named["id"],"N",out _)||(int?)named["revision"]<1))
+                throw new ArgumentException("Invalid named model revision");
+            double ability=(double?)state["naturalAbility"]??double.NaN;
+            var mind=new FredDriverMind(ability,(uint)state["seed"],named!=null);
+            mind.namedDriverModel=named==null?null:(JObject)named.DeepClone();
             if(state["roadOvertaking"]!=null&&!(state["roadOvertaking"] is JObject))throw new ArgumentException("Invalid overtaking knowledge type");mind.Overtaking=RoadOvertakeKnowledge.Restore(state["roadOvertaking"] as JObject);
             foreach (string field in new[] { "brakingSkill", "lineSkill", "recoverySkill", "conditionsSkill" })
             {
                 double value = (double)state[field];
-                if (double.IsNaN(value) || double.IsInfinity(value) || value < .9 || value > MaximumSkill)
+                if (double.IsNaN(value) || double.IsInfinity(value) || value < (named==null?.9:0) || value > (named==null?MaximumSkill:1))
                     throw new ArgumentException("Invalid learned Fred skill");
             }
             if(state["roadCrashFeedback"] is JObject crash)

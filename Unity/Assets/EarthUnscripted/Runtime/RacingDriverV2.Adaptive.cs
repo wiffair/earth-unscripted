@@ -7,7 +7,7 @@ namespace EarthUnscripted {
 public sealed partial class RacingDriverV2 {
  // Additive strategy extension. Physics/control remain owned by the ordinary controller.
  AdaptiveCornerSession adaptive;
- public bool RetainedCalibrationFrozen=>fredMind==null&&(adaptive!=null&&adaptive.Enabled||lineLearner!=null&&lineLearner.HoldsCalibration);
+ public bool RetainedCalibrationFrozen=>!namedLearningAllowed||fredMind==null&&(adaptive!=null&&adaptive.Enabled||lineLearner!=null&&lineLearner.HoldsCalibration);
  // Returns the identical by-value observation used by the last trace append. A host can retain
  // it at full physics cadence without re-sampling or reconstructing any physical channel.
  public bool TryGetLastAppliedBrakingEvidence(out ControlledBrakingObservation observation,out bool healthy,out double fixedTime) {
@@ -59,6 +59,11 @@ public sealed partial class RacingDriverV2 {
    explorationSerialized=saved.Property("baselineExploration")!=null;if(saved["baselineExploration"]!=null)exploration=CornerBaselineExploration.Restore((JObject)saved["baselineExploration"]);
    var entries=(JObject)saved["entries"];if(entries.Count>256)throw new ArgumentException("Corner entry capacity");foreach(var p in entries.Properties()){var e=p.Value.ToObject<EntryReference>();if(e==null||!PolicyBounds.Finite(e.Speed)||e.Speed<0||!PolicyBounds.Finite(e.LineError)||!PolicyBounds.Finite(e.HeadingError)||!PolicyBounds.Finite(e.Grip)||e.Grip<=0||(e.ConditionGripRecipe!=null&&!AdaptiveConditionGrip.KnownRecipe(e.ConditionGripRecipe))||(e.ConditionGripKnown&&(e.ConditionGripRecipe==null||!PolicyBounds.Finite(e.ConditionGrip)||e.ConditionGrip<=0))||string.IsNullOrWhiteSpace(e.ContextKey)||string.IsNullOrWhiteSpace(e.CornerId)||!e.ModelVersion.StartsWith(Version,StringComparison.Ordinal)||e.ControllerVersion!=Version)throw new ArgumentException("Invalid corner entry");}
   }restore=saved;}
+  public AdaptiveCornerSession ForkForProfile(string nextProfile) {
+   var saved=Export();if(saved==null)return new AdaptiveCornerSession(nextProfile);var prior=CornerPolicyLearner.Restore((JObject)saved["learner"],DriverRole.Learner,profile,Bounds);
+   saved["learner"]=prior.ForkForProfile(nextProfile).Export();saved["entries"]=new JObject();saved.Remove("baselineExploration");
+   return new AdaptiveCornerSession(nextProfile,saved);
+  }
   static string Weather(VehicleController c)=>c.SurfaceWetness.ToString("R",System.Globalization.CultureInfo.InvariantCulture)+"|"+c.SurfaceSnow.ToString("R",System.Globalization.CultureInfo.InvariantCulture)+"|"+c.SurfaceIce.ToString("R",System.Globalization.CultureInfo.InvariantCulture)+"|"+c.SurfaceFrost.ToString("R",System.Globalization.CultureInfo.InvariantCulture);
   public void SuspendForUnmeasuredApproach(){Enabled=false;}
   public void Begin(GameSession s,RoutePath r,RacingTrajectoryV2 trajectory,string setup,int lapOrdinal,bool learn,string calibrationIdentity) {

@@ -1,8 +1,9 @@
 # Content packs
 
-Earth Unscripted uses versioned packs for vehicles, radio and world content.
-Keep the pack's identity stable when updating it, and increase its version and
-revision when its contents change. Publish new archive checksums with each release.
+Earth Unscripted uses versioned packs for vehicles, radio, world content and drivers.
+For managed vehicle, radio and world releases, keep the identity stable when
+updating it, increase its version/revision when contents change, and publish the
+new archive checksums. Driver exports create fresh pack identities as below.
 
 ## Vehicles — .eucar
 
@@ -45,6 +46,33 @@ Their manifest format is `EarthUnscriptedWorldPack`. Revisions are inspected and
 stored separately; previewing a pack does not certify its gameplay geometry.
 The [world-pack source](../Unity/Assets/EarthUnscripted/Runtime/Packs) defines
 payload limits, rights declarations, checksums and validation records.
+
+## Drivers — .eudriver
+
+Enable Developer Tools in Settings, then open **Drivers** to export or import a
+driver. Export includes the profile, current skill, natural ability, freeze state
+and compatible general, circuit and road knowledge. Import creates a separate
+driver identity and refuses name collisions; it never replaces an existing driver.
+Private libraries and Fred's local training are user data, separate from game updates.
+
+The ZIP contains `manifest.json`, `knowledge/` payloads and optional passive files
+under `extensions/`. Its manifest declares `EarthUnscriptedDriverPack`,
+`version: {major: 1, minor: 0}`, a fresh `packId`, creation time, learner-model
+family, driver definition, current skill and per-file path/size/SHA-256 records.
+`requiredFeatures` includes `knowledge.fred-v3`. Integrity hashes detect damaged
+payloads; they are not publisher signatures.
+
+Unknown required features and incompatible major/model versions are refused.
+Optional extension descriptors have an ID, positive version and `required: false`.
+Unknown optional metadata and passive extension bytes survive import/export;
+they are never executed. The appearance object reserves portrait, avatar and
+race-suit fields, but this version does not activate those assets.
+
+The importer rejects unsafe/duplicate paths, undeclared files, bad checksums and
+incompatible knowledge. Limits are 4,096 ZIP entries, 64 MiB per payload file,
+512 MiB total payload and a 1 MiB manifest. See
+[DriverPackCodec.cs](../Unity/Assets/EarthUnscripted/Runtime/DriverPackCodec.cs)
+for the authoritative validation and compatibility rules.
 
 ## Build content archives
 

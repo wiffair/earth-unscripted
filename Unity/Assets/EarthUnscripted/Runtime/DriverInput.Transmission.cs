@@ -32,7 +32,7 @@ namespace EarthUnscripted
             int mode=SelectedTransmissionMode;
             if(mode!=previousTransmissionMode){SelectedGear=0;previousTransmissionMode=mode;}
             ClutchPedal=keyboard?.leftShiftKey.isPressed==true?1:0;
-            StartEngineHeld=keyboard?.iKey.isPressed==true||ButtonHeld(Profile?.engineStartPath);
+            StartEngineHeld=keyboard?.iKey.isPressed==true||ControllerBindings.Held(Profile,"engineStart",pad);
             TransmissionInputStatus=mode==0?"Automatic":mode==1?"Semi-auto: assisted clutch":"Manual: pedal-controlled clutch";
             if(Profile!=null&&Profile.wheelEnabled)
             {
@@ -52,9 +52,12 @@ namespace EarthUnscripted
                 if(held>1)TransmissionInputStatus="Conflicting shifter positions: neutral";
                 return;
             }
-            bool up=keyboard?.rightBracketKey.wasPressedThisFrame==true||ButtonPressed(Profile?.shiftUpPath);
-            bool down=keyboard?.leftBracketKey.wasPressedThisFrame==true||ButtonPressed(Profile?.shiftDownPath);
-            if(keyboard?.nKey.wasPressedThisFrame==true)SelectedGear=0;
+            bool radioChord=ControllerBindings.Held(Profile,"radioModifier",pad)&&
+                (ControllerBindings.Held(Profile,"radioUp",pad)||ControllerBindings.Held(Profile,"radioDown",pad)||ControllerBindings.Held(Profile,"radioPrevious",pad)||ControllerBindings.Held(Profile,"radioNext",pad)||ControllerBindings.Held(Profile,"radioPower",pad));
+            if(radioChord)return;
+            bool up=keyboard?.rightBracketKey.wasPressedThisFrame==true||ControllerBindings.Pressed(Profile,"shiftUp",pad);
+            bool down=keyboard?.leftBracketKey.wasPressedThisFrame==true||ControllerBindings.Pressed(Profile,"shiftDown",pad);
+            if(keyboard?.nKey.wasPressedThisFrame==true||ControllerBindings.Pressed(Profile,"neutral",pad))SelectedGear=0;
             else if(up&&down)TransmissionInputStatus="Conflicting shift buttons: gear held";
             else if(up)SelectedGear=Mathf.Clamp(SelectedGear+1,-1,6);
             else if(down)SelectedGear=Mathf.Clamp(SelectedGear-1,-1,6);
@@ -70,9 +73,9 @@ namespace EarthUnscripted
         }
         void SetTransmissionButton(string which,string path)
         {
-            if(which=="up")Profile.shiftUpPath=path;
-            else if(which=="down")Profile.shiftDownPath=path;
-            else if(which=="start")Profile.engineStartPath=path;
+            if(which=="up")ControllerBindings.Set(Profile,"shiftUp",path);
+            else if(which=="down")ControllerBindings.Set(Profile,"shiftDown",path);
+            else if(which=="start")ControllerBindings.Set(Profile,"engineStart",path);
             else if(which!=null&&which.StartsWith("gear",StringComparison.Ordinal)&&int.TryParse(which.Substring(4),out int gear)&&gear>=-1&&gear<=6)
             {if(Profile.hPatternGearPaths==null||Profile.hPatternGearPaths.Length!=8)Profile.hPatternGearPaths=new string[8];Profile.hPatternGearPaths[gear+1]=path;}
             else throw new ArgumentException("Unknown transmission binding",nameof(which));

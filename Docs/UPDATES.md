@@ -1,6 +1,6 @@
 # Game and pack updates
 
-Open **Settings → Game & pack updates** to check for updates or turn on automatic
+Open **Settings → Updates** to check for updates or turn on automatic
 downloads. The game checks at launch and every 15 minutes while it is running.
 A failed check leaves the installed game usable.
 

@@ -55,6 +55,9 @@ namespace EarthUnscripted
         public float steerLeft=-1,steerCentre=0,steerRight=1,gasRest=1,gasFull=-1,brakeRest=1,brakeFull=-1;
         // Additive control preferences; career schema and owned hardware are unchanged.
         public int transmissionMode;
+        // Additive Beta35 preferences. Missing bindings retain controller defaults.
+        public System.Collections.Generic.List<ControllerBindingPreference> controllerBindings;
+        public bool developerMenuEnabled;
         public bool absDisabled; // Additive preference: missing/false retains the actual factory ABS fit.
         public string clutchPath="",shiftUpPath="",shiftDownPath="",engineStartPath="";
         public float clutchRest=1,clutchFull=-1;

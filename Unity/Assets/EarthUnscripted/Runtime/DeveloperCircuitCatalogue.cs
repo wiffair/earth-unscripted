@@ -54,7 +54,7 @@ namespace EarthUnscripted
         public static JObject Metadata(string id)=>Options.Single(x=>x.Id==id).SourceMetadata?.DeepClone() as JObject;
         public static DeveloperCircuitSelection Prepare(string id)
         {
-            if(!PrivateBetaProductRoot.Active||!SinglePlayerBeta.OwnsSession)throw new InvalidOperationException("Private developer circuit session required");var row=Options.SingleOrDefault(x=>x.Id==id);if(row==null)throw new InvalidOperationException("Selected circuit is not admitted by this candidate catalogue");
+            if(!DeveloperLoanScope.Authorized||!SinglePlayerBeta.OwnsSession)throw new InvalidOperationException("Private developer circuit session required");var row=Options.SingleOrDefault(x=>x.Id==id);if(row==null)throw new InvalidOperationException("Selected circuit is not admitted by this candidate catalogue");
             if(row.Kind=="verified-ei"){DeveloperTrackSession.PrepareFixture();return new DeveloperCircuitSelection{RegionId=DeveloperTrackSession.FixtureId,RouteHash=DeveloperTrackSession.RouteHash,Name=row.Name,Status=row.Status};}
             string source=Path.Combine(Application.streamingAssetsPath,"DeveloperTracks",row.Payload);if(FileHash(source)!=row.Sha256)throw new InvalidDataException("Bundled circuit source hash differs: "+row.Name);
             GeoRegion region;string regionId;

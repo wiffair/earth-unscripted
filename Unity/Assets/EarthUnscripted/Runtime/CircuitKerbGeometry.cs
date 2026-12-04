@@ -227,7 +227,7 @@ namespace EarthUnscripted
             for(int index=0;index<=steps;index++)foreach(float across in new[]{-halfWidth,0,halfWidth})
             {
                 var sample=centre+rotation*new Vector3(across,0,Mathf.Lerp(-halfLength,halfLength,index/(float)steps));
-                if(RuntimeQaSilverstoneComparison.CircuitPavement(sourceRoute,sample,out _)||Height(sample,out _))return false;
+                if(CircuitPracticeFixtures.CircuitPavement(sourceRoute,sample,out _)||Height(sample,out _))return false;
             }
             return true;
         }
